@@ -1,0 +1,168 @@
+package com.backend.elearning.identity.internal;
+import com.backend.elearning.identity.model.User;
+import com.backend.elearning.identity.model.UserGetDetailVm;
+import com.backend.elearning.identity.model.UserPostVm;
+import com.backend.elearning.identity.model.UserProfileVM;
+import com.backend.elearning.identity.model.UserPutVm;
+import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.UserService;
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.constant.Constants;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
+@Service
+@Slf4j
+public class UserServiceImpl implements UserService{
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private static final String sortBy = "updatedAt";
+
+    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+
+    @Override
+    public PageResponse<UserVm> getUsers(int pageNum, int pageSize, String keyword) {
+        log.info("received pageNum: {}, pageSize: {}, keyword: {}", pageNum, pageSize, keyword);
+        Sort sort = Sort.by(sortBy);
+        sort.descending();
+        Pageable pageable = PageRequest.of(pageNum, pageSize, sort);
+        Page<User> userPage = userRepository.findAllCustom(pageable, keyword);
+        List<User> users = userPage.getContent();
+        List<UserVm> userVms = users.stream().map(UserVm::fromModel).toList();
+        return new PageResponse<>(pageNum, pageSize, userPage.getTotalPages(), userPage.getTotalElements(), userVms);
+    }
+
+    @Override
+    public UserGetDetailVm getUser(Long userId) {
+        log.info("received userId: {}", userId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userId));
+        return new UserGetDetailVm(
+                userId,
+                user.getEmail(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getGender().name(),
+                user.isActive(),
+                user.getPhoto(),
+                user.getDateOfBirth().toString(),
+                user.getRole().name()
+        );
+    }
+
+    @Override
+    @Transactional
+    public UserVm create(UserPostVm userPostVm) {
+        log.info("received user request: {}", userPostVm);
+        if (userRepository.countByExistedEmail(userPostVm.email(), null) > 0L) {
+            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPostVm.email());
+        }
+        User user = User.builder()
+                .email(userPostVm.email())
+                .firstName(userPostVm.firstName())
+                .lastName(userPostVm.lastName())
+                .active(userPostVm.active())
+                .password(passwordEncoder.encode(userPostVm.password()))
+                .dateOfBirth(LocalDate.of(userPostVm.year(), userPostVm.month(), userPostVm.day()))
+                .photo(userPostVm.photo())
+                .role(userPostVm.role())
+                .gender(userPostVm.gender())
+                .build();
+        User savedUser = userRepository.saveAndFlush(user);
+        return UserVm.fromModel(savedUser);
+    }
+
+    @Override
+    @Transactional
+    public UserVm update(UserPutVm userPutVm, Long userId) {
+        log.info("received user request: {}", userPutVm);
+        log.info("received userId: {}", userId);
+        if (userRepository.countByExistedEmail(userPutVm.email(), userId) > 0) {
+            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPutVm.email());
+        }
+        User user = userRepository.findById(userId).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
+        user.setEmail(userPutVm.email());
+        user.setFirstName(userPutVm.firstName());
+        user.setLastName(userPutVm.lastName());
+        user.setActive(userPutVm.active());
+        user.setGender(userPutVm.gender());
+        user.setRole(userPutVm.role());
+        user.setDateOfBirth(LocalDate.of(userPutVm.year(), userPutVm.month(), userPutVm.day()));
+        Optional.ofNullable(userPutVm.photo())
+                .filter(photo -> !photo.isEmpty() && !photo.isBlank())
+                .ifPresent(user::setPhoto);
+
+        Optional.ofNullable(userPutVm.password())
+                .filter(pass -> !pass.isEmpty() && !pass.isBlank())
+                .ifPresent(pass -> user.setPassword(passwordEncoder.encode(pass)));
+        userRepository.save(user);
+        return UserVm.fromModel(user);
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long userId) {
+        log.info("received userId: {}", userId);
+        User user = userRepository.findByIdCustom(userId).orElseThrow( () -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
+        userRepository.delete(user);
+    }
+
+    @Override
+    public UserProfileVM getById(Long userId) {
+        log.info("received userId: {}", userId);
+        User user = userRepository.findByIdCustom(userId).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
+        return UserProfileVM.fromModel(user, 0.0, 0, 0, 0, new ArrayList<>());
+    }
+
+    @Override
+    public User getByEmail(String email) {
+        return userRepository.findByEmail(email).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, email));
+    }
+
+    @Override
+    public UserGetDetailVm getUserProfile(Long id) {
+        log.info("received userId: {}", id);
+        User user = userRepository.findByIdCustom(id).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, id));
+        return new UserGetDetailVm(user);
+    }
+
+    @Override
+    @Transactional
+    public void updateStatus(boolean status, Long userId) {
+        log.info("received status: {}, userId: {}", status, userId);
+        userRepository.updateStatusUser(status, userId);
+    }
+
+    @Override
+    public Optional<User> findEntityByEmail(String email) {
+        return userRepository.findByEmail(email);
+    }
+
+    @Override
+    public Optional<User> findEntityById(Long id) {
+        return userRepository.findById(id);
+    }
+
+}

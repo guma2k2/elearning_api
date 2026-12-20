@@ -1,14 +1,14 @@
 package com.backend.elearning.repository;
 
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.domain.cart.Cart;
-import com.backend.elearning.domain.course.Course;
-import com.backend.elearning.domain.course.CourseRepository;
-import com.backend.elearning.domain.student.Student;
+import com.backend.elearning.order.model.Cart;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.internal.CourseRepository;
+import com.backend.elearning.identity.model.Student;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.annotation.Transactional;

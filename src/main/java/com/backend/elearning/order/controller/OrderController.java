@@ -1,0 +1,83 @@
+package com.backend.elearning.order.controller;
+import com.backend.elearning.order.model.EOrderStatus;
+import com.backend.elearning.order.model.Order;
+import com.backend.elearning.order.model.OrderPostDto;
+import com.backend.elearning.order.model.OrderStatusPostVM;
+import com.backend.elearning.order.model.OrderVM;
+import com.backend.elearning.order.service.OrderDetailService;
+import com.backend.elearning.order.service.OrderService;
+import com.backend.elearning.common.response.ApiResponse;
+
+
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.course.model.CourseListGetVM;
+import com.backend.elearning.course.model.CourseStatus;
+import com.backend.elearning.order.internal.OrderDetailServiceImpl;
+import com.backend.elearning.common.constant.Constants;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1")
+public class OrderController {
+
+    private final OrderService orderService;
+
+    private final OrderDetailService orderDetailService;
+
+
+    public OrderController(OrderService orderService, OrderDetailService orderDetailService) {
+        this.orderService = orderService;
+        this.orderDetailService = orderDetailService;
+    }
+
+
+    @PostMapping("/orders")
+    public ResponseEntity<ApiResponse<Long>> createOrder(@RequestBody OrderPostDto orderPostDto) {
+        Long orderId = orderService.createOrder(orderPostDto);
+        return ResponseEntity.ok(ApiResponse.success(orderId));
+    }
+
+    @PutMapping("/orders/{orderId}/status")
+    public ResponseEntity<ApiResponse<Void>> createOrder(
+            @PathVariable("orderId") Long orderId,
+            @PathVariable("orderStatus") OrderStatusPostVM status
+    ) {
+        orderService.updateOrderStatus(orderId, status);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    }
+
+    @GetMapping("/admin/orders/paging")
+    public ResponseEntity<ApiResponse<PageResponse<OrderVM>>> getPageableCategory (
+            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
+            @RequestParam(value = "orderId", required = false) Long orderId,
+            @RequestParam(value = "status", required = false) EOrderStatus status,
+            @RequestParam(value = "date", required = false) String date
+            ) {
+        PageResponse<OrderVM> PageResponse = orderService.getPageableOrders(pageNum, pageSize, orderId, status, date);
+        return ResponseEntity.ok(ApiResponse.success(PageResponse));
+    }
+    @GetMapping("/orders/user")
+    public ResponseEntity<ApiResponse<List<OrderVM>>> findAllByUserId() {
+        List<OrderVM> orderVMS = orderService.findAllByUserId();
+        return ResponseEntity.ok(ApiResponse.success(orderVMS));
+    }
+
+
+    @GetMapping("/orders/user/status/{status}")
+    public ResponseEntity<ApiResponse<List<OrderVM>>> findAllByUserId(@PathVariable("status") EOrderStatus status) {
+        List<OrderVM> orders = orderService.findAllByUserIdAndStatus(status);
+        return ResponseEntity.ok(ApiResponse.success(orders));
+    }
+
+
+
+    @GetMapping("/orders/beseller-courses")
+    public ResponseEntity<ApiResponse<List<CourseListGetVM>>> get10BestSellerProducts() {
+        List<CourseListGetVM> courseListGetVMS = orderDetailService.getTopCourseBestSeller(10);
+        return ResponseEntity.ok(ApiResponse.success(courseListGetVMS));
+    }
+}

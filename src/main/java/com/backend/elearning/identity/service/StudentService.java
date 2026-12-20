@@ -1,0 +1,24 @@
+package com.backend.elearning.identity.service;
+import com.backend.elearning.identity.model.StudentListGetVM;
+import com.backend.elearning.identity.model.StudentPutVM;
+
+
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.model.UserVm;
+
+import java.util.Optional;
+
+public interface StudentService {
+    PageResponse<StudentListGetVM> getStudents(int pageNum, int pageSize, String keyword);
+
+    void updateStatusStudent(boolean status, Long studentId);
+
+    UserVm updateProfileStudent(StudentPutVM studentPutVM);
+
+    Optional<Student> findEntityByEmail(String email);
+
+    Optional<Student> findEntityById(Long id);
+
+    long findTotalStudents();
+}

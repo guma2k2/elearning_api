@@ -1,12 +1,16 @@
 package com.backend.elearning.service;
+import com.backend.elearning.course.internal.QuizRepository;
+import com.backend.elearning.course.internal.QuizServiceImpl;
+import com.backend.elearning.course.model.Quiz;
+import com.backend.elearning.course.model.QuizPostVM;
+import com.backend.elearning.course.model.QuizVM;
+import com.backend.elearning.course.service.QuizService;
+import com.backend.elearning.common.exception.ApplicationException;
 
-import com.backend.elearning.domain.lecture.LectureServiceImpl;
-import com.backend.elearning.domain.question.Question;
-import com.backend.elearning.domain.quiz.*;
-import com.backend.elearning.domain.section.Section;
-import com.backend.elearning.domain.section.SectionRepository;
-import com.backend.elearning.exception.BadRequestException;
-import com.backend.elearning.exception.NotFoundException;
+import com.backend.elearning.course.internal.LectureServiceImpl;
+import com.backend.elearning.course.model.Question;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.internal.SectionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -68,7 +72,7 @@ public class QuizServiceTest {
         when(sectionRepository.findById(quizPostVM.sectionId())).thenReturn(Optional.empty());
 
         // When & Then
-        assertThrows(NotFoundException.class, () -> quizService.create(quizPostVM));
+        assertThrows(ApplicationException.class, () -> quizService.create(quizPostVM));
     }
 
     @Test
@@ -102,7 +106,7 @@ public class QuizServiceTest {
         when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThrows(NotFoundException.class, () -> quizService.update(quizPutVM, 1L));
+        assertThrows(ApplicationException.class, () -> quizService.update(quizPutVM, 1L));
     }
 
     @Test
@@ -118,7 +122,7 @@ public class QuizServiceTest {
         when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.of(existingQuiz));
 
         // When & Then
-        assertThrows(BadRequestException.class, () -> quizService.update(quizPutVM, 1L));
+        assertThrows(ApplicationException.class, () -> quizService.update(quizPutVM, 1L));
     }
 
     @Test
@@ -145,7 +149,7 @@ public class QuizServiceTest {
         when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThrows(NotFoundException.class, () -> quizService.delete(1L));
+        assertThrows(ApplicationException.class, () -> quizService.delete(1L));
     }
 
     @Test
@@ -159,6 +163,6 @@ public class QuizServiceTest {
         when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.of(quiz));
 
         // When & Then
-        assertThrows(BadRequestException.class, () -> quizService.delete(1L));
+        assertThrows(ApplicationException.class, () -> quizService.delete(1L));
     }
 }

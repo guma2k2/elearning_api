@@ -1,17 +1,27 @@
 package com.backend.elearning.controller;
+import com.backend.elearning.composition.controller.UserProfileCompositionController;
+import com.backend.elearning.identity.controller.UserController;
+import com.backend.elearning.identity.model.EGender;
+import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.model.User;
+import com.backend.elearning.identity.model.UserGetDetailVm;
+import com.backend.elearning.identity.model.UserPostVm;
+import com.backend.elearning.identity.model.UserPutVm;
+import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.UserService;
 
-import com.backend.elearning.domain.common.PageableData;
-import com.backend.elearning.domain.course.CourseService;
-import com.backend.elearning.domain.user.*;
-import com.backend.elearning.security.JWTUtil;
-import com.backend.elearning.security.UserDetailsServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.common.security.JWTUtil;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -24,30 +34,31 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
-        controllers = UserController.class,
+        controllers = {UserController.class, UserProfileCompositionController.class},
         excludeAutoConfiguration = {
                 UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class
         }
 )
 public class UserControllerTest {
 
-    @MockBean
+    @MockitoBean
     private JWTUtil jwtUtil;
 
-    @MockBean
-    private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private UserService userService;
 
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private CourseService courseService;
 
     @Test
@@ -56,14 +67,11 @@ public class UserControllerTest {
         int pageNum = 1;
         int pageSize = 10;
         String keyword = "test";
-        PageableData<UserVm> pageableData = new PageableData<>();
-        pageableData.setPageNum(pageNum);
-        pageableData.setPageSize(pageSize);
-        pageableData.setTotalElements(1L);
-        pageableData.setTotalPages(1);
-        pageableData.setContent(Collections.singletonList(new UserVm(1L, "test@example.com", "John", "Doe", "Male", true, "photoURL", "01/01/1990", "USER")));
+        PageResponse<UserVm> pageResponse = new PageResponse<>(
+                pageNum, pageSize, 1, 1L,
+                Collections.singletonList(new UserVm(1L, "test@example.com", "Doe", "John", "Male", true, "photoURL", "01/01/1990", "USER")));
 
-        when(userService.getUsers(pageNum, pageSize, keyword)).thenReturn(pageableData);
+        when(userService.getUsers(pageNum, pageSize, keyword)).thenReturn(pageResponse);
 
         // When & Then
         mockMvc.perform(get("/api/v1/admin/users/paging")
@@ -71,19 +79,20 @@ public class UserControllerTest {
                         .param("pageSize", String.valueOf(pageSize))
                         .param("keyword", keyword))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.pageNum").value(pageNum))
-                .andExpect(jsonPath("$.pageSize").value(pageSize))
-                .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.totalPages").value(1))
-                .andExpect(jsonPath("$.content[0].id").value(1))
-                .andExpect(jsonPath("$.content[0].email").value("test@example.com"))
-                .andExpect(jsonPath("$.content[0].firstName").value("John"))
-                .andExpect(jsonPath("$.content[0].lastName").value("Doe"))
-                .andExpect(jsonPath("$.content[0].gender").value("Male"))
-                .andExpect(jsonPath("$.content[0].active").value(true))
-                .andExpect(jsonPath("$.content[0].photoURL").value("photoURL"))
-                .andExpect(jsonPath("$.content[0].dateOfBirth").value("01/01/1990"))
-                .andExpect(jsonPath("$.content[0].role").value("USER"));
+                .andExpect(jsonPath("$.status").value("200"))
+                .andExpect(jsonPath("$.data.page_number").value(pageNum))
+                .andExpect(jsonPath("$.data.page_size").value(pageSize))
+                .andExpect(jsonPath("$.data.total_elements").value(1))
+                .andExpect(jsonPath("$.data.total_pages").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(1))
+                .andExpect(jsonPath("$.data.content[0].email").value("test@example.com"))
+                .andExpect(jsonPath("$.data.content[0].first_name").value("Doe"))
+                .andExpect(jsonPath("$.data.content[0].last_name").value("John"))
+                .andExpect(jsonPath("$.data.content[0].gender").value("Male"))
+                .andExpect(jsonPath("$.data.content[0].active").value(true))
+                .andExpect(jsonPath("$.data.content[0].photo_url").value("photoURL"))
+                .andExpect(jsonPath("$.data.content[0].date_of_birth").value("01/01/1990"))
+                .andExpect(jsonPath("$.data.content[0].role").value("USER"));
     }
 
     @Test
@@ -110,16 +119,16 @@ public class UserControllerTest {
         mockMvc.perform(post("/api/v1/admin/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(userPostVm)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.email").value("new@example.com"))
-                .andExpect(jsonPath("$.firstName").value("Jane"))
-                .andExpect(jsonPath("$.lastName").value("Doe"))
-                .andExpect(jsonPath("$.gender").value("Female"))
-                .andExpect(jsonPath("$.active").value(true))
-                .andExpect(jsonPath("$.photoURL").value("photoURL"))
-                .andExpect(jsonPath("$.dateOfBirth").value("02/02/1992"))
-                .andExpect(jsonPath("$.role").value("USER"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.email").value("new@example.com"))
+                .andExpect(jsonPath("$.data.first_name").value("Jane"))
+                .andExpect(jsonPath("$.data.last_name").value("Doe"))
+                .andExpect(jsonPath("$.data.gender").value("Female"))
+                .andExpect(jsonPath("$.data.active").value(true))
+                .andExpect(jsonPath("$.data.photo_url").value("photoURL"))
+                .andExpect(jsonPath("$.data.date_of_birth").value("02/02/1992"))
+                .andExpect(jsonPath("$.data.role").value("USER"));
     }
 
 
@@ -150,15 +159,15 @@ public class UserControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(userPutVm)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(userId))
-                .andExpect(jsonPath("$.email").value("updated@example.com"))
-                .andExpect(jsonPath("$.firstName").value("Janet"))
-                .andExpect(jsonPath("$.lastName").value("Doe"))
-                .andExpect(jsonPath("$.gender").value("FEMALE"))
-                .andExpect(jsonPath("$.active").value(true))
-                .andExpect(jsonPath("$.photoURL").value("newPhotoURL"))
-                .andExpect(jsonPath("$.dateOfBirth").value("03/03/1993"))
-                .andExpect(jsonPath("$.role").value("ROLE_STUDENT"));
+                .andExpect(jsonPath("$.data.id").value(userId))
+                .andExpect(jsonPath("$.data.email").value("updated@example.com"))
+                .andExpect(jsonPath("$.data.first_name").value("Janet"))
+                .andExpect(jsonPath("$.data.last_name").value("Doe"))
+                .andExpect(jsonPath("$.data.gender").value("FEMALE"))
+                .andExpect(jsonPath("$.data.active").value(true))
+                .andExpect(jsonPath("$.data.photo_url").value("newPhotoURL"))
+                .andExpect(jsonPath("$.data.date_of_birth").value("03/03/1993"))
+                .andExpect(jsonPath("$.data.role").value("ROLE_STUDENT"));
     }
 
     @Test
@@ -169,7 +178,7 @@ public class UserControllerTest {
 
         // When & Then
         mockMvc.perform(delete("/api/v1/admin/users/{id}", userId))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk());
     }
     @Test
     void testGetUserProfile_WithEmptyCourses() throws Exception {
@@ -203,20 +212,20 @@ public class UserControllerTest {
 
         // Then
         resultActions.andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(userGetDetailVm.getId()))
-                .andExpect(jsonPath("$.email").value(userGetDetailVm.getEmail()))
-                .andExpect(jsonPath("$.firstName").value(userGetDetailVm.getFirstName()))
-                .andExpect(jsonPath("$.lastName").value(userGetDetailVm.getLastName()))
-                .andExpect(jsonPath("$.fullName").value(userGetDetailVm.getFullName()))
-                .andExpect(jsonPath("$.headline").value(userGetDetailVm.getHeadline()))
-                .andExpect(jsonPath("$.gender").value(userGetDetailVm.getGender()))
-                .andExpect(jsonPath("$.active").value(userGetDetailVm.isActive()))
-                .andExpect(jsonPath("$.photo").value(userGetDetailVm.getPhoto()))
-                .andExpect(jsonPath("$.dateOfBirth").value(userGetDetailVm.getDateOfBirth()))
-                .andExpect(jsonPath("$.role").value(userGetDetailVm.getRole()))
-                .andExpect(jsonPath("$.numberOfReview").value(userGetDetailVm.getNumberOfReview()))
-                .andExpect(jsonPath("$.numberOfStudent").value(userGetDetailVm.getNumberOfStudent()))
-                .andExpect(jsonPath("$.courses").isEmpty());
+                .andExpect(jsonPath("$.data.id").value(userGetDetailVm.getId()))
+                .andExpect(jsonPath("$.data.email").value(userGetDetailVm.getEmail()))
+                .andExpect(jsonPath("$.data.first_name").value(userGetDetailVm.getFirstName()))
+                .andExpect(jsonPath("$.data.last_name").value(userGetDetailVm.getLastName()))
+                .andExpect(jsonPath("$.data.full_name").value(userGetDetailVm.getFullName()))
+                .andExpect(jsonPath("$.data.headline").value(userGetDetailVm.getHeadline()))
+                .andExpect(jsonPath("$.data.gender").value(userGetDetailVm.getGender()))
+                .andExpect(jsonPath("$.data.active").value(userGetDetailVm.isActive()))
+                .andExpect(jsonPath("$.data.photo").value(userGetDetailVm.getPhoto()))
+                .andExpect(jsonPath("$.data.date_of_birth").value(userGetDetailVm.getDateOfBirth()))
+                .andExpect(jsonPath("$.data.role").value(userGetDetailVm.getRole()))
+                .andExpect(jsonPath("$.data.number_of_review").value(userGetDetailVm.getNumberOfReview()))
+                .andExpect(jsonPath("$.data.number_of_student").value(userGetDetailVm.getNumberOfStudent()))
+                .andExpect(jsonPath("$.data.courses").isEmpty());
     }
 
 }

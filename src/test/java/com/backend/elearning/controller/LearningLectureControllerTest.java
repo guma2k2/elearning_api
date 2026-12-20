@@ -1,17 +1,18 @@
 package com.backend.elearning.controller;
 
-import com.backend.elearning.domain.learning.learningLecture.LearningLectureController;
-import com.backend.elearning.domain.learning.learningLecture.LearningLecturePostVM;
-import com.backend.elearning.domain.learning.learningLecture.LearningLectureService;
-import com.backend.elearning.security.JWTUtil;
-import com.backend.elearning.security.UserDetailsServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.backend.elearning.learning.controller.LearningLectureController;
+import com.backend.elearning.learning.model.LearningLecturePostVM;
+import com.backend.elearning.learning.service.LearningLectureService;
+import com.backend.elearning.common.security.JWTUtil;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -19,6 +20,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import static org.mockito.Mockito.doNothing;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = LearningLectureController.class,
         excludeAutoConfiguration = {
@@ -27,14 +29,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 )
 public class LearningLectureControllerTest {
 
-    @MockBean
+    @MockitoBean
     private LearningLectureService learningLectureService;
 
-    @MockBean
+    @MockitoBean
     private JWTUtil jwtUtil;
 
-    @MockBean
-    private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Autowired
     private MockMvc mockMvc;
@@ -56,7 +58,7 @@ public class LearningLectureControllerTest {
         mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/learning-lectures")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk());
     }
 
 }

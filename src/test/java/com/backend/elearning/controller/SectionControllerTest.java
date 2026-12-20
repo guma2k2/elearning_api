@@ -1,19 +1,20 @@
 package com.backend.elearning.controller;
 
-import com.backend.elearning.domain.quiz.QuizController;
-import com.backend.elearning.domain.section.SectionController;
-import com.backend.elearning.domain.section.SectionPostVM;
-import com.backend.elearning.domain.section.SectionService;
-import com.backend.elearning.domain.section.SectionVM;
-import com.backend.elearning.security.JWTUtil;
-import com.backend.elearning.security.UserDetailsServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.backend.elearning.course.controller.QuizController;
+import com.backend.elearning.course.controller.SectionController;
+import com.backend.elearning.course.model.SectionPostVM;
+import com.backend.elearning.course.service.SectionService;
+import com.backend.elearning.course.model.SectionVM;
+import com.backend.elearning.common.security.JWTUtil;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -27,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = SectionController.class,
         excludeAutoConfiguration = {
@@ -35,13 +37,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 )
 public class SectionControllerTest {
 
-    @MockBean
+    @MockitoBean
     private JWTUtil jwtUtil;
 
-    @MockBean
-    private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
-    @MockBean
+    @MockitoBean
     private SectionService sectionService;
 
     @Autowired
@@ -62,11 +64,11 @@ public class SectionControllerTest {
         mockMvc.perform(post("/api/v1/admin/sections")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(sectionPostVM)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(sectionVM.id()))
-                .andExpect(jsonPath("$.title").value(sectionVM.title()))
-                .andExpect(jsonPath("$.number").value(sectionVM.number()))
-                .andExpect(jsonPath("$.objective").value(sectionVM.objective()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(sectionVM.id()))
+                .andExpect(jsonPath("$.data.title").value(sectionVM.title()))
+                .andExpect(jsonPath("$.data.number").value(sectionVM.number()))
+                .andExpect(jsonPath("$.data.objective").value(sectionVM.objective()));
     }
 
     @Test
@@ -80,10 +82,10 @@ public class SectionControllerTest {
         // When & Then
         mockMvc.perform(get("/api/v1/admin/sections/{id}", sectionId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(sectionVM.id()))
-                .andExpect(jsonPath("$.title").value(sectionVM.title()))
-                .andExpect(jsonPath("$.number").value(sectionVM.number()))
-                .andExpect(jsonPath("$.objective").value(sectionVM.objective()));
+                .andExpect(jsonPath("$.data.id").value(sectionVM.id()))
+                .andExpect(jsonPath("$.data.title").value(sectionVM.title()))
+                .andExpect(jsonPath("$.data.number").value(sectionVM.number()))
+                .andExpect(jsonPath("$.data.objective").value(sectionVM.objective()));
     }
 
     @Test
@@ -100,10 +102,10 @@ public class SectionControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(sectionPostVM)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(sectionVM.id()))
-                .andExpect(jsonPath("$.title").value(sectionVM.title()))
-                .andExpect(jsonPath("$.number").value(sectionVM.number()))
-                .andExpect(jsonPath("$.objective").value(sectionVM.objective()));
+                .andExpect(jsonPath("$.data.id").value(sectionVM.id()))
+                .andExpect(jsonPath("$.data.title").value(sectionVM.title()))
+                .andExpect(jsonPath("$.data.number").value(sectionVM.number()))
+                .andExpect(jsonPath("$.data.objective").value(sectionVM.objective()));
     }
 
     @Test
@@ -115,6 +117,6 @@ public class SectionControllerTest {
 
         // When & Then
         mockMvc.perform(delete("/api/v1/admin/sections/{id}", sectionId))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk());
     }
 }

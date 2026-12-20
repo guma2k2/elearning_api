@@ -1,12 +1,12 @@
 package com.backend.elearning.repository;
 
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.domain.coupon.Coupon;
-import com.backend.elearning.domain.coupon.CouponRepository;
+import com.backend.elearning.order.model.Coupon;
+import com.backend.elearning.order.internal.CouponRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 
 import java.time.LocalDateTime;

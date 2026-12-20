@@ -1,12 +1,12 @@
 package com.backend.elearning.repository;
 
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.domain.learning.learningLecture.LearningLecture;
-import com.backend.elearning.domain.learning.learningLecture.LearningLectureRepository;
+import com.backend.elearning.learning.model.LearningLecture;
+import com.backend.elearning.learning.internal.LearningLectureRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 

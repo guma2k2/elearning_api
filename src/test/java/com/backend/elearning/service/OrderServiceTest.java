@@ -1,15 +1,21 @@
 package com.backend.elearning.service;
+import com.backend.elearning.order.internal.OrderDetailRepository;
+import com.backend.elearning.order.internal.OrderRepository;
+import com.backend.elearning.order.model.Order;
+import com.backend.elearning.order.model.OrderDetail;
+import com.backend.elearning.order.model.OrderDetailPostDto;
+import com.backend.elearning.order.model.OrderPostDto;
+import com.backend.elearning.order.service.OrderService;
 
-import com.backend.elearning.domain.cart.Cart;
-import com.backend.elearning.domain.cart.CartRepository;
-import com.backend.elearning.domain.coupon.Coupon;
-import com.backend.elearning.domain.coupon.CouponRepository;
-import com.backend.elearning.domain.course.Course;
-import com.backend.elearning.domain.course.CourseRepository;
-import com.backend.elearning.domain.order.*;
-import com.backend.elearning.domain.order.impl.OrderServiceImpl;
-import com.backend.elearning.domain.student.Student;
-import com.backend.elearning.domain.student.StudentRepository;
+import com.backend.elearning.order.model.Cart;
+import com.backend.elearning.order.internal.CartRepository;
+import com.backend.elearning.order.model.Coupon;
+import com.backend.elearning.order.internal.CouponRepository;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.order.internal.OrderServiceImpl;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StudentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,7 +44,7 @@ public class OrderServiceTest {
     private CouponRepository couponRepository;
 
     @Mock
-    private StudentRepository studentRepository;
+    private StudentService studentService;
 
     @Mock
     private OrderRepository orderRepository;
@@ -47,7 +53,7 @@ public class OrderServiceTest {
     private OrderDetailRepository orderDetailRepository;
 
     @Mock
-    private CourseRepository courseRepository;
+    private CourseService courseService;
 
     @Mock
     private CartRepository cartRepository;
@@ -56,7 +62,7 @@ public class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        orderService = new OrderServiceImpl(orderRepository, orderDetailRepository, studentRepository, courseRepository, couponRepository, cartRepository);
+        orderService = new OrderServiceImpl(orderRepository, orderDetailRepository, studentService, courseService, couponRepository, cartRepository);
         Authentication authentication = mock(Authentication.class);
         when(authentication.getName()).thenReturn("student@example.com");
         SecurityContext securityContext = mock(SecurityContext.class);
@@ -81,9 +87,9 @@ public class OrderServiceTest {
         orderDetail.setId(1L);
 
         when(couponRepository.findByCode(couponCode)).thenReturn(Optional.of(coupon));
-        when(studentRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(Mockito.any(Order.class))).thenReturn(order);
-        when(courseRepository.findById(anyLong())).thenReturn(Optional.of(new Course()));
+        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(new Course()));
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
 
         // When
@@ -106,9 +112,9 @@ public class OrderServiceTest {
         Order order = new Order();
         order.setId(1L);
 
-        when(studentRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
-        when(courseRepository.findById(anyLong())).thenReturn(Optional.of(new Course()));
+        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(new Course()));
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
 
         // When
@@ -125,7 +131,7 @@ public class OrderServiceTest {
         // Given
         OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L, 100l)));
 
-        when(studentRepository.findByEmail("student@example.com")).thenReturn(Optional.empty());
+        when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.empty());
 
         // When / Then
         assertThrows(RuntimeException.class, () -> orderService.createOrder(orderPostDto));
@@ -139,8 +145,8 @@ public class OrderServiceTest {
         Student student = new Student();
         student.setEmail("student@example.com");
 
-        when(studentRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
-        when(courseRepository.findById(1L)).thenReturn(Optional.empty());
+        when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(courseService.findEntityById(1L)).thenReturn(Optional.empty());
 
         // When / Then
         assertThrows(RuntimeException.class, () -> orderService.createOrder(orderPostDto));
@@ -158,9 +164,9 @@ public class OrderServiceTest {
         order.setId(1L);
 
         Cart cart = new Cart();
-        when(studentRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
-        when(courseRepository.findById(anyLong())).thenReturn(Optional.of(new Course()));
+        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(new Course()));
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(List.of(cart));
 
         // When

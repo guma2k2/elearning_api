@@ -1,13 +1,17 @@
 package com.backend.elearning.service;
+import com.backend.elearning.course.internal.CategoryRepository;
+import com.backend.elearning.course.internal.CategoryServiceImpl;
+import com.backend.elearning.course.model.Category;
+import com.backend.elearning.course.model.CategoryGetVM;
+import com.backend.elearning.course.model.CategoryPostVM;
+import com.backend.elearning.course.model.CategoryVM;
+import com.backend.elearning.course.service.CategoryService;
+import com.backend.elearning.common.exception.ApplicationException;
 
-import com.backend.elearning.domain.category.*;
-import com.backend.elearning.domain.course.Course;
-import com.backend.elearning.domain.course.CourseRepository;
-import com.backend.elearning.domain.topic.Topic;
-import com.backend.elearning.exception.BadRequestException;
-import com.backend.elearning.exception.DuplicateException;
-import com.backend.elearning.exception.NotFoundException;
-import com.backend.elearning.utils.MessageUtil;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.internal.CourseRepository;
+import com.backend.elearning.course.model.Topic;
+import com.backend.elearning.common.util.MessageUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -83,7 +87,7 @@ public class CategoryServiceTest {
         when(categoryRepository.countExistByName(categoryPostVM.name(), null)).thenReturn(1L);
 
         // When
-        assertThrows(DuplicateException.class, () -> categoryService.create(categoryPostVM));
+        assertThrows(ApplicationException.class, () -> categoryService.create(categoryPostVM));
 
 
         // Then
@@ -136,7 +140,7 @@ public class CategoryServiceTest {
         when(categoryRepository.findById(parentId)).thenReturn(Optional.empty());
 
         // When and then
-        assertThrows(NotFoundException.class, () -> categoryService.create(categoryPostVM));
+        assertThrows(ApplicationException.class, () -> categoryService.create(categoryPostVM));
 
         verify(categoryRepository, times(1)).countExistByName(categoryPostVM.name(), null);
         verify(categoryRepository, times(1)).findById(parentId);
@@ -177,7 +181,7 @@ public class CategoryServiceTest {
         when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId)).thenReturn(1L);
 
         // when & then
-        assertThrows(DuplicateException.class, () -> categoryService.update(categoryPutVM, categoryId));
+        assertThrows(ApplicationException.class, () -> categoryService.update(categoryPutVM, categoryId));
 
         verify(categoryRepository, times(1)).countExistByName(categoryPutVM.name(), categoryId);
         verify(categoryRepository, never()).findByIdWithParent(anyInt());
@@ -193,7 +197,7 @@ public class CategoryServiceTest {
         when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.empty());
 
         // when & then
-        assertThrows(NotFoundException.class, () -> categoryService.update(categoryPutVM, categoryId));
+        assertThrows(ApplicationException.class, () -> categoryService.update(categoryPutVM, categoryId));
 
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
         verify(categoryRepository, never()).saveAndFlush(any(Category.class));
@@ -213,7 +217,7 @@ public class CategoryServiceTest {
         when(categoryRepository.findById(parentId)).thenReturn(Optional.empty());
 
         // when & then
-        assertThrows(BadRequestException.class, () -> categoryService.update(categoryPutVM, categoryId));
+        assertThrows(ApplicationException.class, () -> categoryService.update(categoryPutVM, categoryId));
 
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
         verify(categoryRepository, times(1)).findById(parentId);
@@ -282,7 +286,7 @@ public class CategoryServiceTest {
         when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.empty());
 
         // when & then
-        assertThrows(NotFoundException.class, () -> categoryService.delete(categoryId));
+        assertThrows(ApplicationException.class, () -> categoryService.delete(categoryId));
 
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
         verify(courseRepository, never()).findByCategoryId(anyInt());
@@ -301,7 +305,7 @@ public class CategoryServiceTest {
         when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(category));
 
         // when & then
-        assertThrows(BadRequestException.class, () -> categoryService.delete(categoryId));
+        assertThrows(ApplicationException.class, () -> categoryService.delete(categoryId));
 
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
         verify(courseRepository, never()).findByCategoryId(anyInt());
@@ -321,7 +325,7 @@ public class CategoryServiceTest {
         when(courseRepository.findByCategoryId(categoryId)).thenReturn(List.of(new Course())); // Simulating a course
 
         // when & then
-        assertThrows(BadRequestException.class, () -> categoryService.delete(categoryId));
+        assertThrows(ApplicationException.class, () -> categoryService.delete(categoryId));
 
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
         verify(courseRepository, times(1)).findByCategoryId(categoryId);
@@ -343,7 +347,7 @@ public class CategoryServiceTest {
         when(categoryRepository.findByIdTopics(categoryId)).thenReturn(Optional.of(category));
 
         // when & then
-        assertThrows(BadRequestException.class, () -> categoryService.delete(categoryId));
+        assertThrows(ApplicationException.class, () -> categoryService.delete(categoryId));
 
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
         verify(courseRepository, times(1)).findByCategoryId(categoryId);
@@ -399,7 +403,7 @@ public class CategoryServiceTest {
         when(categoryRepository.findByNameCustom(categoryName)).thenReturn(Optional.empty());
 
         // when & then
-        assertThrows(NotFoundException.class, () -> categoryService.getByName(categoryName));
+        assertThrows(ApplicationException.class, () -> categoryService.getByName(categoryName));
 
         verify(categoryRepository, times(1)).findByNameCustom(categoryName);
     }

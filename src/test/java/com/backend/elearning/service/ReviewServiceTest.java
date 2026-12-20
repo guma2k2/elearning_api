@@ -1,11 +1,17 @@
 package com.backend.elearning.service;
+import com.backend.elearning.review.internal.ReviewRepository;
+import com.backend.elearning.review.internal.ReviewServiceImpl;
+import com.backend.elearning.review.model.Review;
+import com.backend.elearning.review.model.ReviewPostVM;
+import com.backend.elearning.review.model.ReviewStatus;
+import com.backend.elearning.review.model.ReviewVM;
+import com.backend.elearning.review.service.ReviewService;
 
-import com.backend.elearning.domain.coupon.Coupon;
-import com.backend.elearning.domain.course.Course;
-import com.backend.elearning.domain.course.CourseRepository;
-import com.backend.elearning.domain.review.*;
-import com.backend.elearning.domain.student.Student;
-import com.backend.elearning.domain.student.StudentRepository;
+import com.backend.elearning.order.model.Coupon;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StudentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,10 +36,10 @@ public class ReviewServiceTest {
     private ReviewRepository reviewRepository;
 
     @Mock
-    private StudentRepository studentRepository;
+    private StudentService studentService;
 
     @Mock
-    private CourseRepository courseRepository;
+    private CourseService courseService;
 
     @Mock
     private SecurityContext securityContext;
@@ -44,7 +50,7 @@ public class ReviewServiceTest {
 
     @BeforeEach
     void beforeEach() {
-        reviewService = new ReviewServiceImpl(reviewRepository, studentRepository, courseRepository);
+        reviewService = new ReviewServiceImpl(reviewRepository, studentService, courseService);
         SecurityContextHolder.setContext(securityContext);
 
     }
@@ -84,8 +90,8 @@ public class ReviewServiceTest {
 
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
-        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
-        when(courseRepository.findById(reviewPostVM.courseId())).thenReturn(Optional.of(course));
+        when(studentService.findEntityByEmail(email)).thenReturn(Optional.of(student));
+        when(courseService.findEntityById(reviewPostVM.courseId())).thenReturn(Optional.of(course));
         when(reviewRepository.save(Mockito.any(Review.class))).thenReturn(savedReview);
 
         // when

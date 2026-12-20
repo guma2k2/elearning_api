@@ -1,17 +1,22 @@
 package com.backend.elearning.controller;
+import com.backend.elearning.course.controller.LectureController;
+import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.LecturePostVM;
+import com.backend.elearning.course.model.LectureVm;
+import com.backend.elearning.course.service.LectureService;
 
-import com.backend.elearning.domain.common.ECurriculumType;
-import com.backend.elearning.domain.lecture.*;
-import com.backend.elearning.domain.section.Section;
-import com.backend.elearning.security.JWTUtil;
-import com.backend.elearning.security.UserDetailsServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.backend.elearning.course.model.ECurriculumType;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.common.security.JWTUtil;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -23,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = LectureController.class,
         excludeAutoConfiguration = {
@@ -30,11 +36,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         }
 )
 public class LectureControllerTest {
-    @MockBean
+    @MockitoBean
     private JWTUtil jwtUtil;
 
-    @MockBean
-    private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Autowired
     private MockMvc mockMvc;
@@ -42,7 +48,7 @@ public class LectureControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private LectureService lectureService;
 
     @Test
@@ -61,9 +67,9 @@ public class LectureControllerTest {
         mockMvc.perform(post("/api/v1/admin/lectures")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(lecturePostVM)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.title").value(lectureVm.getTitle()))
-                .andExpect(jsonPath("$.videoId").value(lectureVm.getVideoId()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value(lectureVm.getTitle()))
+                .andExpect(jsonPath("$.data.video_id").value(lectureVm.getVideoId()));
     }
 
     @Test
@@ -83,8 +89,8 @@ public class LectureControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(lecturePutVM)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value(lectureVm.getTitle()))
-                .andExpect(jsonPath("$.videoId").value(lectureVm.getVideoId()));
+                .andExpect(jsonPath("$.data.title").value(lectureVm.getTitle()))
+                .andExpect(jsonPath("$.data.video_id").value(lectureVm.getVideoId()));
     }
 
     @Test
@@ -95,7 +101,7 @@ public class LectureControllerTest {
 
         // When & Then
         mockMvc.perform(delete("/api/v1/admin/lectures/{id}", lectureId))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk());
     }
 
 }

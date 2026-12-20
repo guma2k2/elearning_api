@@ -1,0 +1,65 @@
+package com.backend.elearning.learning.controller;
+import com.backend.elearning.learning.model.NotePostVM;
+import com.backend.elearning.learning.model.NoteVM;
+import com.backend.elearning.learning.service.NoteService;
+import com.backend.elearning.common.response.ApiResponse;
+
+import com.backend.elearning.course.model.CourseVM;
+import com.backend.elearning.course.model.LecturePostVM;
+import com.backend.elearning.course.model.LectureVm;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1")
+public class NoteController {
+
+    private final NoteService noteService;
+
+    public NoteController(NoteService noteService) {
+        this.noteService = noteService;
+    }
+
+    @GetMapping("/notes/section/{sectionId}")
+    public ResponseEntity<ApiResponse<List<NoteVM>>> getBySection (
+            @PathVariable("sectionId") Long sectionId
+    ) {
+        List<NoteVM> noteVMS = noteService.getBySectionStudent(sectionId);
+        return ResponseEntity.ok(ApiResponse.success(noteVMS));
+    }
+
+    @GetMapping("/notes/course/{courseId}")
+    public ResponseEntity<ApiResponse<List<NoteVM>>> getByCourse (
+            @PathVariable("courseId") Long courseId
+    ) {
+        List<NoteVM> noteVMS = noteService.getAllByCourse(courseId);
+        return ResponseEntity.ok(ApiResponse.success(noteVMS));
+    }
+
+    @PostMapping("/notes")
+    public ResponseEntity<ApiResponse<NoteVM>> createNote (
+            @RequestBody NotePostVM notePostVM
+    ) {
+        NoteVM noteVM = noteService.create(notePostVM);
+        return ResponseEntity.ok(ApiResponse.success(noteVM));
+    }
+
+    @PutMapping("/notes")
+    public ResponseEntity<ApiResponse<NoteVM>> update (
+            @RequestBody NotePostVM notePostVM
+    ) {
+        NoteVM noteVM = noteService.update(notePostVM);
+        return ResponseEntity.ok(ApiResponse.success(noteVM));
+    }
+
+    @DeleteMapping("/notes/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete (
+            @PathVariable("id") Long noteId
+    ) {
+        noteService.delete(noteId);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    }
+}

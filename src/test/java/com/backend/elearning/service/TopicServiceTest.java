@@ -1,14 +1,17 @@
 package com.backend.elearning.service;
+import com.backend.elearning.course.internal.TopicRepository;
+import com.backend.elearning.course.internal.TopicServiceImpl;
+import com.backend.elearning.course.model.Topic;
+import com.backend.elearning.course.model.TopicPostVM;
+import com.backend.elearning.course.model.TopicVM;
+import com.backend.elearning.course.service.TopicService;
+import com.backend.elearning.common.exception.ApplicationException;
 
-import com.backend.elearning.domain.category.Category;
-import com.backend.elearning.domain.category.CategoryRepository;
-import com.backend.elearning.domain.course.Course;
-import com.backend.elearning.domain.course.CourseRepository;
-import com.backend.elearning.domain.topic.*;
-import com.backend.elearning.exception.BadRequestException;
-import com.backend.elearning.exception.DuplicateException;
-import com.backend.elearning.exception.NotFoundException;
-import com.backend.elearning.utils.MessageUtil;
+import com.backend.elearning.course.model.Category;
+import com.backend.elearning.course.internal.CategoryRepository;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.internal.CourseRepository;
+import com.backend.elearning.common.util.MessageUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -108,7 +111,7 @@ public class TopicServiceTest {
         when(topicRepository.countByNameAndId(topicPostVM.name(), null)).thenReturn(1L);
 
         // when & then
-        assertThrows(DuplicateException.class, () -> topicService.create(topicPostVM));
+        assertThrows(ApplicationException.class, () -> topicService.create(topicPostVM));
 
         verify(topicRepository, never()).saveAndFlush(any(Topic.class));
         verify(categoryRepository, never()).findByName(anyString());
@@ -123,7 +126,7 @@ public class TopicServiceTest {
         when(categoryRepository.findByName(categoryName)).thenReturn(Optional.empty());
 
         // when & then
-        assertThrows(NotFoundException.class, () -> topicService.create(topicPostVM));
+        assertThrows(ApplicationException.class, () -> topicService.create(topicPostVM));
 
         verify(topicRepository, times(1)).saveAndFlush(any(Topic.class));
         verify(topicRepository, never()).save(any(Topic.class));
@@ -162,7 +165,7 @@ public class TopicServiceTest {
         when(topicRepository.countByNameAndId(topicPostVM.name(), topicId)).thenReturn(1L);
 
         // when & then
-        assertThrows(DuplicateException.class, () -> topicService.update(topicPostVM, topicId));
+        assertThrows(ApplicationException.class, () -> topicService.update(topicPostVM, topicId));
 
         verify(topicRepository, never()).save(any(Topic.class));
     }
@@ -176,7 +179,7 @@ public class TopicServiceTest {
         when(topicRepository.findById(topicId)).thenReturn(Optional.empty());
 
         // when & then
-        assertThrows(NotFoundException.class, () -> topicService.update(topicPostVM, topicId));
+        assertThrows(ApplicationException.class, () -> topicService.update(topicPostVM, topicId));
 
         verify(topicRepository, never()).save(any(Topic.class));
     }
@@ -211,7 +214,7 @@ public class TopicServiceTest {
         when(topicRepository.findByIdReturnCategories(topicId)).thenReturn(Optional.of(topic));
 
         // when & then
-        assertThrows(BadRequestException.class, () -> topicService.delete(topicId));
+        assertThrows(ApplicationException.class, () -> topicService.delete(topicId));
 
         verify(topicRepository, never()).delete(any(Topic.class));
     }
@@ -228,7 +231,7 @@ public class TopicServiceTest {
         when(courseRepository.findByTopicId(topicId)).thenReturn(List.of(new Course()));
 
         // when & then
-        assertThrows(BadRequestException.class, () -> topicService.delete(topicId));
+        assertThrows(ApplicationException.class, () -> topicService.delete(topicId));
 
         verify(topicRepository, never()).delete(any(Topic.class));
     }
@@ -241,7 +244,7 @@ public class TopicServiceTest {
         when(topicRepository.findByIdReturnCategories(topicId)).thenReturn(Optional.empty());
 
         // when & then
-        assertThrows(NotFoundException.class, () -> topicService.delete(topicId));
+        assertThrows(ApplicationException.class, () -> topicService.delete(topicId));
 
         verify(topicRepository, never()).delete(any(Topic.class));
     }
@@ -278,7 +281,7 @@ public class TopicServiceTest {
         when(categoryRepository.findByIdTopics(categoryId)).thenReturn(Optional.empty());
 
         // when & then
-        assertThrows(NotFoundException.class, () -> topicService.getTopicsByCategoryId(categoryId));
+        assertThrows(ApplicationException.class, () -> topicService.getTopicsByCategoryId(categoryId));
 
         verify(categoryRepository, times(1)).findByIdTopics(categoryId);
     }

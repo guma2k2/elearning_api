@@ -1,0 +1,70 @@
+package com.backend.elearning.course.model;
+import com.backend.elearning.course.model.Category;
+import com.backend.elearning.common.entity.AbstractAuditEntity;
+import com.backend.elearning.common.entity.CustomAuditingEntityListener;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+
+@Entity
+@AllArgsConstructor
+@NoArgsConstructor
+@Getter
+@Setter
+@Builder
+@Table(name = "topic")
+public class Topic extends AbstractAuditEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Integer id;
+    @Column(length = 40,unique = true)
+    private String name;
+
+    private String description;
+
+    private boolean publish;
+
+    @Builder.Default
+    @ManyToMany(cascade = {
+            CascadeType.PERSIST,
+            CascadeType.MERGE
+    })
+    @JoinTable(
+            name = "category_topic",
+            joinColumns = @JoinColumn(name = "topic_id"),
+            inverseJoinColumns = @JoinColumn(name = "category_id"))
+    private Set<Category> categories = new HashSet<>();
+
+
+    public Topic(String name) {
+        this.name = name;
+    }
+
+    public void addCategory(Category category) {
+        if (category.getTopics() == null) {
+            category.setTopics(new HashSet<>());
+        }
+        categories.add(category);
+        category.getTopics().add(this);
+    }
+    public void removeCategory(Category category) {
+        categories.remove(category);
+        category.getTopics().remove(this);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Topic topic)) return false;
+        return Objects.equals(id, topic.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
+}

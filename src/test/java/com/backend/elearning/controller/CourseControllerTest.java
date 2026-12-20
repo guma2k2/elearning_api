@@ -1,22 +1,22 @@
 package com.backend.elearning.controller;
+import com.backend.elearning.course.controller.CourseController;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.model.CourseListGetVM;
+import com.backend.elearning.course.service.CourseService;
 
-import com.backend.elearning.domain.coupon.CouponController;
-import com.backend.elearning.domain.course.*;
-import com.backend.elearning.domain.user.UserProfileVM;
-import com.backend.elearning.exception.ApiExceptionHandler;
-import com.backend.elearning.exception.BadRequestException;
-import com.backend.elearning.exception.DuplicateException;
-import com.backend.elearning.exception.ErrorVm;
-import com.backend.elearning.security.JWTUtil;
-import com.backend.elearning.security.UserDetailsServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.backend.elearning.order.controller.CouponController;
+import com.backend.elearning.identity.model.UserProfileVM;
+import com.backend.elearning.common.security.JWTUtil;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import tools.jackson.databind.ObjectMapper;
 import org.checkerframework.checker.units.qual.C;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = CourseController.class,
         excludeAutoConfiguration = {
@@ -42,11 +43,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 )
 public class CourseControllerTest {
 
-    @MockBean
+    @MockitoBean
     private JWTUtil jwtUtil;
 
-    @MockBean
-    private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
 
     @Autowired
@@ -55,7 +56,7 @@ public class CourseControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private CourseService courseService;
 
 //    @Test
@@ -96,7 +97,7 @@ public class CourseControllerTest {
                 .contentType(MediaType.APPLICATION_JSON));
 
         // Then
-        resultActions.andExpect(status().isNoContent());
+        resultActions.andExpect(status().isOk());
 
         // Verify that the delete method in courseService was called with the correct courseId
         verify(courseService).delete(courseId);

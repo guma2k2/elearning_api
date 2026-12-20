@@ -1,18 +1,17 @@
 package com.backend.elearning.service;
 
-import com.backend.elearning.domain.auth.AuthenticationPostVm;
-import com.backend.elearning.domain.auth.AuthenticationService;
-import com.backend.elearning.domain.auth.AuthenticationVm;
-import com.backend.elearning.domain.category.CategoryServiceImpl;
-import com.backend.elearning.domain.mail.MailService;
-import com.backend.elearning.domain.student.Student;
-import com.backend.elearning.domain.student.StudentRepository;
-import com.backend.elearning.domain.user.EGender;
-import com.backend.elearning.domain.user.ERole;
-import com.backend.elearning.domain.user.User;
-import com.backend.elearning.domain.user.UserRepository;
-import com.backend.elearning.exception.BadRequestException;
-import com.backend.elearning.security.JWTUtil;
+import com.backend.elearning.identity.model.AuthenticationPostVm;
+import com.backend.elearning.identity.service.AuthenticationService;
+import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.course.internal.CategoryServiceImpl;
+import com.backend.elearning.notification.service.MailService;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.model.EGender;
+import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.model.User;
+import com.backend.elearning.identity.internal.UserRepository;
+import com.backend.elearning.common.security.JWTUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,7 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -46,7 +45,7 @@ public class AuthServiceTest {
     private AuthenticationManager authenticationManager;
 
     @Mock
-    private RestTemplate restTemplate;
+    private RestClient restClient;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -58,7 +57,7 @@ public class AuthServiceTest {
 
     @BeforeEach
     void beforeEach() {
-        authenticationService = new AuthenticationService(userRepository, jwtUtil, restTemplate, studentRepository,
+        authenticationService = new AuthenticationService(userRepository, jwtUtil, restClient, studentRepository,
                  authenticationManager, passwordEncoder, mailService);
     }
 

@@ -1,0 +1,41 @@
+package com.backend.elearning.review.model;
+
+import com.backend.elearning.common.entity.AbstractAuditEntity;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.identity.model.Student;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Setter
+@Getter
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+@Table(name = "review")
+public class Review extends AbstractAuditEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String content;
+
+    private int ratingStar;
+
+    private String reasonRefused;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "course_id")
+    private Course course;
+
+    @Enumerated(EnumType.STRING)
+    private ReviewStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id")
+    private Student student;
+
+}

@@ -1,16 +1,18 @@
 package com.backend.elearning.service;
+import com.backend.elearning.course.internal.SectionRepository;
+import com.backend.elearning.course.internal.SectionServiceImpl;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.model.SectionPostVM;
+import com.backend.elearning.course.model.SectionVM;
+import com.backend.elearning.course.service.SectionService;
+import com.backend.elearning.common.exception.ApplicationException;
 
-import com.backend.elearning.domain.course.Course;
-import com.backend.elearning.domain.course.CourseRepository;
-import com.backend.elearning.domain.learning.learningLecture.LearningLectureRepository;
-import com.backend.elearning.domain.learning.learningQuiz.LearningQuizRepository;
-import com.backend.elearning.domain.lecture.Lecture;
-import com.backend.elearning.domain.question.QuestionService;
-import com.backend.elearning.domain.quiz.Quiz;
-import com.backend.elearning.domain.section.*;
-import com.backend.elearning.domain.user.UserServiceImpl;
-import com.backend.elearning.exception.BadRequestException;
-import com.backend.elearning.exception.NotFoundException;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.internal.CourseRepository;
+import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.service.QuestionService;
+import com.backend.elearning.course.model.Quiz;
+import com.backend.elearning.identity.internal.UserServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,17 +41,11 @@ public class SectionServiceTest {
     @Mock
     private QuestionService questionService;
 
-    @Mock
-    private LearningLectureRepository learningLectureRepository;
-
-    @Mock
-    private LearningQuizRepository learningQuizRepository;
-
     private SectionService sectionService;
 
     @BeforeEach
     void beforeEach() {
-        sectionService = new SectionServiceImpl(sectionRepository, courseRepository, questionService, learningLectureRepository, learningQuizRepository);
+        sectionService = new SectionServiceImpl(sectionRepository, courseRepository, questionService);
     }
     @Test
     void shouldThrowNotFoundException_whenCourseNotFound() {
@@ -58,7 +54,7 @@ public class SectionServiceTest {
         when(courseRepository.findById(sectionPostVM.courseId())).thenReturn(Optional.empty());
 
         // When and then
-        assertThrows(NotFoundException.class, () -> sectionService.create(sectionPostVM));
+        assertThrows(ApplicationException.class, () -> sectionService.create(sectionPostVM));
     }
 
 
@@ -87,8 +83,8 @@ public class SectionServiceTest {
         when(sectionRepository.findByIdReturnCourse(sectionPutVM.id())).thenReturn(Optional.empty());
 
         // When: update is called with the SectionPostVM and the sectionId.
-        // Then: A NotFoundException is thrown with the error code SECTION_NOT_FOUND.
-        assertThrows(NotFoundException.class, () -> sectionService.update(sectionPutVM, sectionPutVM.id()));
+        // Then: A ApplicationException is thrown with the error code SECTION_NOT_FOUND.
+        assertThrows(ApplicationException.class, () -> sectionService.update(sectionPutVM, sectionPutVM.id()));
     }
 
     @Test
@@ -101,8 +97,8 @@ public class SectionServiceTest {
         when(sectionRepository.findByIdReturnCourse(sectionPutVM.id())).thenReturn(Optional.of(existingSection));
 
         // When: update is called with the SectionPostVM.
-        // Then: A BadRequestException is thrown with an appropriate error message.
-        assertThrows(BadRequestException.class, () -> sectionService.update(sectionPutVM, sectionPutVM.id()));
+        // Then: A ApplicationException is thrown with an appropriate error message.
+        assertThrows(ApplicationException.class, () -> sectionService.update(sectionPutVM, sectionPutVM.id()));
     }
 
     @Test
@@ -130,8 +126,8 @@ public class SectionServiceTest {
         when(sectionRepository.findByIdLectures(anyLong())).thenReturn(Optional.empty());
 
         // When: delete is called with the sectionId.
-        // Then: A NotFoundException is thrown with the error code SECTION_NOT_FOUND.
-        assertThrows(NotFoundException.class, () -> sectionService.delete(1L));
+        // Then: A ApplicationException is thrown with the error code SECTION_NOT_FOUND.
+        assertThrows(ApplicationException.class, () -> sectionService.delete(1L));
     }
 
     @Test
@@ -144,8 +140,8 @@ public class SectionServiceTest {
         when(sectionRepository.findByIdQuizzes(any(Section.class))).thenReturn(Optional.of(section));
 
         // When: delete is called with the sectionId.
-        // Then: A BadRequestException is thrown with an appropriate error message.
-        assertThrows(BadRequestException.class, () -> sectionService.delete(1L));
+        // Then: A ApplicationException is thrown with an appropriate error message.
+        assertThrows(ApplicationException.class, () -> sectionService.delete(1L));
     }
 
     @Test

@@ -1,0 +1,80 @@
+package com.backend.elearning.identity.controller;
+import com.backend.elearning.identity.model.User;
+import com.backend.elearning.identity.model.UserGetDetailVm;
+import com.backend.elearning.identity.model.UserPostVm;
+import com.backend.elearning.identity.model.UserPutVm;
+import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.UserService;
+import com.backend.elearning.common.response.ApiResponse;
+
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.constant.Constants;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1")
+@Validated
+public class UserController {
+
+    private final UserService userService;
+
+    public UserController(UserService userService) {
+        this.userService = userService;
+    }
+
+    @GetMapping("/admin/users/{id}")
+    @Operation(method = "GET", summary = "Get information of user by id", description ="Send a request via API with role ADMIN to get information of user" )
+    public ResponseEntity<ApiResponse<UserGetDetailVm>> getUser (@PathVariable("id") Long id) {
+        return ResponseEntity.ok(ApiResponse.success(userService.getUser(id)));
+    }
+
+    @GetMapping("/admin/users/paging")
+    @Operation(method = "GET", summary = "Get list information of user by pageNum, pageSize, keyword", description ="Send a request via API to get information of user" )
+    public ResponseEntity<ApiResponse<PageResponse<UserVm>>> getUser (
+            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
+            @RequestParam(value = "keyword", required = false) String keyword
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(userService.getUsers(pageNum, pageSize, keyword)));
+    }
+
+    @PostMapping("/admin/users")
+    @Operation(method = "POST", summary = "Save information of user", description ="Send a request via API to save user" )
+    public ResponseEntity<ApiResponse<UserVm>> create (@Valid @RequestBody UserPostVm userPostVm) {
+        UserVm savedUser = userService.create(userPostVm);
+        return ResponseEntity.ok(ApiResponse.success(savedUser));
+    }
+
+    @PutMapping("/admin/users/{id}")
+    @Operation(method = "PUT", summary = "Update information of user by id", description ="Send a request via API to update user" )
+    public ResponseEntity<ApiResponse<UserVm>> update (@Valid @RequestBody UserPutVm userPostVm,
+                                          @PathVariable("id") Long id
+    ) {
+        UserVm userVm = userService.update(userPostVm, id);
+        return ResponseEntity.ok(ApiResponse.success(userVm));
+    }
+
+    @DeleteMapping("/admin/users/{id}")
+    @Operation(method = "DELETE", summary = "Delete information of user by id", description ="Send a request via API by ROLE ADMIN to delete user" )
+    public ResponseEntity<ApiResponse<Void>> delete (
+            @PathVariable("id") Long id
+    ) {
+        userService.delete(id);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    }
+
+    @PutMapping("/admin/users/{id}/status/{status}")
+    @Operation(method = "PUT", summary = "Update status of user by id", description ="Send a request via API to update status of user" )
+    public ResponseEntity<ApiResponse<Void>> updateReview(@PathVariable("status") boolean status, @PathVariable("id") Long userId){
+        userService.updateStatus(status, userId);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    }
+
+}

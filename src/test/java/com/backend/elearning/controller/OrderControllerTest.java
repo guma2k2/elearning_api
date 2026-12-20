@@ -1,17 +1,26 @@
 package com.backend.elearning.controller;
+import com.backend.elearning.order.controller.OrderController;
+import com.backend.elearning.order.model.EOrderStatus;
+import com.backend.elearning.order.model.Order;
+import com.backend.elearning.order.model.OrderDetailPostDto;
+import com.backend.elearning.order.model.OrderDetailVM;
+import com.backend.elearning.order.model.OrderPostDto;
+import com.backend.elearning.order.model.OrderVM;
+import com.backend.elearning.order.service.OrderDetailService;
+import com.backend.elearning.order.service.OrderService;
 
-import com.backend.elearning.domain.common.PageableData;
-import com.backend.elearning.domain.course.CourseGetVM;
-import com.backend.elearning.domain.order.*;
-import com.backend.elearning.security.JWTUtil;
-import com.backend.elearning.security.UserDetailsServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.course.model.CourseGetVM;
+import com.backend.elearning.common.security.JWTUtil;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -24,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = OrderController.class,
         excludeAutoConfiguration = {
@@ -32,22 +42,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 )
 public class OrderControllerTest {
 
-    @MockBean
+    @MockitoBean
     private JWTUtil jwtUtil;
 
-    @MockBean
-    private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private OrderService orderService;
 
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private  OrderDetailService orderDetailService;
 
     @Test
@@ -64,9 +74,9 @@ public class OrderControllerTest {
         // When & Then
         mockMvc.perform(post("/api/v1/orders")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(new ObjectMapper().writeValueAsString(orderPostDto)))
+                        .content(objectMapper.writeValueAsString(orderPostDto)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").value(orderId));
+                .andExpect(jsonPath("$.data").value(orderId));
     }
 
 //    @Test
@@ -79,7 +89,7 @@ public class OrderControllerTest {
 //
 //        // When & Then
 //        mockMvc.perform(put("/api/v1/orders/{orderId}/status/{orderStatus}", orderId, status))
-//                .andExpect(status().isNoContent());
+//                .andExpect(status().isOk());
 //    }
 
 //    @Test
@@ -96,14 +106,14 @@ public class OrderControllerTest {
 //                )), 100L
 //        );
 //
-//        PageableData<OrderVM> pageableData = new PageableData<>();
-//        pageableData.setPageNum(pageNum);
-//        pageableData.setPageSize(pageSize);
-//        pageableData.setTotalElements(1L);
-//        pageableData.setTotalPages(1);
-//        pageableData.setContent(Collections.singletonList(orderVM));
+//        PageResponse<OrderVM> PageResponse = new PageResponse<>();
+//        PageResponse.setPageNum(pageNum);
+//        PageResponse.setPageSize(pageSize);
+//        PageResponse.setTotalElements(1L);
+//        PageResponse.setTotalPages(1);
+//        PageResponse.setContent(Collections.singletonList(orderVM));
 //
-//        when(orderService.getPageableOrders(pageNum, pageSize, orderId, EOrderStatus.PENDING, "")).thenReturn(pageableData);
+//        when(orderService.getPageableOrders(pageNum, pageSize, EOrderStatus.PENDING, orderId, "")).thenReturn(PageResponse);
 //
 //        // When & Then
 //        mockMvc.perform(get("/api/v1/admin/orders/paging")
@@ -111,20 +121,20 @@ public class OrderControllerTest {
 //                        .param("pageSize", String.valueOf(pageSize))
 //                        .param("orderId", String.valueOf(orderId)))
 //                .andExpect(status().isOk())
-//                .andExpect(jsonPath("$.content[0].id").value(1))
-//                .andExpect(jsonPath("$.content[0].student").value("studentName"))
-//                .andExpect(jsonPath("$.content[0].coupon").value("COUPON123"))
-//                .andExpect(jsonPath("$.content[0].createdAt").value("2024-08-29T10:00:00Z"))
-//                .andExpect(jsonPath("$.content[0].status").value("Processing"))
-//                .andExpect(jsonPath("$.content[0].totalPrice").value(100L))
-//                .andExpect(jsonPath("$.content[0].orderDetails[0].id").value(1))
-//                .andExpect(jsonPath("$.content[0].orderDetails[0].course.id").value(1))
-//                .andExpect(jsonPath("$.content[0].orderDetails[0].course.title").value("Course Title"))
-//                .andExpect(jsonPath("$.content[0].orderDetails[0].course.headline").value("Course Headline"))
-//                .andExpect(jsonPath("$.content[0].orderDetails[0].course.description").value("Course Description"))
-//                .andExpect(jsonPath("$.content[0].orderDetails[0].course.level").value("Beginner"))
-//                .andExpect(jsonPath("$.content[0].orderDetails[0].course.image").value("imageUrl"))
-//                .andExpect(jsonPath("$.content[0].orderDetails[0].price").value(100L));
+//                .andExpect(jsonPath("$.data.content[0].id").value(1))
+//                .andExpect(jsonPath("$.data.content[0].student").value("studentName"))
+//                .andExpect(jsonPath("$.data.content[0].coupon").value("COUPON123"))
+//                .andExpect(jsonPath("$.data.content[0].created_at").value("2024-08-29T10:00:00Z"))
+//                .andExpect(jsonPath("$.data.content[0].status").value("Processing"))
+//                .andExpect(jsonPath("$.data.content[0].total_price").value(100L))
+//                .andExpect(jsonPath("$.data.content[0].order_details[0].id").value(1))
+//                .andExpect(jsonPath("$.data.content[0].order_details[0].course.id").value(1))
+//                .andExpect(jsonPath("$.data.content[0].order_details[0].course.title").value("Course Title"))
+//                .andExpect(jsonPath("$.data.content[0].order_details[0].course.headline").value("Course Headline"))
+//                .andExpect(jsonPath("$.data.content[0].order_details[0].course.description").value("Course Description"))
+//                .andExpect(jsonPath("$.data.content[0].order_details[0].course.level").value("Beginner"))
+//                .andExpect(jsonPath("$.data.content[0].order_details[0].course.image").value("imageUrl"))
+//                .andExpect(jsonPath("$.data.content[0].order_details[0].price").value(100L));
 //    }
 
 }

@@ -1,11 +1,15 @@
 package com.backend.elearning.service;
+import com.backend.elearning.course.internal.LectureRepository;
+import com.backend.elearning.course.internal.LectureServiceImpl;
+import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.LecturePostVM;
+import com.backend.elearning.course.model.LectureVm;
+import com.backend.elearning.course.service.LectureService;
+import com.backend.elearning.common.exception.ApplicationException;
 
-import com.backend.elearning.domain.lecture.*;
-import com.backend.elearning.domain.section.Section;
-import com.backend.elearning.domain.section.SectionRepository;
-import com.backend.elearning.domain.section.SectionServiceImpl;
-import com.backend.elearning.exception.BadRequestException;
-import com.backend.elearning.exception.NotFoundException;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.internal.SectionRepository;
+import com.backend.elearning.course.internal.SectionServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,8 +47,8 @@ public class LectureServiceTest {
         when(sectionRepository.findById(lecturePostVM.sectionId())).thenReturn(Optional.empty());
 
         // When: create is called with the LecturePostVM.
-        // Then: A NotFoundException is thrown with the error code SECTION_NOT_FOUND.
-        assertThrows(NotFoundException.class, () -> lectureService.create(lecturePostVM));
+        // Then: A ApplicationException is thrown with the error code SECTION_NOT_FOUND.
+        assertThrows(ApplicationException.class, () -> lectureService.create(lecturePostVM));
     }
 
     @Test
@@ -71,8 +75,8 @@ public class LectureServiceTest {
         when(lectureRepository.findByIdSection(lecturePutVM.id())).thenReturn(Optional.empty());
 
         // When: update is called with the LecturePostVM and the lectureId.
-        // Then: A NotFoundException is thrown with the error code LECTURE_NOT_FOUND.
-        assertThrows(NotFoundException.class, () -> lectureService.update(lecturePutVM, lecturePutVM.id()));
+        // Then: A ApplicationException is thrown with the error code LECTURE_NOT_FOUND.
+        assertThrows(ApplicationException.class, () -> lectureService.update(lecturePutVM, lecturePutVM.id()));
     }
     @Test
     void shouldThrowBadRequestException_whenSectionIdMismatch() {
@@ -85,8 +89,8 @@ public class LectureServiceTest {
         when(lectureRepository.findByIdSection(lecturePutVM.id())).thenReturn(Optional.of(lecture));
 
         // When: update is called with the LecturePostVM.
-        // Then: A BadRequestException is thrown with the error code LECTURE_SECTION_NOT_SAME.
-        assertThrows(BadRequestException.class, () -> lectureService.update(lecturePutVM, lecturePutVM.id()));
+        // Then: A ApplicationException is thrown with the error code LECTURE_SECTION_NOT_SAME.
+        assertThrows(ApplicationException.class, () -> lectureService.update(lecturePutVM, lecturePutVM.id()));
     }
 
     @Test

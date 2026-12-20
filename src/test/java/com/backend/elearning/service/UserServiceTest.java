@@ -1,15 +1,22 @@
 package com.backend.elearning.service;
+import com.backend.elearning.identity.internal.UserRepository;
+import com.backend.elearning.identity.internal.UserServiceImpl;
+import com.backend.elearning.identity.model.EGender;
+import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.model.User;
+import com.backend.elearning.identity.model.UserPostVm;
+import com.backend.elearning.identity.model.UserPutVm;
+import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.UserService;
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 
-import com.backend.elearning.domain.course.Course;
-import com.backend.elearning.domain.learning.learningCourse.LearningCourseRepository;
-import com.backend.elearning.domain.review.ReviewService;
-import com.backend.elearning.domain.topic.TopicServiceImpl;
-import com.backend.elearning.domain.user.*;
-import com.backend.elearning.exception.BadRequestException;
-import com.backend.elearning.exception.DuplicateException;
-import com.backend.elearning.exception.NotFoundException;
-import com.backend.elearning.utils.Constants;
-import com.backend.elearning.utils.MessageUtil;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.learning.internal.LearningCourseRepository;
+import com.backend.elearning.review.service.ReviewService;
+import com.backend.elearning.course.internal.TopicServiceImpl;
+import com.backend.elearning.common.constant.Constants;
+import com.backend.elearning.common.util.MessageUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,19 +38,15 @@ public class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;
-    @Mock
-    private ReviewService reviewService;
 
     @Mock
     private PasswordEncoder passwordEncoder;
-    @Mock
-    private LearningCourseRepository learningCourseRepository;
 
     private UserService userService;
 
     @BeforeEach
     void beforeEach() {
-        userService = new UserServiceImpl(userRepository, reviewService, passwordEncoder, learningCourseRepository);
+        userService = new UserServiceImpl(userRepository, passwordEncoder);
     }
 
     @Test
@@ -123,13 +126,13 @@ public class UserServiceTest {
         when(userRepository.countByExistedEmail(userPostVm.email(), null)).thenReturn(1L);
 
         // when & then
-        DuplicateException exception = assertThrows(
-                DuplicateException.class,
+        ApplicationException exception = assertThrows(
+                ApplicationException.class,
                 () -> userService.create(userPostVm)
         );
 
-        String exptectMessage = MessageUtil.getMessage(Constants.ERROR_CODE.USER_EMAIL_DUPLICATED, userPostVm.email());
-        assertEquals(exptectMessage, exception.getMessage());
+        assertEquals(ErrorCode.USER_EMAIL_DUPLICATED, exception.getErrorCode());
+        assertEquals(ErrorCode.USER_EMAIL_DUPLICATED.format(userPostVm.email()), exception.getMessage());
         verify(userRepository, never()).saveAndFlush(any(User.class));
     }
 
@@ -139,7 +142,7 @@ public class UserServiceTest {
         Long userId = 1L;
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(1L);
 
-        assertThrows(DuplicateException.class, () -> userService.update(userPutVm, userId));
+        assertThrows(ApplicationException.class, () -> userService.update(userPutVm, userId));
     }
 
     @Test
@@ -149,7 +152,7 @@ public class UserServiceTest {
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
 
-        assertThrows(NotFoundException.class, () -> userService.update(userPutVm, userId));
+        assertThrows(ApplicationException.class, () -> userService.update(userPutVm, userId));
     }
 
     @Test
@@ -204,24 +207,13 @@ public class UserServiceTest {
         Long userId = 999L;
         when(userRepository.findByIdCustom(userId)).thenReturn(Optional.empty());
 
-        assertThrows(NotFoundException.class, () -> userService.delete(userId));
+        assertThrows(ApplicationException.class, () -> userService.delete(userId));
     }
 
     @Test
-    void shouldThrowBadRequestException_whenDeletingUserWithCourses() {
+    void shouldDeleteUserSuccessfully() {
         Long userId = 1L;
         User user = new User();
-        user.setCourses(List.of(new Course())); // Simulating a user with a course
-        when(userRepository.findByIdCustom(userId)).thenReturn(Optional.of(user));
-
-        assertThrows(BadRequestException.class, () -> userService.delete(userId));
-    }
-
-    @Test
-    void shouldDeleteUserSuccessfully_whenUserHasNoCourses() {
-        Long userId = 1L;
-        User user = new User();
-        user.setCourses(Collections.emptyList()); // Simulating a user with no courses
         when(userRepository.findByIdCustom(userId)).thenReturn(Optional.of(user));
 
         userService.delete(userId);

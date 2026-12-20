@@ -1,9 +1,12 @@
 package com.backend.elearning.service;
+import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.internal.StudentServiceImpl;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.model.StudentPutVM;
+import com.backend.elearning.identity.service.StudentService;
+import com.backend.elearning.common.exception.ApplicationException;
 
-import com.backend.elearning.domain.student.*;
-import com.backend.elearning.domain.user.UserServiceImpl;
-import com.backend.elearning.exception.DuplicateException;
-import com.backend.elearning.exception.NotFoundException;
+import com.backend.elearning.identity.internal.UserServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +40,7 @@ public class StudentServiceTest {
         StudentPutVM studentPutVM = new StudentPutVM(1L, "duplicate@example.com", "John", "Doe", "password", "Male", "photo.png", 1, 1, 1990);
         when(studentRepository.countByExistedEmail(studentPutVM.email(), studentPutVM.id())).thenReturn(1L);
 
-        assertThrows(DuplicateException.class, () -> studentService.updateProfileStudent(studentPutVM));
+        assertThrows(ApplicationException.class, () -> studentService.updateProfileStudent(studentPutVM));
     }
 
     @Test
@@ -46,7 +49,7 @@ public class StudentServiceTest {
         when(studentRepository.countByExistedEmail(studentPutVM.email(), studentPutVM.id())).thenReturn(0L);
         when(studentRepository.findById(studentPutVM.id())).thenReturn(Optional.empty());
 
-        assertThrows(NotFoundException.class, () -> studentService.updateProfileStudent(studentPutVM));
+        assertThrows(ApplicationException.class, () -> studentService.updateProfileStudent(studentPutVM));
     }
     @Test
     void shouldUpdateStudentDetailsSuccessfully_whenValidStudentPutVMProvided() {

@@ -1,0 +1,98 @@
+package com.backend.elearning.common.exception;
+
+import lombok.Getter;
+
+@Getter
+public enum ErrorCode {
+    UNCATEGORIZED("internal_error", "Uncategorized error"),
+    UNAUTHENTICATED("unauthenticated", "Unauthenticated"),
+    UNAUTHORIZED("unauthorized", "You don't have permission"),
+    BAD_REQUEST("bad_request", "Bad request"),
+    INVALID_TOKEN("invalid_token", "Invalid token"),
+    INVALID_EMAIL("invalid_email", "Invalid email"),
+    INVALID_CODE("invalid_code", "Invalid verification code"),
+    CODE_EXPIRED("code_expired", "Verification code has expired"),
+    ACCOUNT_NOT_VERIFIED("account_not_verified", "Your account is registered but you have to verify account by checking email"),
+    ACCOUNT_ALREADY_VERIFIED("account_already_verified", "Account is already verified"),
+    AUTH_ERROR("auth_error", "Email or password is incorrect"),
+    INVALID_ENUM_VALUE("invalid_enum_value", "Invalid value '%s' for field '%s'. Allowed values: %s"),
+    MAX_UPLOAD_SIZE_EXCEEDED("max_upload_size_exceeded", "Maximum upload size exceeded"),
+    USER_NOT_FOUND("user_not_found", "User %s not found"),
+    USER_EMAIL_DUPLICATED("user_email_duplicated", "Email %s already exists"),
+    USER_HAS_COURSES("user_has_courses", "User has courses and cannot be deleted"),
+    STUDENT_NOT_FOUND("student_not_found", "Student %s not found"),
+    STUDENT_EMAIL_DUPLICATED("student_email_duplicated", "Student email %s already exists"),
+    CATEGORY_NOT_FOUND("category_not_found", "Category %s not found"),
+    PARENT_CATEGORY_NOT_FOUND("parent_category_not_found", "Parent category %s not found"),
+    PARENT_CATEGORY_CANNOT_BE_ITSELF("parent_category_cannot_be_itself", "Parent category cannot be itself"),
+    CATEGORY_NAME_DUPLICATED("category_name_duplicated", "Category name %s already exists"),
+    CATEGORY_HAS_CHILDREN("category_has_children", "Category has children and cannot be deleted"),
+    CATEGORY_HAS_COURSES("category_has_courses", "Category has courses and cannot be deleted"),
+    CATEGORY_HAS_TOPICS("category_has_topics", "Category has topics and cannot be deleted"),
+    TOPIC_NOT_FOUND("topic_not_found", "Topic %s not found"),
+    TOPIC_NAME_DUPLICATED("topic_name_duplicated", "Topic name %s already exists"),
+    TOPIC_HAS_CATEGORIES("topic_has_categories", "Topic has categories and cannot be deleted"),
+    TOPIC_HAS_COURSES("topic_has_courses", "Topic has courses and cannot be deleted"),
+    COURSE_NOT_FOUND("course_not_found", "Course %s not found"),
+    COURSE_TITLE_DUPLICATED("course_title_duplicated", "Course title already exists"),
+    COURSE_HAS_SECTIONS("course_has_sections", "Course %s has sections and cannot be deleted"),
+    COURSE_HAS_STUDENTS("course_has_students", "Course %s has students and cannot be deleted"),
+    COURSE_HAS_CARTS("course_has_carts", "Course %s is in carts and cannot be deleted"),
+    COURSE_ALREADY_PURCHASED("course_already_purchased", "Course %s has been purchased and cannot be deleted"),
+    SECTION_NOT_FOUND("section_not_found", "Section %s not found"),
+    SECTION_IN_USE("section_in_use", "Section cannot be deleted"),
+    LECTURE_NOT_FOUND("lecture_not_found", "Lecture %s not found"),
+    LECTURE_SECTION_MISMATCH("lecture_section_mismatch", "Section %s does not match"),
+    QUIZ_NOT_FOUND("quiz_not_found", "Quiz %s not found"),
+    QUIZ_IN_USE("quiz_in_use", "Quiz cannot be deleted"),
+    QUESTION_NOT_FOUND("question_not_found", "Question %s not found"),
+    QUESTION_IN_USE("question_in_use", "Question cannot be deleted"),
+    ANSWER_NOT_FOUND("answer_not_found", "Answer %s not found"),
+    QUESTION_LECTURE_NOT_FOUND("question_lecture_not_found", "Question lecture %s not found"),
+    QUESTION_ALREADY_ANSWERED("question_already_answered", "This question already has an answer"),
+    LEARNING_COURSE_NOT_FOUND("learning_course_not_found", "Learning course %s not found"),
+    LEARNING_LECTURE_NOT_FOUND("learning_lecture_not_found", "Learning lecture %s not found"),
+    LEARNING_QUIZ_NOT_FOUND("learning_quiz_not_found", "Learning quiz %s not found"),
+    NOTE_NOT_FOUND("note_not_found", "Note %s not found"),
+    REVIEW_NOT_FOUND("review_not_found", "Review %s not found"),
+    CART_NOT_FOUND("cart_not_found", "Cart %s not found"),
+    COUPON_NOT_FOUND("coupon_not_found", "Coupon %s not found"),
+    COUPON_CODE_DUPLICATED("coupon_code_duplicated", "Coupon code %s already exists"),
+    COUPON_EXPIRED("coupon_expired", "Coupon %s is expired"),
+    COUPON_INVALID_DATE_RANGE("coupon_invalid_date_range", "Start time must be before end time"),
+    COUPON_HAS_ORDERS("coupon_has_orders", "Coupon has orders and cannot be deleted"),
+    PROMOTION_NOT_FOUND("promotion_not_found", "Promotion %s not found"),
+    PROMOTION_INVALID_DATE_RANGE("promotion_invalid_date_range", "Start time must be before end time"),
+    PROMOTION_CONFLICT("promotion_conflict", "Course is already part of a conflicting promotion"),
+    PROMOTION_HAS_COURSES("promotion_has_courses", "This promotion has courses and cannot be deleted"),
+    ORDER_NOT_FOUND("order_not_found", "Order %s not found"),
+    PAYMENT_NOT_FOUND("payment_not_found", "Payment %s not found"),
+    CLASSROOM_NOT_FOUND("classroom_not_found", "Classroom %s not found"),
+    EXERCISE_NOT_FOUND("exercise_not_found", "Exercise %s not found"),
+    EXERCISE_HAS_FILES("exercise_has_files", "Exercise has attached files and cannot be deleted"),
+    EXERCISE_FILE_NOT_FOUND("exercise_file_not_found", "Exercise file %s not found"),
+    STUDENT_EXERCISE_NOT_FOUND("student_exercise_not_found", "Student exercise %s not found"),
+    MEETING_NOT_FOUND("meeting_not_found", "Meeting %s not found"),
+    REFERENCE_NOT_FOUND("reference_not_found", "Reference %s not found"),
+    REFERENCE_HAS_FILES("reference_has_files", "Reference has downloadable files and cannot be deleted"),
+    REFERENCE_FILE_NOT_FOUND("reference_file_not_found", "Reference file %s not found"),
+    REVIEW_CLASSROOM_NOT_FOUND("review_classroom_not_found", "Classroom review %s not found"),
+    MEDIA_UPLOAD_FAILED("media_upload_failed", "Media operation failed: %s"),
+    MAIL_SEND_FAILED("mail_send_failed", "Failed to send email: %s"),
+    EXPORT_FAILED("export_failed", "Failed to export data: %s"),
+    INVALID_MONTH("invalid_month", "Month must be between 1 and 12"),
+    INVALID_INPUT("invalid_input", "%s"),
+    ;
+
+    private final String code;
+    private final String message;
+
+    ErrorCode(String code, String message) {
+        this.code = code;
+        this.message = message;
+    }
+
+    public String format(Object... args) {
+        return String.format(message, args);
+    }
+}

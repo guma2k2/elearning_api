@@ -1,12 +1,16 @@
 package com.backend.elearning.service;
+import com.backend.elearning.order.internal.CouponRepository;
+import com.backend.elearning.order.internal.CouponServiceImpl;
+import com.backend.elearning.order.model.Coupon;
+import com.backend.elearning.order.model.CouponPostVM;
+import com.backend.elearning.order.model.CouponVM;
+import com.backend.elearning.order.service.CouponService;
+import com.backend.elearning.common.exception.ApplicationException;
 
-import com.backend.elearning.domain.category.CategoryServiceImpl;
-import com.backend.elearning.domain.coupon.*;
-import com.backend.elearning.domain.order.Order;
-import com.backend.elearning.exception.BadRequestException;
-import com.backend.elearning.exception.DuplicateException;
-import com.backend.elearning.utils.DateTimeUtils;
-import com.backend.elearning.utils.MessageUtil;
+import com.backend.elearning.course.internal.CategoryServiceImpl;
+import com.backend.elearning.order.model.Order;
+import com.backend.elearning.common.util.DateTimeUtils;
+import com.backend.elearning.common.util.MessageUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -83,7 +87,7 @@ public class CouponServiceTest {
         when(couponRepository.findByCodeAndId(couponPostVM.code(), null)).thenReturn(1L);
 
         // when & then
-        assertThrows(DuplicateException.class, () -> couponService.createCoupon(couponPostVM));
+        assertThrows(ApplicationException.class, () -> couponService.createCoupon(couponPostVM));
 
         verify(couponRepository, never()).saveAndFlush(any(Coupon.class));
     }
@@ -159,7 +163,7 @@ public class CouponServiceTest {
         when(couponRepository.findByIdCustom(couponId)).thenReturn(Optional.of(coupon));
 
         // when & then
-        assertThrows(BadRequestException.class, () -> couponService.deleteById(couponId));
+        assertThrows(ApplicationException.class, () -> couponService.deleteById(couponId));
         verify(couponRepository, never()).delete(coupon); // Ensure delete is not called
     }
 

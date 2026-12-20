@@ -1,14 +1,14 @@
 package com.backend.elearning.service;
+import com.backend.elearning.common.exception.ApplicationException;
 
-import com.backend.elearning.domain.learning.learningLecture.LearningLecture;
-import com.backend.elearning.domain.learning.learningLecture.LearningLecturePostVM;
-import com.backend.elearning.domain.learning.learningLecture.LearningLectureRepository;
-import com.backend.elearning.domain.learning.learningLecture.LearningLectureService;
-import com.backend.elearning.domain.lecture.Lecture;
-import com.backend.elearning.domain.lecture.LectureRepository;
-import com.backend.elearning.domain.student.Student;
-import com.backend.elearning.domain.student.StudentRepository;
-import com.backend.elearning.exception.NotFoundException;
+import com.backend.elearning.learning.model.LearningLecture;
+import com.backend.elearning.learning.model.LearningLecturePostVM;
+import com.backend.elearning.learning.internal.LearningLectureRepository;
+import com.backend.elearning.learning.service.LearningLectureService;
+import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.service.LectureService;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StudentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,10 +30,10 @@ import static org.mockito.Mockito.when;
 public class LearningLectureServiceTest {
 
     @Mock
-    private StudentRepository studentRepository;
+    private StudentService studentService;
 
     @Mock
-    private LectureRepository lectureRepository;
+    private LectureService lectureService;
 
     @Mock
     private LearningLectureRepository learningLectureRepository;
@@ -48,7 +48,7 @@ public class LearningLectureServiceTest {
 
     @BeforeEach
     public void beforeEach() {
-        learningLectureService = new LearningLectureService(learningLectureRepository, lectureRepository, studentRepository );
+        learningLectureService = new LearningLectureService(learningLectureRepository, lectureService, studentService);
         SecurityContextHolder.setContext(securityContext);
     }
 
@@ -64,8 +64,8 @@ public class LearningLectureServiceTest {
         Lecture lecture = new Lecture(); // Replace with actual creation logic
         Student student = new Student(); // Replace with actual creation logic
 
-        when(lectureRepository.findById(learningLecturePostVM.lectureId())).thenReturn(Optional.of(lecture));
-        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
+        when(lectureService.findEntityById(learningLecturePostVM.lectureId())).thenReturn(Optional.of(lecture));
+        when(studentService.findEntityByEmail(email)).thenReturn(Optional.of(student));
 
         // When
         learningLectureService.create(learningLecturePostVM);
@@ -81,10 +81,10 @@ public class LearningLectureServiceTest {
         when(authentication.getName()).thenReturn(email);
         // Given
         LearningLecturePostVM learningLecturePostVM = new LearningLecturePostVM(1L, 120, true);
-        when(lectureRepository.findById(learningLecturePostVM.lectureId())).thenReturn(Optional.empty());
+        when(lectureService.findEntityById(learningLecturePostVM.lectureId())).thenReturn(Optional.empty());
 
         // When & Then
-        assertThrows(NotFoundException.class, () -> {
+        assertThrows(ApplicationException.class, () -> {
             learningLectureService.create(learningLecturePostVM);
         });
     }
@@ -99,11 +99,11 @@ public class LearningLectureServiceTest {
         LearningLecturePostVM learningLecturePostVM = new LearningLecturePostVM(1L, 120, true);
         Lecture lecture = new Lecture(); // Replace with actual creation logic
 
-        when(lectureRepository.findById(learningLecturePostVM.lectureId())).thenReturn(Optional.of(lecture));
-        when(studentRepository.findByEmail(email)).thenReturn(Optional.empty());
+        when(lectureService.findEntityById(learningLecturePostVM.lectureId())).thenReturn(Optional.of(lecture));
+        when(studentService.findEntityByEmail(email)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThrows(NotFoundException.class, () -> {
+        assertThrows(ApplicationException.class, () -> {
             learningLectureService.create(learningLecturePostVM);
         });
     }

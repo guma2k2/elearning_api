@@ -1,0 +1,92 @@
+package com.backend.elearning.identity.internal;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.model.StudentListGetVM;
+import com.backend.elearning.identity.model.StudentPutVM;
+import com.backend.elearning.identity.service.StudentService;
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.identity.model.EGender;
+import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.common.constant.Constants;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class StudentServiceImpl implements StudentService {
+
+    private final StudentRepository studentRepository;
+
+    private final PasswordEncoder passwordEncoder;
+    public StudentServiceImpl(StudentRepository studentRepository, PasswordEncoder passwordEncoder) {
+        this.studentRepository = studentRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    @Override
+    public PageResponse<StudentListGetVM> getStudents(int pageNum, int pageSize, String keyword) {
+        Pageable pageable = PageRequest.of(pageNum, pageSize);
+        Page<Student> studentPage = keyword != null ? studentRepository.findAllWithKeyword(pageable, keyword) :
+                studentRepository.findAll(pageable);
+        List<Student> students = studentPage.getContent();
+        List<StudentListGetVM> studentListGetVMS = students.stream().map((student) -> StudentListGetVM.fromModelStudent(student)).toList();
+        return new PageResponse<>(pageNum, pageSize, studentPage.getTotalPages(), studentPage.getTotalElements(), studentListGetVMS);
+    }
+
+    @Override
+    @Transactional
+    public void updateStatusStudent(boolean status, Long studentId) {
+        studentRepository.updateStatusStudent(status, studentId);
+    }
+
+    @Override
+    public UserVm updateProfileStudent(StudentPutVM studentPutVM) {
+        if (studentRepository.countByExistedEmail(studentPutVM.email(), studentPutVM.id()) > 0) {
+            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, studentPutVM.email());
+        }
+        Student student = studentRepository.findById(studentPutVM.id()).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, studentPutVM.id()));
+        student.setEmail(studentPutVM.email());
+        student.setFirstName(studentPutVM.firstName());
+        student.setLastName(studentPutVM.lastName());
+        if (studentPutVM.gender() != null) {
+            student.setGender(EGender.valueOf(studentPutVM.gender()));
+        }
+        if (studentPutVM.day() != null) {
+            student.setDateOfBirth(LocalDate.of(studentPutVM.year(), studentPutVM.month(), studentPutVM.day()));
+        }
+        if (studentPutVM.photo() != null && !studentPutVM.photo().isEmpty() && !studentPutVM.photo().isBlank()) {
+            student.setPhoto(studentPutVM.photo());
+        }
+        if (studentPutVM.password() != null && !studentPutVM.password().isEmpty() && !studentPutVM.password().isBlank()) {
+            student.setPassword(passwordEncoder.encode(studentPutVM.password()));
+        }
+        // update
+        studentRepository.saveAndFlush(student);
+        return UserVm.fromModelStudent(student);
+    }
+
+    @Override
+    public Optional<Student> findEntityByEmail(String email) {
+        return studentRepository.findByEmail(email);
+    }
+
+    @Override
+    public Optional<Student> findEntityById(Long id) {
+        return studentRepository.findById(id);
+    }
+
+    @Override
+    public long findTotalStudents() {
+        return studentRepository.findTotalStudents();
+    }
+}

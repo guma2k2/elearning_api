@@ -1,4 +1,9 @@
 spring:
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    property-naming-strategy: SNAKE_CASE
   datasource:
     username: root
     url: jdbc:postgresql://localhost:5432/elearning

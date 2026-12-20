@@ -1,19 +1,20 @@
 package com.backend.elearning.controller;
 
-import com.backend.elearning.domain.common.PageableData;
-import com.backend.elearning.domain.topic.TopicController;
-import com.backend.elearning.domain.topic.TopicPostVM;
-import com.backend.elearning.domain.topic.TopicService;
-import com.backend.elearning.domain.topic.TopicVM;
-import com.backend.elearning.security.JWTUtil;
-import com.backend.elearning.security.UserDetailsServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.course.controller.TopicController;
+import com.backend.elearning.course.model.TopicPostVM;
+import com.backend.elearning.course.service.TopicService;
+import com.backend.elearning.course.model.TopicVM;
+import com.backend.elearning.common.security.JWTUtil;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -29,6 +30,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = TopicController.class,
         excludeAutoConfiguration = {
@@ -37,17 +39,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 )
 public class TopicControllerTest {
 
-    @MockBean
+    @MockitoBean
     private JWTUtil jwtUtil;
 
-    @MockBean
-    private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private TopicService topicService;
 
     @Autowired
@@ -59,14 +61,11 @@ public class TopicControllerTest {
         int pageNum = 1;
         int pageSize = 10;
         String keyword = "test";
-        PageableData<TopicVM> pageableData = new PageableData<>();
-        pageableData.setPageNum(pageNum);
-        pageableData.setPageSize(pageSize);
-        pageableData.setTotalElements(1L);
-        pageableData.setTotalPages(1);
-        pageableData.setContent(Collections.singletonList(new TopicVM(1, "Test Topic", "Description", true, List.of("Category1"), "2024-08-29", "2024-08-29")));
+        PageResponse<TopicVM> pageResponse = new PageResponse<>(
+                pageNum, pageSize, 1, 1L,
+                Collections.singletonList(new TopicVM(1, "Test Topic", "Description", true, List.of("Category1"), "2024-08-29", "2024-08-29")));
 
-        when(topicService.getPageableTopics(pageNum, pageSize, keyword)).thenReturn(pageableData);
+        when(topicService.getPageableTopics(pageNum, pageSize, keyword)).thenReturn(pageResponse);
 
         // When & Then
         mockMvc.perform(get("/api/v1/admin/topics/paging")
@@ -74,17 +73,18 @@ public class TopicControllerTest {
                         .param("pageSize", String.valueOf(pageSize))
                         .param("keyword", keyword))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.pageNum").value(pageNum))
-                .andExpect(jsonPath("$.pageSize").value(pageSize))
-                .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.totalPages").value(1))
-                .andExpect(jsonPath("$.content[0].id").value(1))
-                .andExpect(jsonPath("$.content[0].name").value("Test Topic"))
-                .andExpect(jsonPath("$.content[0].description").value("Description"))
-                .andExpect(jsonPath("$.content[0].isPublish").value(true))
-                .andExpect(jsonPath("$.content[0].categories[0]").value("Category1"))
-                .andExpect(jsonPath("$.content[0].createdAt").value("2024-08-29"))
-                .andExpect(jsonPath("$.content[0].updatedAt").value("2024-08-29"));
+                .andExpect(jsonPath("$.status").value("200"))
+                .andExpect(jsonPath("$.data.page_number").value(pageNum))
+                .andExpect(jsonPath("$.data.page_size").value(pageSize))
+                .andExpect(jsonPath("$.data.total_elements").value(1))
+                .andExpect(jsonPath("$.data.total_pages").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(1))
+                .andExpect(jsonPath("$.data.content[0].name").value("Test Topic"))
+                .andExpect(jsonPath("$.data.content[0].description").value("Description"))
+                .andExpect(jsonPath("$.data.content[0].is_publish").value(true))
+                .andExpect(jsonPath("$.data.content[0].categories[0]").value("Category1"))
+                .andExpect(jsonPath("$.data.content[0].created_at").value("2024-08-29"))
+                .andExpect(jsonPath("$.data.content[0].updated_at").value("2024-08-29"));
     }
 
     @Test
@@ -105,15 +105,15 @@ public class TopicControllerTest {
         mockMvc.perform(post("/api/v1/admin/topics")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(topicPostVM)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.name").value("New Topic"))
-                .andExpect(jsonPath("$.description").value("New Description"))
-                .andExpect(jsonPath("$.isPublish").value(true))
-                .andExpect(jsonPath("$.categories[0]").value("Category1"))
-                .andExpect(jsonPath("$.categories[1]").value("Category2"))
-                .andExpect(jsonPath("$.createdAt").value("2024-08-29"))
-                .andExpect(jsonPath("$.updatedAt").value("2024-08-29"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.name").value("New Topic"))
+                .andExpect(jsonPath("$.data.description").value("New Description"))
+                .andExpect(jsonPath("$.data.is_publish").value(true))
+                .andExpect(jsonPath("$.data.categories[0]").value("Category1"))
+                .andExpect(jsonPath("$.data.categories[1]").value("Category2"))
+                .andExpect(jsonPath("$.data.created_at").value("2024-08-29"))
+                .andExpect(jsonPath("$.data.updated_at").value("2024-08-29"));
     }
 
     @Test
@@ -134,7 +134,7 @@ public class TopicControllerTest {
         mockMvc.perform(put("/api/v1/admin/topics/{id}", topicId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(topicPostVM)))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -166,14 +166,14 @@ public class TopicControllerTest {
 
         // Then
         resultActions.andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(topics.size()))
-                .andExpect(jsonPath("$[0].id").value(topics.get(0).id()))
-                .andExpect(jsonPath("$[0].name").value(topics.get(0).name()))
-                .andExpect(jsonPath("$[0].description").value(topics.get(0).description()))
-                .andExpect(jsonPath("$[0].isPublish").value(topics.get(0).isPublish()))
-                .andExpect(jsonPath("$[0].categories[0]").value(topics.get(0).categories().get(0)))
-                .andExpect(jsonPath("$[1].id").value(topics.get(1).id()))
-                .andExpect(jsonPath("$[1].name").value(topics.get(1).name()))
-                .andExpect(jsonPath("$[1].description").value(topics.get(1).description()));
+                .andExpect(jsonPath("$.data.length()").value(topics.size()))
+                .andExpect(jsonPath("$.data[0].id").value(topics.get(0).id()))
+                .andExpect(jsonPath("$.data[0].name").value(topics.get(0).name()))
+                .andExpect(jsonPath("$.data[0].description").value(topics.get(0).description()))
+                .andExpect(jsonPath("$.data[0].is_publish").value(topics.get(0).isPublish()))
+                .andExpect(jsonPath("$.data[0].categories[0]").value(topics.get(0).categories().get(0)))
+                .andExpect(jsonPath("$.data[1].id").value(topics.get(1).id()))
+                .andExpect(jsonPath("$.data[1].name").value(topics.get(1).name()))
+                .andExpect(jsonPath("$.data[1].description").value(topics.get(1).description()));
     }
 }

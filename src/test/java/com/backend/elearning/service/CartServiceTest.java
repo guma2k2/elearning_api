@@ -1,15 +1,18 @@
 package com.backend.elearning.service;
+import com.backend.elearning.order.internal.CartRepository;
+import com.backend.elearning.order.internal.CartServiceImpl;
+import com.backend.elearning.order.model.Cart;
+import com.backend.elearning.order.model.CartListGetVM;
+import com.backend.elearning.order.service.CartService;
+import com.backend.elearning.common.exception.ApplicationException;
 
-import com.backend.elearning.domain.cart.*;
-import com.backend.elearning.domain.course.Course;
-import com.backend.elearning.domain.course.CourseListGetVM;
-import com.backend.elearning.domain.course.CourseRepository;
-import com.backend.elearning.domain.course.CourseServiceImpl;
-import com.backend.elearning.domain.learning.learningLecture.LearningLectureService;
-import com.backend.elearning.domain.student.Student;
-import com.backend.elearning.domain.student.StudentRepository;
-import com.backend.elearning.exception.NotFoundException;
-import com.backend.elearning.utils.MessageUtil;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.model.CourseListGetVM;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.learning.service.LearningLectureService;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StudentService;
+import com.backend.elearning.common.util.MessageUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,13 +40,11 @@ public class CartServiceTest {
     private CartRepository cartRepository;
 
     @Mock
-    private  StudentRepository studentRepository;
+    private StudentService studentService;
 
+    
     @Mock
-    private  CourseRepository courseRepository;
-
-    @Mock
-    private  CourseServiceImpl courseService;
+    private CourseService courseService;
 
     @Mock
     private SecurityContext securityContext;
@@ -56,7 +57,7 @@ public class CartServiceTest {
 
     @BeforeEach
     public void beforeEach() {
-        cartService = new CartServiceImpl(cartRepository, studentRepository, courseRepository, courseService);
+        cartService = new CartServiceImpl(cartRepository, studentService, courseService);
         SecurityContextHolder.setContext(securityContext);
 
         StaticMessageSource sms = new StaticMessageSource();
@@ -98,8 +99,8 @@ public class CartServiceTest {
 
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
-        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
-        when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
+        when(studentService.findEntityByEmail(email)).thenReturn(Optional.of(student));
+        when(courseService.findEntityById(courseId)).thenReturn(Optional.of(course));
         when(cartRepository.findByEmailAndCourseId(courseId, email)).thenReturn(Optional.empty());
         when(cartRepository.saveAndFlush(Mockito.any(Cart.class))).thenReturn(cart);
         when(courseService.getCourseListGetVMById(courseId)).thenReturn(courseListGetVM);
@@ -141,8 +142,8 @@ public class CartServiceTest {
 
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
-        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
-        when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
+        when(studentService.findEntityByEmail(email)).thenReturn(Optional.of(student));
+        when(courseService.findEntityById(courseId)).thenReturn(Optional.of(course));
         when(cartRepository.findByEmailAndCourseId(courseId, email)).thenReturn(Optional.of(existingCart));
         when(courseService.getCourseListGetVMById(courseId)).thenReturn(courseListGetVM);
 
@@ -166,10 +167,10 @@ public class CartServiceTest {
 
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
-        when(studentRepository.findByEmail(email)).thenReturn(Optional.empty());
+        when(studentService.findEntityByEmail(email)).thenReturn(Optional.empty());
 
         // When and then
-        assertThrows(NotFoundException.class, () -> cartService.addCourseToCart(courseId));
+        assertThrows(ApplicationException.class, () -> cartService.addCourseToCart(courseId));
 
         verify(cartRepository, never()).findByEmailAndCourseId(anyLong(), anyString());
         verify(cartRepository, never()).saveAndFlush(any(Cart.class));
@@ -198,7 +199,7 @@ public class CartServiceTest {
         when(cartRepository.findById(cartId)).thenReturn(Optional.empty());
 
         // When and then
-        assertThrows(NotFoundException.class, () -> cartService.deleteCourseInCart(cartId));
+        assertThrows(ApplicationException.class, () -> cartService.deleteCourseInCart(cartId));
 
         verify(cartRepository, never()).delete(any(Cart.class));
     }
@@ -227,7 +228,7 @@ public class CartServiceTest {
         when(cartRepository.findById(cartId)).thenReturn(Optional.empty());
 
         // When and then
-        assertThrows(NotFoundException.class, () -> cartService.updateCartBuyLater(cartId));
+        assertThrows(ApplicationException.class, () -> cartService.updateCartBuyLater(cartId));
 
         verify(cartRepository, never()).updateCartBuyLater(anyBoolean(), anyLong());
     }

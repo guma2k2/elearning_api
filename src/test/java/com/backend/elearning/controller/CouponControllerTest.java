@@ -1,20 +1,21 @@
 package com.backend.elearning.controller;
 
-import com.backend.elearning.domain.common.PageableData;
-import com.backend.elearning.domain.coupon.CouponController;
-import com.backend.elearning.domain.coupon.CouponPostVM;
-import com.backend.elearning.domain.coupon.CouponService;
-import com.backend.elearning.domain.coupon.CouponVM;
-import com.backend.elearning.security.JWTUtil;
-import com.backend.elearning.security.UserDetailsServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.order.controller.CouponController;
+import com.backend.elearning.order.model.CouponPostVM;
+import com.backend.elearning.order.service.CouponService;
+import com.backend.elearning.order.model.CouponVM;
+import com.backend.elearning.common.security.JWTUtil;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -29,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = CouponController.class,
         excludeAutoConfiguration = {
@@ -36,11 +38,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         }
 )
 public class CouponControllerTest {
-    @MockBean
+    @MockitoBean
     private JWTUtil jwtUtil;
 
-    @MockBean
-    private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Autowired
     private MockMvc mockMvc;
@@ -48,7 +50,7 @@ public class CouponControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private CouponService couponService;
 
     @Test
@@ -63,10 +65,10 @@ public class CouponControllerTest {
         mockMvc.perform(post("/api/v1/admin/coupons")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(couponPostVM)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.code").value("DISCOUNT20"))
-                .andExpect(jsonPath("$.discountPercent").value(20));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(1L))
+                .andExpect(jsonPath("$.data.code").value("DISCOUNT20"))
+                .andExpect(jsonPath("$.data.discount_percent").value(20));
     }
 
     @Test
@@ -83,15 +85,15 @@ public class CouponControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(couponPostVM)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(couponId))
-                .andExpect(jsonPath("$.code").value("DISCOUNT25"))
-                .andExpect(jsonPath("$.discountPercent").value(25));
+                .andExpect(jsonPath("$.data.id").value(couponId))
+                .andExpect(jsonPath("$.data.code").value("DISCOUNT25"))
+                .andExpect(jsonPath("$.data.discount_percent").value(25));
     }
 
     @Test
     void getPageableCategory_ShouldReturnPageableCoupons_WhenValidRequest() throws Exception {
         // Given
-        PageableData<CouponVM> pageableCoupons = new PageableData<>(1, 10, 100, 10, List.of(
+        PageResponse<CouponVM> pageableCoupons = new PageResponse<>(1, 10, 10, 100, List.of(
                 new CouponVM(1L, 20, "DISCOUNT20", "2024-09-01T00:00:00", "2024-09-30T23:59:59")
         ));
 
@@ -102,9 +104,9 @@ public class CouponControllerTest {
                         .param("pageNum", "1")
                         .param("pageSize", "10"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].id").value(1L))
-                .andExpect(jsonPath("$.content[0].code").value("DISCOUNT20"))
-                .andExpect(jsonPath("$.totalElements").value(100));
+                .andExpect(jsonPath("$.data.content[0].id").value(1L))
+                .andExpect(jsonPath("$.data.content[0].code").value("DISCOUNT20"))
+                .andExpect(jsonPath("$.data.total_elements").value(100));
     }
 
     @Test
@@ -115,7 +117,7 @@ public class CouponControllerTest {
 
         // When & Then
         mockMvc.perform(delete("/api/v1/admin/coupons/{id}", couponId))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -135,11 +137,11 @@ public class CouponControllerTest {
 
         // Then
         resultActions.andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(couponVm.id()))
-                .andExpect(jsonPath("$.discountPercent").value(couponVm.discountPercent()))
-                .andExpect(jsonPath("$.code").value(couponVm.code()))
-                .andExpect(jsonPath("$.startTime").value(couponVm.startTime()))
-                .andExpect(jsonPath("$.endTime").value(couponVm.endTime()));
+                .andExpect(jsonPath("$.data.id").value(couponVm.id()))
+                .andExpect(jsonPath("$.data.discount_percent").value(couponVm.discountPercent()))
+                .andExpect(jsonPath("$.data.code").value(couponVm.code()))
+                .andExpect(jsonPath("$.data.start_time").value(couponVm.startTime()))
+                .andExpect(jsonPath("$.data.end_time").value(couponVm.endTime()));
     }
 
 }

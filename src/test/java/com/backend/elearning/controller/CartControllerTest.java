@@ -1,18 +1,19 @@
 package com.backend.elearning.controller;
 
-import com.backend.elearning.domain.cart.CartController;
-import com.backend.elearning.domain.cart.CartListGetVM;
-import com.backend.elearning.domain.cart.CartService;
-import com.backend.elearning.domain.course.CourseListGetVM;
-import com.backend.elearning.security.JWTUtil;
-import com.backend.elearning.security.UserDetailsServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.backend.elearning.order.controller.CartController;
+import com.backend.elearning.order.model.CartListGetVM;
+import com.backend.elearning.order.service.CartService;
+import com.backend.elearning.course.model.CourseListGetVM;
+import com.backend.elearning.common.security.JWTUtil;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -27,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = CartController.class,
         excludeAutoConfiguration = {
@@ -34,16 +36,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         }
 )
 public class CartControllerTest {
-    @MockBean
+    @MockitoBean
     private JWTUtil jwtUtil;
 
-    @MockBean
-    private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private CartService cartService;
 
     @Autowired
@@ -65,9 +67,9 @@ public class CartControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").value(cartListGetVM.id()))
-                .andExpect(jsonPath("$.course.id").value(cartListGetVM.course().id()))
-                .andExpect(jsonPath("$.buyLater").value(cartListGetVM.buyLater()));
+                .andExpect(jsonPath("$.data.id").value(cartListGetVM.id()))
+                .andExpect(jsonPath("$.data.course.id").value(cartListGetVM.course().id()))
+                .andExpect(jsonPath("$.data.buy_later").value(cartListGetVM.buyLater()));
     }
 
     @Test
@@ -94,13 +96,13 @@ public class CartControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.size()").value(cartList.size()))
-                .andExpect(jsonPath("$[0].id").value(cartList.get(0).id()))
-                .andExpect(jsonPath("$[0].course.id").value(cartList.get(0).course().id()))
-                .andExpect(jsonPath("$[0].buyLater").value(cartList.get(0).buyLater()))
-                .andExpect(jsonPath("$[1].id").value(cartList.get(1).id()))
-                .andExpect(jsonPath("$[1].course.id").value(cartList.get(1).course().id()))
-                .andExpect(jsonPath("$[1].buyLater").value(cartList.get(1).buyLater()));
+                .andExpect(jsonPath("$.data.size()").value(cartList.size()))
+                .andExpect(jsonPath("$.data[0].id").value(cartList.get(0).id()))
+                .andExpect(jsonPath("$.data[0].course.id").value(cartList.get(0).course().id()))
+                .andExpect(jsonPath("$.data[0].buy_later").value(cartList.get(0).buyLater()))
+                .andExpect(jsonPath("$.data[1].id").value(cartList.get(1).id()))
+                .andExpect(jsonPath("$.data[1].course.id").value(cartList.get(1).course().id()))
+                .andExpect(jsonPath("$.data[1].buy_later").value(cartList.get(1).buyLater()));
     }
 
     @Test
@@ -112,7 +114,7 @@ public class CartControllerTest {
         // When & Then
         mockMvc.perform(delete("/api/v1/carts/{cartId}", cartId)
                         .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -124,7 +126,7 @@ public class CartControllerTest {
         // When & Then
         mockMvc.perform(put("/api/v1/carts/{cartId}", cartId)
                         .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk());
     }
 
 }

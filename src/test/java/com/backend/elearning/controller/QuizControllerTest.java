@@ -1,20 +1,26 @@
 package com.backend.elearning.controller;
+import com.backend.elearning.course.controller.QuizController;
+import com.backend.elearning.course.model.Quiz;
+import com.backend.elearning.course.model.QuizPostVM;
+import com.backend.elearning.course.model.QuizVM;
+import com.backend.elearning.course.service.QuizService;
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 
-import com.backend.elearning.domain.quiz.*;
-import com.backend.elearning.domain.section.Section;
-import com.backend.elearning.exception.NotFoundException;
-import com.backend.elearning.security.JWTUtil;
-import com.backend.elearning.security.UserDetailsServiceImpl;
-import com.backend.elearning.utils.Constants;
-import com.backend.elearning.utils.MessageUtil;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.common.security.JWTUtil;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import com.backend.elearning.common.constant.Constants;
+import com.backend.elearning.common.util.MessageUtil;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.MessageSourceAccessor;
 import org.springframework.http.MediaType;
@@ -27,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = QuizController.class,
         excludeAutoConfiguration = {
@@ -35,16 +42,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 )
 public class QuizControllerTest {
 
-    @MockBean
+    @MockitoBean
     private JWTUtil jwtUtil;
 
-    @MockBean
-    private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private QuizService quizService;
 
 
@@ -76,9 +83,9 @@ public class QuizControllerTest {
         mockMvc.perform(post("/api/v1/admin/quizzes")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(quizPostVM)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.title").value(quizVM.getTitle()))
-                .andExpect(jsonPath("$.description").value(quizVM.getDescription()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value(quizVM.getTitle()))
+                .andExpect(jsonPath("$.data.description").value(quizVM.getDescription()));
     }
 
     @Test
@@ -98,8 +105,8 @@ public class QuizControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(quizPostVM)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value(quizVM.getTitle()))
-                .andExpect(jsonPath("$.description").value(quizVM.getDescription()));
+                .andExpect(jsonPath("$.data.title").value(quizVM.getTitle()))
+                .andExpect(jsonPath("$.data.description").value(quizVM.getDescription()));
     }
 
     @Test
@@ -110,7 +117,7 @@ public class QuizControllerTest {
 
         // When & Then
         mockMvc.perform(delete("/api/v1/admin/quizzes/{id}", quizId))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk());
     }
 
 
@@ -121,10 +128,12 @@ public class QuizControllerTest {
         Long quizId = 1L;
         String msg = "Quiz with id " + quizId + " not found";
 
-        doThrow(new NotFoundException(msg)).when(quizService).delete(quizId);
+        doThrow(new ApplicationException(ErrorCode.QUIZ_NOT_FOUND, quizId)).when(quizService).delete(quizId);
 
         mockMvc.perform(delete("/api/v1/admin/quizzes/{id}", quizId))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.details").value(msg));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("400"))
+                .andExpect(jsonPath("$.data").value(ErrorCode.QUIZ_NOT_FOUND.getCode()))
+                .andExpect(jsonPath("$.message").value(ErrorCode.QUIZ_NOT_FOUND.format(quizId)));
     }
 }

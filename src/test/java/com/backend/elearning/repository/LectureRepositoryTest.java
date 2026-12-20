@@ -1,14 +1,14 @@
 package com.backend.elearning.repository;
 
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.domain.lecture.Lecture;
-import com.backend.elearning.domain.lecture.LectureRepository;
-import com.backend.elearning.domain.section.Section;
-import com.backend.elearning.domain.section.SectionRepository;
+import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.internal.LectureRepository;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.internal.SectionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 
 import java.util.List;
