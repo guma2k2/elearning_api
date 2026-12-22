@@ -116,7 +116,7 @@ Explore the full documentation suite:
 
 ### 1. Configure environment variables
 
-Copy [`.env.example`](./.env.example) to `.env` and set a secret key of at least 32 characters for `JWT_SECRET`:
+Copy [`.env.example`](./.env.example) to `.env` then fill in your credentials. `JWT_SECRET` must be at least 32 characters. Every variable must be present or the app will not start; keep the placeholder values for integrations you do not use:
 
 ```bash
 # Linux / macOS
@@ -168,19 +168,18 @@ docker exec -i elearning-db psql -U root -d elearning < elearning_data.sql
 
 ## Configuration & Environment Variables
 
-`springboot4-dotenv` automatically loads `.env` at startup. Currently, `JWT_SECRET` is read from `.env`; all other integration keys live in [`src/main/resources/application.yml`](./src/main/resources/application.yml).
+`springboot4-dotenv` automatically loads `.env` at startup. Credentials come from environment variables; other settings live in [`src/main/resources/application.yml`](./src/main/resources/application.yml).
 
-| Key / Prefix | Required | Purpose |
-|---|---|---|
-| `JWT_SECRET` (`.env`) | Yes | Secret signing key for HS256 JWT tokens (`jwt.secret`) |
-| `spring.datasource.*` | Yes | PostgreSQL JDBC URL, username, and password |
-| `spring.mail.*` | Optional | SMTP server (Gmail TLS, port `587`) for OTP & password-reset emails |
-| `spring.cloudinary.*` | Optional | Cloudinary account name, API key, and secret for media uploads |
-| `ui.url` / `ui.forgot-password.url` | Optional | Frontend base URL and password-reset redirect link |
-| `outbound.identity.*` | Optional | Google OAuth2 `client-id`, `client-secret`, and `redirect-uri` |
-| `payment.vnPay.*` | Optional | VNPay gateway URL, `tmnCode`, `secretKey`, `returnUrl`, and version |
+| Variable | Purpose |
+|---|---|
+| `JWT_SECRET` | Secret signing key for HS256 JWT tokens |
+| `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | PostgreSQL login |
+| `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | SMTP login (Gmail TLS, port `587`) for OTP & password-reset emails |
+| `SPRING_CLOUDINARY_NAME`, `SPRING_CLOUDINARY_API_KEY`, `SPRING_CLOUDINARY_API_SECRET` | Cloudinary account for media uploads |
+| `OUTBOUND_IDENTITY_CLIENT_ID`, `OUTBOUND_IDENTITY_CLIENT_SECRET` | Google OAuth2 client |
+| `PAYMENT_VNPAY_TMN_CODE`, `PAYMENT_VNPAY_SECRET_KEY` | VNPay merchant code and signing key |
 
-> **Security Note:** Before deploying publicly, externalize hardcoded SMTP, Cloudinary, Google OAuth2, and VNPay credentials from `application.yml` into environment variables, rotate any previously committed secrets, and remove `.env` from Git tracking (keep only `.env.example`).
+> **Security Note:** Never commit `.env`. Only `.env.example`, which holds placeholders, belongs in Git.
 
 ---
 

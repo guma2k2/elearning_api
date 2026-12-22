@@ -5,9 +5,9 @@ spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
   datasource:
-    username: root
+    username: ${SPRING_DATASOURCE_USERNAME}
     url: jdbc:postgresql://localhost:5432/elearning
-    password: 'password'
+    password: ${SPRING_DATASOURCE_PASSWORD}
   mail:
     properties:
       mail:
@@ -16,8 +16,8 @@ spring:
             enable: 'true'
           auth: 'true'
     host: smtp.gmail.com
-    username: 'thuanngo3072002@gmail.com'
-    password: 'vhro flua bbql umbp'
+    username: ${SPRING_MAIL_USERNAME}
+    password: ${SPRING_MAIL_PASSWORD}
     port: '587'
   jpa:
     properties:
@@ -29,9 +29,9 @@ spring:
     show-sql: 'false'
   cloudinary:
     api:
-      secret: u3aoCSJzt31lcqOJBsgykwTq81o
-      key: '593637822396816'
-    name: di6h4mtfa
+      secret: ${SPRING_CLOUDINARY_API_SECRET}
+      key: ${SPRING_CLOUDINARY_API_KEY}
+    name: ${SPRING_CLOUDINARY_NAME}
   servlet:
     multipart:
       max-request-size: 100MB
@@ -42,15 +42,15 @@ ui:
     url: ${ui.url}/password-confirm
 outbound:
   identity:
-    client-id: "267032846386-hchqmc5j59qi1ti287asu2bgb9fafqk1.apps.googleusercontent.com"
-    client-secret: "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"
+    client-id: ${OUTBOUND_IDENTITY_CLIENT_ID}
+    client-secret: ${OUTBOUND_IDENTITY_CLIENT_SECRET}
     redirect-uri: "${ui.url}/authenticate"
 
 payment:
   vnPay:
     url: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
-    tmnCode: "EDT2E52Y"
-    secretKey: "VGC6H4EJ834TXE5USIHM20W3FH4469VW"
+    tmnCode: ${PAYMENT_VNPAY_TMN_CODE}
+    secretKey: ${PAYMENT_VNPAY_SECRET_KEY}
     returnUrl: "http://localhost:5173/vn-pay-callback"
     version: "2.1.0"
     command: "pay"
