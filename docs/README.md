@@ -9,9 +9,9 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | Document | Description |
 |---|---|
 | [Architecture](./architecture.md) | Spring Modulith 2.2 module map, dependency rules, package layout, outbox events, and verification |
-| [ERD & Database Schema](./erd.md) | Mermaid Entity-Relationship Diagrams for all 33 JPA entities, join tables, outbox table, and enums |
-| [Main Business Flows](./main-flows.md) | End-to-end sequence & workflow diagrams for auth, course publishing, VNPay checkout, learning, classroom, WebSocket Q&A, analytics, and media |
-| [API Reference](./api-reference.md) | Complete catalog of all 35 controllers (144 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
+| [ERD & Database Schema](./erd.md) | Mermaid Entity-Relationship Diagrams for all 25 JPA entities, join tables, outbox table, and enums |
+| [Main Business Flows](./main-flows.md) | End-to-end sequence & workflow diagrams for auth, course publishing, VNPay checkout, learning, WebSocket Q&A, analytics, and media |
+| [API Reference](./api-reference.md) | Complete catalog of all 27 controllers (116 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
 
 ---
 
@@ -45,7 +45,6 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | `course` | L3 | Categories, topics, courses, sections, lectures, quizzes, questions, answers, admin approval workflow, search & suggestions |
 | `order` | L4 | Shopping cart (`buy_later`), coupons, time-bounded promotions, orders & order details, best-sellers, `OrderCompletedEvent` |
 | `review` | L5 | Course ratings & reviews, student CRUD, admin moderation (`PUBLISHED` / `UNPUBLISHED` / `UNDER_REVIEW`), star breakdown |
-| `classroom` | L5 | Virtual classrooms per course, live meetings, reference materials & files, exercises & files, student submissions, classroom reviews |
 | `learning` | L6 | Course enrollments (event-driven + manual), lecture video progress, quiz completion, timestamped notes |
 | `discussion` | L7 | Lecture Q&A threads, student/instructor answers, real-time STOMP WebSocket chat broadcast |
 | `analytics` | L8 | Admin/instructor dashboard metrics, yearly/monthly revenue series, course revenue report, Excel `.xlsx` exports |

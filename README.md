@@ -1,6 +1,6 @@
 # E-Learning API
 
-Backend REST & WebSocket API for an Udemy-style e-learning platform built as a **strictly acyclic 13-module Modular Monolith** with **Spring Boot 4.2.1**, **Java 25 (Virtual Threads)**, and **Spring Modulith 2.2.0**.
+Backend REST & WebSocket API for an Udemy-style e-learning platform built as a **strictly acyclic 12-module Modular Monolith** with **Spring Boot 4.2.1**, **Java 25 (Virtual Threads)**, and **Spring Modulith 2.2.0**.
 
 ![Java 25](https://img.shields.io/badge/Java-25%20LTS-orange?logo=openjdk&logoColor=white)
 ![Spring Boot 4.2.1](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F?logo=springboot&logoColor=white)
@@ -14,10 +14,10 @@ Backend REST & WebSocket API for an Udemy-style e-learning platform built as a *
 
 ## Key Engineering Highlights
 
-- **13-Module Acyclic Modular Monolith** — Enforced by `spring-modulith-starter-core` and verified automatically by `ModulithStructureTest` (zero dependency cycles, zero `internal/` package leakage).
+- **12-Module Acyclic Modular Monolith** — Enforced by `spring-modulith-starter-core` and verified automatically by `ModulithStructureTest` (zero dependency cycles, zero `internal/` package leakage).
 - **Transactional Outbox Event Flows** — `spring-modulith-starter-jpa` reliably delivers `PaymentCompletedEvent` → `OrderCompletedEvent` across `payment`, `order`, and `learning` via the `event_publication` table.
 - **Java 25 Virtual Threads** — Enabled globally (`spring.threads.virtual.enabled: true`) so blocking JDBC, SMTP, Cloudinary, and Google OAuth2 (`RestClient`) calls run without platform-thread bottlenecks.
-- **Unified API Contract & Global `snake_case`** — Standardized `ApiResponse<T>`, `PageResponse<T>`, and `GlobalExceptionHandler` with Jackson 3 `SNAKE_CASE` naming across 33 REST controllers (144 endpoints), plus 3 binary `byte[]` endpoints.
+- **Unified API Contract & Global `snake_case`** — Standardized `ApiResponse<T>`, `PageResponse<T>`, and `GlobalExceptionHandler` with Jackson 3 `SNAKE_CASE` naming across 25 REST controllers (116 endpoints), plus 3 binary `byte[]` endpoints.
 - **Rich Platform Integrations** — Stateless JWT (`jjwt 0.12.6`) + Google OAuth2, VNPay v2.1.0 checkout, Cloudinary media storage, SMTP OTP/password-reset emails, real-time STOMP/SockJS lecture Q&A, and Apache POI `.xlsx` analytics exports.
 
 ---
@@ -39,7 +39,6 @@ flowchart TD
     order["order (L4): Cart, Coupon, Promotion, Order"]
 
     review["review (L5): Reviews"]
-    classroom["classroom (L5): Virtual Classroom"]
 
     learning["learning (L6): Progress & Notes"]
     discussion["discussion (L7): Q&A & WebSocket"]
@@ -57,9 +56,6 @@ flowchart TD
     review --> identity
     review --> course
     review --> order
-    classroom --> identity
-    classroom --> course
-    classroom --> media
 
     learning --> identity
     learning --> course
@@ -82,7 +78,6 @@ flowchart TD
     composition --> course
     composition --> order
     composition --> review
-    composition --> classroom
     composition --> learning
 
     payment -. "PaymentCompletedEvent" .-> order
@@ -95,7 +90,6 @@ flowchart TD
     course -.-> common
     order -.-> common
     review -.-> common
-    classroom -.-> common
     learning -.-> common
     discussion -.-> common
     analytics -.-> common
@@ -106,9 +100,9 @@ Explore the full documentation suite:
 
 - [Documentation Index](./docs/README.md) — Tech stack, module overview, API conventions, and RBAC matrix.
 - [Architecture](./docs/architecture.md) — Layer/boundary matrix, package layout, outbox pattern, and verification rules.
-- [ERD & Database Schema](./docs/erd.md) — Mermaid ER diagrams for all 33 JPA entities, join tables, outbox table, and enums.
-- [Main Business Flows](./docs/main-flows.md) — Sequence & workflow diagrams for auth, publishing, VNPay checkout, learning, classroom, Q&A, and exports.
-- [API Reference](./docs/api-reference.md) — Complete catalog of all 35 controllers (144 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
+- [ERD & Database Schema](./docs/erd.md) — Mermaid ER diagrams for all 25 JPA entities, join tables, outbox table, and enums.
+- [Main Business Flows](./docs/main-flows.md) — Sequence & workflow diagrams for auth, publishing, VNPay checkout, learning, Q&A, and exports.
+- [API Reference](./docs/api-reference.md) — Complete catalog of all 27 controllers (116 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
 
 ---
 

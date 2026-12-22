@@ -126,23 +126,7 @@ sequenceDiagram
 
 ---
 
-## 5. Virtual Classroom, Exercises & Submissions
-
-```mermaid
-flowchart TD
-    CL["Classroom (per Course)"] --> MT["Meetings (schedule code, start/end time)"]
-    CL --> RF["References & Downloadable ReferenceFiles"]
-    CL --> EX["Exercises (deadline) & ExerciseFiles"]
-    EX --> SUB["StudentExercise (file submission & submitted_time)"]
-    CL --> REV["ReviewClassroom (student ratings)"]
-```
-
-- Instructors create classrooms, schedule meetings, attach references/files, and publish exercises with deadlines.
-- Students download reference/exercise attachments, submit solutions via `/api/v1/student-exercises`, view their submission or class submission list, and post classroom reviews.
-
----
-
-## 6. Lecture Q&A & Real-Time WebSocket Messaging
+## 5. Lecture Q&A & Real-Time WebSocket Messaging
 
 1. **REST Persistence**:
    - Students post questions on lectures (`POST /api/v1/question-lecture`) and query threads by lecture, section, or course.
@@ -167,7 +151,7 @@ sequenceDiagram
 
 ---
 
-## 7. Role-Scoped Analytics Dashboard & Excel Exports
+## 6. Role-Scoped Analytics Dashboard & Excel Exports
 
 `StatisticService` dynamically scopes queries based on the authenticated user's `ERole`:
 
@@ -181,7 +165,7 @@ sequenceDiagram
 
 ---
 
-## 8. Media Upload & Binary File Download
+## 7. Media Upload & Binary File Download
 
 - **Upload / Replace** (`POST /api/v1/medias`, `PUT /api/v1/medias/{id}`): Uploads `MultipartFile` to Cloudinary with `resource_type: auto`. For `video` uploads, extracts and returns video `duration`.
 - **Get URL** (`GET /api/v1/medias/{id}`): Generates the Cloudinary delivery URL.

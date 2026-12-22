@@ -1,6 +1,6 @@
 # API Reference
 
-Complete catalog of all **35 controllers** (**144 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
+Complete catalog of all **27 controllers** (**116 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
 
 - All JSON responses follow the `ApiResponse<T>` envelope and global `snake_case` naming described in [README.md](./README.md).
 - Interactive OpenAPI UI is served at `/swagger-ui.html` (spec at `/v3/api-docs`).
@@ -197,22 +197,7 @@ Complete catalog of all **35 controllers** (**144 REST endpoints**, including 3 
 
 ---
 
-## 7. Virtual Classroom (`classroom`)
-
-| Controller | Method & Path | Description |
-|---|---|---|
-| `ClassroomController` | `POST /api/v1/classrooms`, `PUT /api/v1/classrooms/{classroomId}`, `GET /api/v1/classrooms/course/{courseId}`, `GET /api/v1/classrooms/{classroomId}` | Manage classrooms per course |
-| `MeetingController` | `POST /api/v1/meetings`, `PUT /api/v1/meetings/{meetingId}`, `DELETE /api/v1/meetings/{meetingId}` | Schedule live meetings |
-| `ReferenceController` | `POST /api/v1/references`, `PUT /api/v1/references/{referenceId}`, `DELETE /api/v1/references/{referenceId}` | Manage reference groups |
-| `ReferenceFileController` | `POST /api/v1/referencefiles`, `DELETE /api/v1/referencefiles/{id}` | Attach/delete reference files |
-| `ExerciseController` | `POST /api/v1/exercises`, `PUT /api/v1/exercises/{exerciseId}`, `GET /api/v1/exercises/{exerciseId}`, `DELETE /api/v1/exercises/{exerciseId}` | Manage exercises & deadlines |
-| `ExerciseFileController` | `POST /api/v1/exercise-files`, `PUT /api/v1/exercise-files/{id}`, `DELETE /api/v1/exercise-files/{id}` | Manage exercise attachments |
-| `StudentExerciseController` | `POST /api/v1/student-exercises`, `PUT /api/v1/student-exercises/{id}`, `DELETE /api/v1/student-exercises/{id}`, `GET /api/v1/student-exercises/exercise/{exerciseId}`, `GET /api/v1/student-exercises/exercise/{exerciseId}/list` | Student submissions & grading list |
-| `ReviewClassroomController` | `POST /api/v1/review-classrooms`, `PUT /api/v1/review-classrooms/{id}`, `GET /api/v1/review-classrooms/classroom/{classroomId}`, `GET /api/v1/review-classrooms/student` | Classroom reviews |
-
----
-
-## 8. Discussion & WebSocket (`discussion`)
+## 7. Discussion & WebSocket (`discussion`)
 
 | Controller | Method & Path | Description |
 |---|---|---|
@@ -224,7 +209,7 @@ Complete catalog of all **35 controllers** (**144 REST endpoints**, including 3 
 
 ---
 
-## 9. Analytics (`analytics`)
+## 8. Analytics (`analytics`)
 
 ### `StatisticController` — `/api/v1`
 | Method | Path | Response Type | Description |
@@ -237,7 +222,7 @@ Complete catalog of all **35 controllers** (**144 REST endpoints**, including 3 
 
 ---
 
-## 10. Media (`media`)
+## 9. Media (`media`)
 
 ### `MediaController` — `/api/v1/medias`
 | Method | Path | Response Type | Description |
