@@ -1,6 +1,6 @@
 # Entity Relationship Diagrams (ERD) & Database Schema
 
-All 33 JPA entities, 2 `@ManyToMany` join tables (`category_topic`, `course_promotion`), and Spring Modulith's outbox table (`event_publication`) grouped into 4 readable domain diagrams.
+All 25 JPA entities, 2 `@ManyToMany` join tables (`category_topic`, `course_promotion`), and Spring Modulith's outbox table (`event_publication`) grouped into 3 readable domain diagrams.
 
 > Most business entities extend `AbstractAuditEntity` (`created_at`, `updated_at`, `created_by`, `updated_by`) defined in [`AbstractAuditEntity.java`](../src/main/java/com/backend/elearning/common/entity/AbstractAuditEntity.java).
 
@@ -328,97 +328,6 @@ erDiagram
     student ||--o{ student_answer : "posts"
     question_lecture ||--o{ user_answer : "replied by instructor"
     user ||--o{ user_answer : "posts"
-```
-
----
-
-## 4. Virtual Classroom
-
-Covers `classroom` (`classroom`, `meeting`, `reference`, `reference_file`, `exercise`, `exercise_file`, `student_exercise`, `review_classroom`).
-
-```mermaid
-erDiagram
-    course {
-        bigint id PK
-    }
-
-    student {
-        bigint id PK
-    }
-
-    classroom {
-        bigint id PK
-        varchar name
-        varchar image
-        varchar description
-        bigint course_id FK
-    }
-
-    meeting {
-        bigint id PK
-        varchar code
-        timestamp start_time
-        timestamp end_time
-        bigint classroom_id FK
-    }
-
-    reference {
-        bigint id PK
-        varchar description
-        bigint classroom_id FK
-    }
-
-    reference_file {
-        bigint id PK
-        varchar file_name
-        varchar file_url
-        bigint reference_id FK
-    }
-
-    exercise {
-        bigint id PK
-        varchar title
-        varchar description
-        timestamp submission_deadline
-        bigint classroom_id FK
-    }
-
-    exercise_file {
-        bigint id PK
-        varchar file_name
-        varchar file_url
-        bigint exercise_id FK
-    }
-
-    student_exercise {
-        bigint id PK
-        varchar file_name
-        varchar file_url
-        boolean submitted
-        timestamp submitted_time
-        bigint student_id FK
-        bigint exercise_id FK
-    }
-
-    review_classroom {
-        bigint id PK
-        varchar content
-        int rating_star
-        boolean status
-        bigint classroom_id FK
-        bigint student_id FK
-    }
-
-    course ||--o{ classroom : "hosts"
-    classroom ||--o{ meeting : "schedules"
-    classroom ||--o{ reference : "provides"
-    reference ||--o{ reference_file : "attaches"
-    classroom ||--o{ exercise : "assigns"
-    exercise ||--o{ exercise_file : "attaches"
-    exercise ||--o{ student_exercise : "receives"
-    student ||--o{ student_exercise : "submits"
-    classroom ||--o{ review_classroom : "rated by"
-    student ||--o{ review_classroom : "writes"
 ```
 
 ---

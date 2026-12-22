@@ -1,6 +1,6 @@
 # Architecture — Spring Modulith 2.2 Modular Monolith
 
-`elearning_api` is organized as a **strictly acyclic 13-module Modular Monolith** powered by **Spring Modulith 2.2.0** on **Spring Boot 4.2.1** and **Java 25 (Virtual Threads)**.
+`elearning_api` is organized as a **strictly acyclic 12-module Modular Monolith** powered by **Spring Modulith 2.2.0** on **Spring Boot 4.2.1** and **Java 25 (Virtual Threads)**.
 
 ---
 
@@ -21,7 +21,6 @@ flowchart TD
     order["order (L4): Cart, Coupon, Promotion, Order"]
 
     review["review (L5): Course Reviews"]
-    classroom["classroom (L5): Virtual Classroom"]
 
     learning["learning (L6): Progress & Notes"]
     discussion["discussion (L7): Q&A & WebSocket"]
@@ -39,9 +38,6 @@ flowchart TD
     review --> identity
     review --> course
     review --> order
-    classroom --> identity
-    classroom --> course
-    classroom --> media
 
     learning --> identity
     learning --> course
@@ -64,7 +60,6 @@ flowchart TD
     composition --> course
     composition --> order
     composition --> review
-    composition --> classroom
     composition --> learning
 
     payment -. "PaymentCompletedEvent" .-> order
@@ -77,7 +72,6 @@ flowchart TD
     course -.-> common
     order -.-> common
     review -.-> common
-    classroom -.-> common
     learning -.-> common
     discussion -.-> common
     analytics -.-> common
@@ -98,11 +92,10 @@ flowchart TD
 | L3 | `course` | `common :: **`, `identity :: **`, `media :: **` | `controller`, `service`, `model` |
 | L4 | `order` | `common :: **`, `identity :: **`, `course :: **`, `payment :: **` | `api` (`OrderCompletedEvent`, `OrderStatisticDto`, `OrderCourseStatisticDto`), `controller`, `service`, `model` |
 | L5 | `review` | `common :: **`, `identity :: **`, `course :: **`, `order :: **` | `controller`, `service`, `model` |
-| L5 | `classroom` | `common :: **`, `identity :: **`, `course :: **`, `media :: **` | `controller`, `service`, `model` |
 | L6 | `learning` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **` | `controller`, `service`, `model` |
 | L7 | `discussion` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `learning :: **` | `controller`, `service`, `model` |
 | L8 | `analytics` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `payment :: **`, `review :: **`, `learning :: **` | `controller`, `service`, `model` |
-| L8 | `composition` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **`, `classroom :: **`, `learning :: **` | `controller` |
+| L8 | `composition` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **`, `learning :: **` | `controller` |
 
 ---
 

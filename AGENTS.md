@@ -16,7 +16,7 @@ This document provides essential guidelines, architectural principles, directory
 
 ## Project Structure
 
-The project follows a **Modular Monolith** architecture powered by **Spring Modulith**. Each business domain (`identity`, `course`, `classroom`, `learning`, `order`, `payment`, `review`, `discussion`, `media`, `notification`, `analytics`, `composition`) encapsulates its own `controller/`, `service/` (and optional `api/` public contracts), and `internal/` (`dto/`, `entity/`, `enumeration/`, `helper/`, `validator/`, `repository/`, `service/impl/`, `specification/`, `constant/`). Shared infrastructure lives under `common/` (`config/`, `constant/`, `entity/`, `enumeration/`, `exception/`, `response/`, `security/`, `util/`, `validation/`).
+The project follows a **Modular Monolith** architecture powered by **Spring Modulith**. Each business domain (`identity`, `course`, `learning`, `order`, `payment`, `review`, `discussion`, `media`, `notification`, `analytics`, `composition`) encapsulates its own `controller/`, `service/` (and optional `api/` public contracts), and `internal/` (`dto/`, `entity/`, `enumeration/`, `helper/`, `validator/`, `repository/`, `service/impl/`, `specification/`, `constant/`). Shared infrastructure lives under `common/` (`config/`, `constant/`, `entity/`, `enumeration/`, `exception/`, `response/`, `security/`, `util/`, `validation/`).
 
 ---
 
