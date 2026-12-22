@@ -1,0 +1,11 @@
+{
+  "rule-violation-check": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-rules.ps1",
+        "timeout": 15
+      }
+    ]
+  }
+}
