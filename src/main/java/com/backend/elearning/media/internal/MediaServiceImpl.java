@@ -8,6 +8,7 @@ import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -76,11 +77,15 @@ public class MediaServiceImpl implements MediaService {
     }
 
     @Override
-    public byte[] downloadFile(String fileUrl) throws IOException {
-        return restClient.get()
-                .uri(fileUrl)
-                .retrieve()
-                .body(byte[].class);
+    public byte[] downloadFile(String fileUrl) {
+        try {
+            return restClient.get()
+                    .uri(fileUrl)
+                    .retrieve()
+                    .body(byte[].class);
+        } catch (RestClientException e) {
+            throw new ApplicationException(ErrorCode.MEDIA_UPLOAD_FAILED, e.getMessage());
+        }
     }
 
 

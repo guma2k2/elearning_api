@@ -7,7 +7,9 @@ import com.backend.elearning.order.model.OrderDetailVM;
 import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.model.OrderStatusPostVM;
 import com.backend.elearning.order.model.OrderVM;
+import com.backend.elearning.order.service.CouponService;
 import com.backend.elearning.order.service.OrderService;
+import com.backend.elearning.payment.service.PaymentService;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 
@@ -49,15 +51,19 @@ public class OrderServiceImpl implements OrderService {
     private final CourseService courseService;
     private final CouponRepository couponRepository;
     private final CartRepository cartRepository;
+    private final CouponService couponService;
+    private final PaymentService paymentService;
 
 
-    public OrderServiceImpl(OrderRepository orderRepository, OrderDetailRepository orderDetailRepository, StudentService studentService, CourseService courseService, CouponRepository couponRepository, CartRepository cartRepository) {
+    public OrderServiceImpl(OrderRepository orderRepository, OrderDetailRepository orderDetailRepository, StudentService studentService, CourseService courseService, CouponRepository couponRepository, CartRepository cartRepository, CouponService couponService, PaymentService paymentService) {
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
         this.studentService = studentService;
         this.courseService = courseService;
         this.couponRepository = couponRepository;
         this.cartRepository = cartRepository;
+        this.couponService = couponService;
+        this.paymentService = paymentService;
     }
 
     @Override
@@ -66,6 +72,9 @@ public class OrderServiceImpl implements OrderService {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         log.info("received orderPostDto: {}", orderPostDto);
         log.info("received email from token: {}", email);
+        if (orderPostDto.couponCode() != null) {
+            couponService.getByCode(orderPostDto.couponCode());
+        }
         Coupon coupon = orderPostDto.couponCode() != null ? couponRepository.findByCode(orderPostDto.couponCode()).orElseThrow() : null;
         Student student = studentService.findEntityByEmail( email).orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
         Order order = Order.builder()
@@ -84,7 +93,7 @@ public class OrderServiceImpl implements OrderService {
                     .builder()
                     .order(savedOrder)
                     .course(course)
-                    .price(orderPostDetail.price())
+                    .price(course.isFree() ? 0L : course.getPrice())
                     .build();
             orderDetails.add(orderDetail);
             List<Cart> carts = cartRepository.findByUserEmailWithBuyLater(email);
@@ -95,6 +104,12 @@ public class OrderServiceImpl implements OrderService {
             }
         }
         orderDetailRepository.saveAll(orderDetails);
+
+        long total = orderDetails.stream().mapToLong(OrderDetail::getPrice).sum();
+        if (coupon != null) {
+            total -= coupon.getDiscountPercent() * total / 100;
+        }
+        paymentService.createPendingPayment(savedOrder.getId(), email, total);
         return savedOrder.getId();
     }
 

@@ -28,7 +28,7 @@ public class AuthEntryPointException implements AuthenticationEntryPoint {
         response.setStatus(HttpServletResponse.SC_OK);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 
-        ApiResponse<String> apiResponse = ApiResponse.error(errorCode.getCode(), errorCode.getMessage());
+        ApiResponse<String> apiResponse = ApiResponse.error(errorCode, errorCode.getMessage());
         response.getWriter().write(jsonMapper.writeValueAsString(apiResponse));
         response.flushBuffer();
     }

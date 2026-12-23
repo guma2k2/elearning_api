@@ -3,6 +3,8 @@ import com.backend.elearning.learning.model.LearningCourse;
 import com.backend.elearning.learning.model.LearningCourseVM;
 import com.backend.elearning.learning.service.LearningCourseService;
 
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.service.CourseService;
@@ -72,7 +74,11 @@ public class LearningCourseServiceImpl implements LearningCourseService {
         log.info(email);
         if (!learningCourseRepository.findByStudentAndCourse(email, courseId).isPresent()) {
             Student student = studentService.findEntityByEmail(email).orElseThrow();
-            Course course = courseService.findEntityById(courseId).orElseThrow();
+            Course course = courseService.findEntityById(courseId)
+                    .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
+            if (!course.isFree()) {
+                throw new ApplicationException(ErrorCode.COURSE_NOT_FREE, courseId);
+            }
             LearningCourse learningCourse = LearningCourse.builder()
                     .student(student)
                     .course(course)

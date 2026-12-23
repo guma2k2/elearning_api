@@ -5,7 +5,9 @@ import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
 import com.backend.elearning.order.model.OrderDetailPostDto;
 import com.backend.elearning.order.model.OrderPostDto;
+import com.backend.elearning.order.service.CouponService;
 import com.backend.elearning.order.service.OrderService;
+import com.backend.elearning.payment.service.PaymentService;
 
 import com.backend.elearning.order.model.Cart;
 import com.backend.elearning.order.internal.CartRepository;
@@ -58,11 +60,17 @@ public class OrderServiceTest {
     @Mock
     private CartRepository cartRepository;
 
+    @Mock
+    private CouponService couponService;
+
+    @Mock
+    private PaymentService paymentService;
+
     private OrderService orderService;
 
     @BeforeEach
     void setUp() {
-        orderService = new OrderServiceImpl(orderRepository, orderDetailRepository, studentService, courseService, couponRepository, cartRepository);
+        orderService = new OrderServiceImpl(orderRepository, orderDetailRepository, studentService, courseService, couponRepository, cartRepository, couponService, paymentService);
         Authentication authentication = mock(Authentication.class);
         when(authentication.getName()).thenReturn("student@example.com");
         SecurityContext securityContext = mock(SecurityContext.class);
@@ -76,7 +84,8 @@ public class OrderServiceTest {
         String couponCode = "DISCOUNT10";
         Coupon coupon = new Coupon();
         coupon.setId(1L);
-        OrderPostDto orderPostDto = new OrderPostDto(couponCode, List.of(new OrderDetailPostDto(1L, 100l)));
+        coupon.setDiscountPercent(10);
+        OrderPostDto orderPostDto = new OrderPostDto(couponCode, List.of(new OrderDetailPostDto(1L)));
 
         Student student = new Student();
         student.setEmail("student@example.com");
@@ -89,7 +98,7 @@ public class OrderServiceTest {
         when(couponRepository.findByCode(couponCode)).thenReturn(Optional.of(coupon));
         when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(Mockito.any(Order.class))).thenReturn(order);
-        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(new Course()));
+        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(paidCourse()));
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
 
         // When
@@ -99,12 +108,14 @@ public class OrderServiceTest {
         assertNotNull(orderId);
         verify(orderRepository, times(1)).saveAndFlush(any(Order.class));
         verify(orderDetailRepository, times(1)).saveAll(anyList());
+        verify(couponService).getByCode(couponCode);
+        verify(paymentService).createPendingPayment(1L, "student@example.com", 180L);
     }
 
     @Test
     void testCreateOrder_WithoutCoupon() {
         // Given
-        OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L, 100L)));
+        OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L)));
 
         Student student = new Student();
         student.setEmail("student@example.com");
@@ -114,7 +125,7 @@ public class OrderServiceTest {
 
         when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
-        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(new Course()));
+        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(paidCourse()));
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
 
         // When
@@ -124,12 +135,13 @@ public class OrderServiceTest {
         assertNotNull(orderId);
         verify(orderRepository, times(1)).saveAndFlush(any(Order.class));
         verify(orderDetailRepository, times(1)).saveAll(anyList());
+        verify(paymentService).createPendingPayment(1L, "student@example.com", 200L);
     }
 
     @Test
     void testCreateOrder_WithInvalidStudent() {
         // Given
-        OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L, 100l)));
+        OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L)));
 
         when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.empty());
 
@@ -140,7 +152,7 @@ public class OrderServiceTest {
     @Test
     void testCreateOrder_WithInvalidCourse() {
         // Given
-        OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L, 100l)));
+        OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L)));
 
         Student student = new Student();
         student.setEmail("student@example.com");
@@ -155,7 +167,7 @@ public class OrderServiceTest {
     @Test
     void testCreateOrder_WithCartClearance() {
         // Given
-        OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L, 100l)));
+        OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L)));
 
         Student student = new Student();
         student.setEmail("student@example.com");
@@ -166,7 +178,7 @@ public class OrderServiceTest {
         Cart cart = new Cart();
         when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
-        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(new Course()));
+        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(paidCourse()));
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(List.of(cart));
 
         // When
@@ -174,5 +186,9 @@ public class OrderServiceTest {
 
         // Then
         verify(cartRepository, times(1)).delete(cart);
+    }
+
+    private static Course paidCourse() {
+        return Course.builder().id(1L).free(false).price(200L).build();
     }
 }

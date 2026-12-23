@@ -1,21 +1,20 @@
 package com.backend.elearning.payment.service;
 import com.backend.elearning.payment.api.PaymentStatisticDto;
-import com.backend.elearning.payment.model.Payment;
-import com.backend.elearning.payment.model.PaymentPostVM;
+import com.backend.elearning.payment.model.PaymentConfirmation;
 import com.backend.elearning.payment.model.PaymentRequestVM;
 import com.backend.elearning.payment.model.PaymentVM;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.List;
+import java.util.Map;
 
 public interface PaymentService {
+    void createPendingPayment(Long orderId, String studentEmail, long amount);
+
     PaymentVM.VNPayResponse createVNPayPayment(PaymentRequestVM request, HttpServletRequest httpServletRequest);
 
-    PaymentVM.VNPayResponse createVNPayPaymentMobile(PaymentRequestVM request, HttpServletRequest httpServletRequest);
-
-
-    void savePayment(PaymentPostVM request);
+    PaymentConfirmation confirmPayment(Map<String, String> vnpParams);
 
     List<PaymentStatisticDto> findStatisticByYear(int year);
 

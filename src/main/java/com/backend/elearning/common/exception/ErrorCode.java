@@ -1,14 +1,15 @@
 package com.backend.elearning.common.exception;
 
 import lombok.Getter;
+import org.springframework.http.HttpStatus;
 
 @Getter
 public enum ErrorCode {
     UNCATEGORIZED("internal_error", "Uncategorized error"),
-    UNAUTHENTICATED("unauthenticated", "Unauthenticated"),
-    UNAUTHORIZED("unauthorized", "You don't have permission"),
+    UNAUTHENTICATED("unauthenticated", "Unauthenticated", HttpStatus.UNAUTHORIZED),
+    UNAUTHORIZED("unauthorized", "You don't have permission", HttpStatus.FORBIDDEN),
     BAD_REQUEST("bad_request", "Bad request"),
-    INVALID_TOKEN("invalid_token", "Invalid token"),
+    INVALID_TOKEN("invalid_token", "Invalid token", HttpStatus.UNAUTHORIZED),
     INVALID_EMAIL("invalid_email", "Invalid email"),
     INVALID_CODE("invalid_code", "Invalid verification code"),
     CODE_EXPIRED("code_expired", "Verification code has expired"),
@@ -35,6 +36,7 @@ public enum ErrorCode {
     TOPIC_HAS_COURSES("topic_has_courses", "Topic has courses and cannot be deleted"),
     COURSE_NOT_FOUND("course_not_found", "Course %s not found"),
     COURSE_TITLE_DUPLICATED("course_title_duplicated", "Course title already exists"),
+    COURSE_NOT_FREE("course_not_free", "Course %s must be purchased"),
     COURSE_HAS_SECTIONS("course_has_sections", "Course %s has sections and cannot be deleted"),
     COURSE_HAS_STUDENTS("course_has_students", "Course %s has students and cannot be deleted"),
     COURSE_HAS_CARTS("course_has_carts", "Course %s is in carts and cannot be deleted"),
@@ -67,6 +69,9 @@ public enum ErrorCode {
     PROMOTION_HAS_COURSES("promotion_has_courses", "This promotion has courses and cannot be deleted"),
     ORDER_NOT_FOUND("order_not_found", "Order %s not found"),
     PAYMENT_NOT_FOUND("payment_not_found", "Payment %s not found"),
+    PAYMENT_ALREADY_PROCESSED("payment_already_processed", "Payment for order %s has already been processed"),
+    PAYMENT_INVALID("payment_invalid", "Payment could not be verified: %s"),
+    PAYMENT_FAILED("payment_failed", "Transaction unsuccessful"),
     MEDIA_UPLOAD_FAILED("media_upload_failed", "Media operation failed: %s"),
     MAIL_SEND_FAILED("mail_send_failed", "Failed to send email: %s"),
     EXPORT_FAILED("export_failed", "Failed to export data: %s"),
@@ -76,10 +81,16 @@ public enum ErrorCode {
 
     private final String code;
     private final String message;
+    private final String status;
 
     ErrorCode(String code, String message) {
+        this(code, message, HttpStatus.BAD_REQUEST);
+    }
+
+    ErrorCode(String code, String message, HttpStatus status) {
         this.code = code;
         this.message = message;
+        this.status = String.valueOf(status.value());
     }
 
     public String format(Object... args) {

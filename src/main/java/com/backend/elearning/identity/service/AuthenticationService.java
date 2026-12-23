@@ -2,7 +2,6 @@ package com.backend.elearning.identity.service;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.identity.model.ExchangeTokenResponse;
-import com.backend.elearning.identity.model.OutboundUserRequest;
 import com.backend.elearning.identity.model.OutboundUserResponse;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.VerifyStudentVM;
@@ -260,22 +259,6 @@ public class AuthenticationService {
         } catch (Exception e) {
             throw new ApplicationException(ErrorCode.INVALID_INPUT, e.getMessage());
         }
-    }
-
-    public AuthenticationVm outboundAuthenticateForMobile(OutboundUserRequest userInfo) {
-        log.info("received userInfo: {}", userInfo);
-        Student student = studentRepository.findByEmail(userInfo.email()).orElseGet(
-                () -> studentRepository.saveAndFlush(Student.builder()
-                        .active(true)
-                        .firstName(userInfo.familyName())
-                        .lastName(userInfo.givenName())
-                        .email(userInfo.email())
-                        .photo(userInfo.picture())
-                        .build()));
-        String token = jwtUtil.issueToken(student.getEmail(), ERole.ROLE_STUDENT.name());
-        UserVm userVm = UserVm.fromModelStudent(student);
-        AuthenticationVm authenticationVm = new AuthenticationVm(token, userVm);
-        return authenticationVm ;
     }
 
     private String generateVerificationCode() {

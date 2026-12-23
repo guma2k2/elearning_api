@@ -1,4 +1,5 @@
 package com.backend.elearning.identity.internal;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserGetDetailVm;
 import com.backend.elearning.identity.model.UserPostVm;
@@ -8,6 +9,7 @@ import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.security.SecurityUtils;
 
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.constant.Constants;
@@ -103,12 +105,18 @@ public class UserServiceImpl implements UserService{
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPutVm.email());
         }
         User user = userRepository.findById(userId).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
+        boolean admin = SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name());
+        if (!admin && !user.getEmail().equals(SecurityUtils.currentUserEmail())) {
+            throw new ApplicationException(ErrorCode.UNAUTHORIZED);
+        }
         user.setEmail(userPutVm.email());
         user.setFirstName(userPutVm.firstName());
         user.setLastName(userPutVm.lastName());
-        user.setActive(userPutVm.active());
         user.setGender(userPutVm.gender());
-        user.setRole(userPutVm.role());
+        if (admin) {
+            user.setActive(userPutVm.active());
+            user.setRole(userPutVm.role());
+        }
         user.setDateOfBirth(LocalDate.of(userPutVm.year(), userPutVm.month(), userPutVm.day()));
         Optional.ofNullable(userPutVm.photo())
                 .filter(photo -> !photo.isEmpty() && !photo.isBlank())

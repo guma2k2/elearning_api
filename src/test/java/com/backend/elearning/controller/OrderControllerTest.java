@@ -65,7 +65,7 @@ public class OrderControllerTest {
         // Given
         OrderPostDto orderPostDto = new OrderPostDto(
                 "COUPON123",
-                Arrays.asList(new OrderDetailPostDto(1L, 100L), new OrderDetailPostDto(2L, 200L))
+                Arrays.asList(new OrderDetailPostDto(1L), new OrderDetailPostDto(2L))
         );
         Long orderId = 1L;
 

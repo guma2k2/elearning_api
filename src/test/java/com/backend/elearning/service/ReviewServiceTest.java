@@ -4,12 +4,15 @@ import com.backend.elearning.review.internal.ReviewServiceImpl;
 import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewPostVM;
 import com.backend.elearning.review.model.ReviewStatus;
+import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
 import com.backend.elearning.review.service.ReviewService;
 
 import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +22,7 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -27,6 +31,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -148,5 +153,59 @@ public class ReviewServiceTest {
         assertEquals(updatedReview.getContent(), result.content());
         assertEquals(updatedReview.getRatingStar(), result.ratingStar());
         verify(reviewRepository, times(1)).save(any(Review.class));
+    }
+
+    @Test
+    void updateStatusReview_shouldAllowStudentToResubmitOwnReview() {
+        Review review = unpublishedReview();
+        authenticateAs("student@example.com", ERole.ROLE_STUDENT);
+
+        reviewService.updateStatusReview(new ReviewStatusPostVM(ReviewStatus.UNDER_REVIEW, ""), 1L);
+
+        assertEquals(ReviewStatus.UNDER_REVIEW, review.getStatus());
+    }
+
+    @Test
+    void updateStatusReview_shouldRejectStudentPublishingOwnReview() {
+        Review review = unpublishedReview();
+        authenticateAs("student@example.com", ERole.ROLE_STUDENT);
+
+        assertThrows(ApplicationException.class, () ->
+                reviewService.updateStatusReview(new ReviewStatusPostVM(ReviewStatus.PUBLISHED, ""), 1L));
+        assertEquals(ReviewStatus.UNPUBLISHED, review.getStatus());
+    }
+
+    @Test
+    void updateStatusReview_shouldRejectStudentChangingAnotherStudentsReview() {
+        unpublishedReview();
+        authenticateAs("other@example.com", ERole.ROLE_STUDENT);
+
+        assertThrows(ApplicationException.class, () ->
+                reviewService.updateStatusReview(new ReviewStatusPostVM(ReviewStatus.UNDER_REVIEW, ""), 1L));
+    }
+
+    @Test
+    void updateStatusReview_shouldAllowAdminToPublish() {
+        Review review = unpublishedReview();
+        authenticateAs("admin@example.com", ERole.ROLE_ADMIN);
+
+        reviewService.updateStatusReview(new ReviewStatusPostVM(ReviewStatus.PUBLISHED, ""), 1L);
+
+        assertEquals(ReviewStatus.PUBLISHED, review.getStatus());
+    }
+
+    private Review unpublishedReview() {
+        Review review = Review.builder()
+                .id(1L)
+                .status(ReviewStatus.UNPUBLISHED)
+                .student(Student.builder().email("student@example.com").build())
+                .build();
+        when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));
+        return review;
+    }
+
+    private void authenticateAs(String email, ERole role) {
+        when(securityContext.getAuthentication())
+                .thenReturn(new TestingAuthenticationToken(email, null, role.name()));
     }
 }

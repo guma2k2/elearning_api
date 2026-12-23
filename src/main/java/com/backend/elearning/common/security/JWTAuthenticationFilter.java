@@ -1,10 +1,14 @@
 package com.backend.elearning.common.security;
 
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -12,6 +16,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.io.IOException;
 
@@ -23,11 +28,14 @@ import static com.backend.elearning.common.constant.Constants.AUTH.BEARER_TOKEN;
 public class JWTAuthenticationFilter  extends OncePerRequestFilter {
     private final JWTUtil jwtUtil;
     private final UserDetailsService userDetailsService;
+    private final HandlerExceptionResolver handlerExceptionResolver;
 
     public JWTAuthenticationFilter(JWTUtil jwtUtil,
-                                   UserDetailsService userDetailsService) {
+                                   UserDetailsService userDetailsService,
+                                   @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver) {
         this.jwtUtil = jwtUtil;
         this.userDetailsService = userDetailsService;
+        this.handlerExceptionResolver = handlerExceptionResolver;
     }
 
 
@@ -40,7 +48,19 @@ public class JWTAuthenticationFilter  extends OncePerRequestFilter {
             return;
         }
 
-        String jwt = authHeader.substring(7);
+        try {
+            authenticate(request, authHeader.substring(BEARER_TOKEN.length()));
+        } catch (JwtException | IllegalArgumentException | ApplicationException ex) {
+            // Raised for a malformed, expired or empty token, or a user that no longer exists.
+            log.warn("Rejected token: {}", ex.getMessage());
+            handlerExceptionResolver.resolveException(request, response, null,
+                    new ApplicationException(ErrorCode.INVALID_TOKEN));
+            return;
+        }
+        filterChain.doFilter(request, response);
+    }
+
+    private void authenticate(HttpServletRequest request, String jwt) {
         String subject = jwtUtil.getSubject(jwt);
 
         if (subject != null &&
@@ -58,7 +78,5 @@ public class JWTAuthenticationFilter  extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(authenticationToken);
             }
         }
-        filterChain.doFilter(request, response);
-
     }
 }

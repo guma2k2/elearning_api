@@ -1,7 +1,6 @@
 package com.backend.elearning.identity.controller;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
-import com.backend.elearning.identity.model.OutboundUserRequest;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.VerifyStudentVM;
 import com.backend.elearning.identity.service.AuthenticationService;
@@ -53,16 +52,6 @@ public class AuthenticationController {
         AuthenticationVm result = authenticationService.outboundAuthenticate(code);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
-
-    @PostMapping("/outbound/authentication/mobile")
-    ResponseEntity<ApiResponse<AuthenticationVm>> outboundAuthenticateForMobile(
-            @RequestBody OutboundUserRequest request
-    ){
-        AuthenticationVm result = authenticationService.outboundAuthenticateForMobile(request);
-        return ResponseEntity.ok(ApiResponse.success(result));
-    }
-
-
 
     @PostMapping("/login")
     @Operation(method = "POST", summary = "Send request to sign in system", description ="Send a request via this API to login" )

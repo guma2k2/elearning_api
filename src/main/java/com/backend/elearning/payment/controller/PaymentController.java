@@ -1,17 +1,24 @@
 package com.backend.elearning.payment.controller;
-import com.backend.elearning.payment.model.Payment;
-import com.backend.elearning.payment.model.PaymentPostVM;
-import com.backend.elearning.payment.model.PaymentRequestVM;
-import com.backend.elearning.payment.model.PaymentVM;
-import com.backend.elearning.payment.service.PaymentService;
+
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.ApiResponse;
-
+import com.backend.elearning.payment.model.PaymentConfirmation;
+import com.backend.elearning.payment.model.PaymentRequestVM;
+import com.backend.elearning.payment.model.PaymentVM;
+import com.backend.elearning.payment.model.VNPayIpnResponse;
+import com.backend.elearning.payment.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.HttpStatus;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/payments")
@@ -24,22 +31,24 @@ public class PaymentController {
     }
 
     @PostMapping("/vn-pay")
-    public ResponseEntity<ApiResponse<PaymentVM.VNPayResponse>> pay(@RequestBody PaymentRequestVM request, HttpServletRequest httpServletRequest) {
+    public ResponseEntity<ApiResponse<PaymentVM.VNPayResponse>> pay(@Valid @RequestBody PaymentRequestVM request, HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(ApiResponse.success(paymentService.createVNPayPayment(request, httpServletRequest)));
     }
 
     @GetMapping("/vn-pay-callback")
-    public ResponseEntity<ApiResponse<PaymentVM.VNPayResponse>> payCallbackHandler(@RequestParam String vnp_ResponseCode) {
-        if (vnp_ResponseCode.equals("00")) {
-            return ResponseEntity.ok(ApiResponse.success(new PaymentVM.VNPayResponse("00", "Success", "")));
-        } else {
-            throw new ApplicationException(ErrorCode.BAD_REQUEST);
-        }
+    public ResponseEntity<ApiResponse<PaymentVM.VNPayResponse>> payCallbackHandler(@RequestParam Map<String, String> vnpParams) {
+        PaymentConfirmation confirmation = paymentService.confirmPayment(vnpParams);
+        return switch (confirmation) {
+            case COMPLETED, ALREADY_COMPLETED ->
+                    ResponseEntity.ok(ApiResponse.success(new PaymentVM.VNPayResponse("00", "Success", "")));
+            case FAILED -> throw new ApplicationException(ErrorCode.PAYMENT_FAILED);
+            case NOT_FOUND, AMOUNT_MISMATCH, INVALID_SIGNATURE ->
+                    throw new ApplicationException(ErrorCode.PAYMENT_INVALID, confirmation.getIpnMessage());
+        };
     }
 
-    @PostMapping("/vn-pay-success")
-    public ResponseEntity<ApiResponse<Void>> pay(@RequestBody PaymentPostVM request) {
-        paymentService.savePayment(request);
-        return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    @GetMapping("/vn-pay-ipn")
+    public ResponseEntity<VNPayIpnResponse> payIpnHandler(@RequestParam Map<String, String> vnpParams) {
+        return ResponseEntity.ok(VNPayIpnResponse.from(paymentService.confirmPayment(vnpParams)));
     }
 }
