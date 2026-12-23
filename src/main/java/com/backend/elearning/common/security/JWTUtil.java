@@ -1,20 +1,19 @@
 package com.backend.elearning.common.security;
 
+import static com.backend.elearning.common.constant.Constants.AUTH.SCOPES;
+
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-
-import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-
-import static com.backend.elearning.common.constant.Constants.AUTH.SCOPES;
+import javax.crypto.SecretKey;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 
 @Service
 public class JWTUtil {
@@ -26,7 +25,7 @@ public class JWTUtil {
         return issueToken(subject, Map.of());
     }
 
-    public String issueToken(String subject, String ...scopes) {
+    public String issueToken(String subject, String... scopes) {
         return issueToken(subject, Map.of(SCOPES, scopes));
     }
 
@@ -34,9 +33,7 @@ public class JWTUtil {
         return issueToken(subject, Map.of(SCOPES, scopes));
     }
 
-    public String issueToken(
-            String subject,
-            Map<String, Object> claims) {
+    public String issueToken(String subject, Map<String, Object> claims) {
         Calendar calendar = Calendar.getInstance();
         calendar.add(Calendar.DAY_OF_WEEK, 15);
         Date expirationDate = calendar.getTime();

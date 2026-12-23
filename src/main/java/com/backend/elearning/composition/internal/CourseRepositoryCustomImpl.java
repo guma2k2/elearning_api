@@ -1,26 +1,27 @@
 package com.backend.elearning.composition.internal;
-import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.model.Course;
 
 import com.backend.elearning.course.model.Category;
-import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.course.model.Course;
 import com.backend.elearning.review.model.Review;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
-import jakarta.persistence.criteria.*;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-
 @Repository
 public class CourseRepositoryCustomImpl {
-
 
     @PersistenceContext
     private EntityManager entityManager;

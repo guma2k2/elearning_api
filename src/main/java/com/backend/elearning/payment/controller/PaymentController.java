@@ -10,6 +10,7 @@ import com.backend.elearning.payment.model.VNPayIpnResponse;
 import com.backend.elearning.payment.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,8 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/payments")
@@ -31,19 +30,21 @@ public class PaymentController {
     }
 
     @PostMapping("/vn-pay")
-    public ResponseEntity<ApiResponse<PaymentVM.VNPayResponse>> pay(@Valid @RequestBody PaymentRequestVM request, HttpServletRequest httpServletRequest) {
+    public ResponseEntity<ApiResponse<PaymentVM.VNPayResponse>> pay(
+            @Valid @RequestBody PaymentRequestVM request, HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(ApiResponse.success(paymentService.createVNPayPayment(request, httpServletRequest)));
     }
 
     @GetMapping("/vn-pay-callback")
-    public ResponseEntity<ApiResponse<PaymentVM.VNPayResponse>> payCallbackHandler(@RequestParam Map<String, String> vnpParams) {
+    public ResponseEntity<ApiResponse<PaymentVM.VNPayResponse>> payCallbackHandler(
+            @RequestParam Map<String, String> vnpParams) {
         PaymentConfirmation confirmation = paymentService.confirmPayment(vnpParams);
         return switch (confirmation) {
             case COMPLETED, ALREADY_COMPLETED ->
-                    ResponseEntity.ok(ApiResponse.success(new PaymentVM.VNPayResponse("00", "Success", "")));
+                ResponseEntity.ok(ApiResponse.success(new PaymentVM.VNPayResponse("00", "Success", "")));
             case FAILED -> throw new ApplicationException(ErrorCode.PAYMENT_FAILED);
             case NOT_FOUND, AMOUNT_MISMATCH, INVALID_SIGNATURE ->
-                    throw new ApplicationException(ErrorCode.PAYMENT_INVALID, confirmation.getIpnMessage());
+                throw new ApplicationException(ErrorCode.PAYMENT_INVALID, confirmation.getIpnMessage());
         };
     }
 

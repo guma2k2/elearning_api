@@ -1,33 +1,32 @@
 package com.backend.elearning.service;
-import com.backend.elearning.course.internal.SectionRepository;
-import com.backend.elearning.course.internal.SectionServiceImpl;
-import com.backend.elearning.course.model.Section;
-import com.backend.elearning.course.model.SectionPostVM;
-import com.backend.elearning.course.model.SectionVM;
-import com.backend.elearning.course.service.SectionService;
-import com.backend.elearning.common.exception.ApplicationException;
 
-import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.internal.CourseRepository;
-import com.backend.elearning.course.model.Lecture;
-import com.backend.elearning.course.service.QuestionService;
-import com.backend.elearning.course.model.Quiz;
-import com.backend.elearning.identity.internal.UserServiceImpl;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.Collections;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.course.internal.CourseRepository;
+import com.backend.elearning.course.internal.SectionRepository;
+import com.backend.elearning.course.internal.SectionServiceImpl;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.Quiz;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.model.SectionPostVM;
+import com.backend.elearning.course.model.SectionVM;
+import com.backend.elearning.course.service.QuestionService;
+import com.backend.elearning.course.service.SectionService;
+import java.util.Collections;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 public class SectionServiceTest {
@@ -47,6 +46,7 @@ public class SectionServiceTest {
     void beforeEach() {
         sectionService = new SectionServiceImpl(sectionRepository, courseRepository, questionService);
     }
+
     @Test
     void shouldThrowNotFoundException_whenCourseNotFound() {
         // Given
@@ -56,7 +56,6 @@ public class SectionServiceTest {
         // When and then
         assertThrows(ApplicationException.class, () -> sectionService.create(sectionPostVM));
     }
-
 
     @Test
     void shouldCreateSectionSuccessfully_whenValidSectionPostVMProvided() {
@@ -74,7 +73,6 @@ public class SectionServiceTest {
         assertEquals(sectionPostVM.title(), sectionVM.title());
         verify(sectionRepository).save(any(Section.class));
     }
-
 
     @Test
     void shouldThrowNotFoundException_whenSectionDoesNotExist() {

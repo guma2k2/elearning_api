@@ -2,7 +2,6 @@ package com.backend.elearning.common.constant;
 
 public final class Constants {
 
-
     public final class AUTH {
         public static final String AUTHORIZATION_HEADER = "Authorization";
         public static final String BEARER_TOKEN = "Bearer ";
@@ -41,8 +40,6 @@ public final class Constants {
         public static final String AUTH_ERROR = "AUTH_ERROR";
         public static final String FIELD_INVALID_VALUE = "FIELD_INVALID_VALUE";
         public static final String ENUM_VALUE_NOT_VALID = "ENUM_VALUE_NOT_VALID";
-
-
     }
 
     public final class PageableConstant {
@@ -55,6 +52,6 @@ public final class Constants {
     }
 
     public final class Search {
-       public static String SEARCH_SPEC_OPERATOR = "(\\w+?)([<:>~!])(.*)(\\p{Punct}?)(\\p{Punct}?)";
+        public static String SEARCH_SPEC_OPERATOR = "(\\w+?)([<:>~!])(.*)(\\p{Punct}?)(\\p{Punct}?)";
     }
 }

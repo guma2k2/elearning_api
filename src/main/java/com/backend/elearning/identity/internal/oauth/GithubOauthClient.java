@@ -1,12 +1,11 @@
 package com.backend.elearning.identity.internal.oauth;
 
 import com.backend.elearning.identity.model.OauthProvider;
+import java.util.Arrays;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Component;
-
-import java.util.Arrays;
 
 @Component
 @RequiredArgsConstructor
@@ -44,7 +43,9 @@ public class GithubOauthClient implements OauthClient {
                 .map(GithubEmailResponse::email)
                 .findFirst()
                 .orElse(null);
-        String name = user.name() == null || user.name().isBlank() ? user.login() : user.name().strip();
+        String name = user.name() == null || user.name().isBlank()
+                ? user.login()
+                : user.name().strip();
         int split = name.lastIndexOf(' ');
         String firstName = split < 0 ? name : name.substring(0, split).strip();
         String lastName = split < 0 ? "" : name.substring(split + 1);

@@ -1,25 +1,25 @@
 package com.backend.elearning.identity.service;
-import com.backend.elearning.identity.model.AuthenticationPostVm;
-import com.backend.elearning.identity.model.AuthenticationVm;
-import com.backend.elearning.identity.model.RegistrationPostVm;
-import com.backend.elearning.identity.model.ResetPasswordVM;
-import com.backend.elearning.identity.model.VerifyStudentVM;
+
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
-
-
-import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.internal.PasswordResetTokenStore;
-import com.backend.elearning.identity.internal.StudentRepository;
-import com.backend.elearning.identity.model.ERole;
-import com.backend.elearning.identity.model.User;
-import com.backend.elearning.identity.internal.UserRepository;
-import com.backend.elearning.identity.internal.VerificationCodeIssuer;
-import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.common.ratelimit.RateLimitRule;
 import com.backend.elearning.common.ratelimit.RateLimiter;
 import com.backend.elearning.common.security.JWTUtil;
-import com.backend.elearning.common.constant.Constants;
+import com.backend.elearning.identity.internal.PasswordResetTokenStore;
+import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.internal.UserRepository;
+import com.backend.elearning.identity.internal.VerificationCodeIssuer;
+import com.backend.elearning.identity.model.AuthenticationPostVm;
+import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.model.RegistrationPostVm;
+import com.backend.elearning.identity.model.ResetPasswordVM;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.model.User;
+import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.model.VerifyStudentVM;
+import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -27,13 +27,9 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.util.Optional;
-
 @Service
 @Slf4j
 public class AuthenticationService {
-
 
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
@@ -49,7 +45,15 @@ public class AuthenticationService {
 
     private static final String FORGOT_PASSWORD_TYPE = "forgot";
 
-    public AuthenticationService(UserRepository userRepository, JWTUtil jwtUtil, StudentRepository studentRepository, AuthenticationManager authenticationManager, PasswordEncoder passwordEncoder, VerificationCodeIssuer verificationCodeIssuer, RateLimiter rateLimiter, PasswordResetTokenStore passwordResetTokenStore) {
+    public AuthenticationService(
+            UserRepository userRepository,
+            JWTUtil jwtUtil,
+            StudentRepository studentRepository,
+            AuthenticationManager authenticationManager,
+            PasswordEncoder passwordEncoder,
+            VerificationCodeIssuer verificationCodeIssuer,
+            RateLimiter rateLimiter,
+            PasswordResetTokenStore passwordResetTokenStore) {
         this.userRepository = userRepository;
         this.jwtUtil = jwtUtil;
         this.studentRepository = studentRepository;
@@ -68,14 +72,11 @@ public class AuthenticationService {
             throw new ApplicationException(ErrorCode.AUTH_ERROR);
         }
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.email(),
-                        request.password()
-                )
-        );
+                new UsernamePasswordAuthenticationToken(request.email(), request.password()));
         rateLimiter.reset(RateLimitRule.LOGIN, request.email());
         if (user.isPresent()) {
-            String token = jwtUtil.issueToken(request.email(), user.get().getRole().name());
+            String token =
+                    jwtUtil.issueToken(request.email(), user.get().getRole().name());
             UserVm userVm = UserVm.fromModel(user.get());
             return new AuthenticationVm(token, userVm);
         }
@@ -112,12 +113,13 @@ public class AuthenticationService {
         String token = jwtUtil.issueToken(student.getEmail(), ERole.ROLE_STUDENT.name());
         UserVm userVm = UserVm.fromModelStudent(student);
         AuthenticationVm authenticationVm = new AuthenticationVm(token, userVm);
-        return authenticationVm ;
+        return authenticationVm;
     }
 
     public String verify(VerifyStudentVM request) {
         rateLimiter.consume(RateLimitRule.VERIFY_CODE, request.email());
-        Student student = studentRepository.findByEmail(request.email())
+        Student student = studentRepository
+                .findByEmail(request.email())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, ""));
         if (student.getVerificationCode() == null
                 || !student.getVerificationCode().equals(request.verificationCode())) {
@@ -147,9 +149,11 @@ public class AuthenticationService {
     }
 
     public void updatePassword(ResetPasswordVM request) {
-        String email = passwordResetTokenStore.redeem(request.email())
+        String email = passwordResetTokenStore
+                .redeem(request.email())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.INVALID_CODE));
-        Student student = studentRepository.findByEmail(email)
+        Student student = studentRepository
+                .findByEmail(email)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
         student.setPassword(passwordEncoder.encode(request.password()));
         studentRepository.save(student);
@@ -168,5 +172,4 @@ public class AuthenticationService {
             throw new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, "");
         }
     }
-
 }

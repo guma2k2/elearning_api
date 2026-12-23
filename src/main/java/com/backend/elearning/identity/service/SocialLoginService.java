@@ -15,15 +15,14 @@ import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.UserVm;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
-
-import java.security.SecureRandom;
-import java.util.Base64;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -66,7 +65,8 @@ public class SocialLoginService {
         if (userRepository.findByEmail(userInfo.email()).isPresent()) {
             throw new ApplicationException(ErrorCode.STAFF_PASSWORD_LOGIN_REQUIRED);
         }
-        Student student = studentRepository.findByEmail(userInfo.email())
+        Student student = studentRepository
+                .findByEmail(userInfo.email())
                 .orElseGet(() -> socialStudentRegistrar.register(userInfo, client.provider()));
         requireActive(student);
         String token = jwtUtil.issueToken(student.getEmail(), ERole.ROLE_STUDENT.name());
@@ -78,9 +78,8 @@ public class SocialLoginService {
             return;
         }
         // Whoever registered this email never proved they own it, but may know its password.
-        throw new ApplicationException(student.getVerificationCode() != null
-                ? ErrorCode.ACCOUNT_NOT_VERIFIED
-                : ErrorCode.ACCOUNT_DISABLED);
+        throw new ApplicationException(
+                student.getVerificationCode() != null ? ErrorCode.ACCOUNT_NOT_VERIFIED : ErrorCode.ACCOUNT_DISABLED);
     }
 
     private OauthClient findClient(String registrationId) {

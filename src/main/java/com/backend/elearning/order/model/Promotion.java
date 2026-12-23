@@ -2,12 +2,23 @@ package com.backend.elearning.order.model;
 
 import com.backend.elearning.common.entity.AbstractAuditEntity;
 import com.backend.elearning.course.model.Course;
-import jakarta.persistence.*;
-import lombok.*;
-
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "promotion")
@@ -17,7 +28,6 @@ import java.util.Set;
 @Setter
 @Builder
 public class Promotion extends AbstractAuditEntity {
-
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,8 +48,7 @@ public class Promotion extends AbstractAuditEntity {
     @JoinTable(
             name = "course_promotion",
             joinColumns = @JoinColumn(name = "promotion_id"),
-            inverseJoinColumns = @JoinColumn(name = "course_id")
-    )
+            inverseJoinColumns = @JoinColumn(name = "course_id"))
     @Builder.Default
     private Set<Course> courses = new HashSet<>();
 }

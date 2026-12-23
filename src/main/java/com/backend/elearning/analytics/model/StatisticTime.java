@@ -4,11 +4,10 @@ import java.util.Objects;
 
 public class StatisticTime {
 
-    private String name ;
+    private String name;
     private long total;
 
-    public StatisticTime() {
-    }
+    public StatisticTime() {}
 
     public StatisticTime(String name) {
         this.name = name;
@@ -47,6 +46,4 @@ public class StatisticTime {
     public int hashCode() {
         return Objects.hash(name);
     }
-
-
 }

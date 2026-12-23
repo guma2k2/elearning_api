@@ -19,7 +19,8 @@ public class PaymentFailedEventListener {
 
     @ApplicationModuleListener
     public void on(PaymentFailedEvent event) {
-        Order order = orderRepository.findById(event.orderId())
+        Order order = orderRepository
+                .findById(event.orderId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.ORDER_NOT_FOUND, event.orderId()));
         if (order.getStatus() == EOrderStatus.PENDING) {
             order.setStatus(EOrderStatus.FAILURE);

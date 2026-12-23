@@ -1,27 +1,23 @@
 package com.backend.elearning.learning.internal;
-import com.backend.elearning.learning.model.LearningCourse;
-import com.backend.elearning.learning.model.LearningCourseVM;
-import com.backend.elearning.learning.service.LearningCourseService;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.service.CourseService;
-import com.backend.elearning.course.service.CourseService;
-import com.backend.elearning.learning.internal.LearningLectureRepository;
-import com.backend.elearning.learning.internal.LearningQuizRepository;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StudentService;
+import com.backend.elearning.learning.model.LearningCourse;
+import com.backend.elearning.learning.model.LearningCourseVM;
+import com.backend.elearning.learning.service.LearningCourseService;
 import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewGetVM;
 import com.backend.elearning.review.service.ReviewService;
-import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.service.StudentService;
+import java.util.List;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Optional;
 
 @Service
 @Slf4j
@@ -33,10 +29,16 @@ public class LearningCourseServiceImpl implements LearningCourseService {
 
     private final LearningCourseRepository learningCourseRepository;
     private final LearningLectureRepository learningLectureRepository;
-    private final LearningQuizRepository learningQuizRepository ;
+    private final LearningQuizRepository learningQuizRepository;
     private final StudentService studentService;
 
-    public LearningCourseServiceImpl(ReviewService reviewService, CourseService courseService, LearningCourseRepository learningCourseRepository, LearningLectureRepository learningLectureRepository, LearningQuizRepository learningQuizRepository, StudentService studentService) {
+    public LearningCourseServiceImpl(
+            ReviewService reviewService,
+            CourseService courseService,
+            LearningCourseRepository learningCourseRepository,
+            LearningLectureRepository learningLectureRepository,
+            LearningQuizRepository learningQuizRepository,
+            StudentService studentService) {
         this.reviewService = reviewService;
         this.courseService = courseService;
         this.learningCourseRepository = learningCourseRepository;
@@ -49,22 +51,24 @@ public class LearningCourseServiceImpl implements LearningCourseService {
     public List<LearningCourseVM> getByStudent() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         List<LearningCourse> learningCourses = learningCourseRepository.findByStudentEmail(email);
-        List<LearningCourseVM> learningCourseVMS = learningCourses.stream().map(learningCourse -> {
-            Course course = learningCourse.getCourse();
-            Long courseId = course.getId();
-            Optional<Review> reviewOptional = reviewService.findByStudentAndCourse(email, courseId);
-            CourseListGetVM courseListGetVM = courseService.getCourseListGetVMById(courseId);
-            int totalCurriculumCourse = courseListGetVM.totalLectures();
-            Long learningLecture = learningLectureRepository.countByCourseAndStudent(email, courseId);
-            Long learningQuiz = learningQuizRepository.countByCourseAndStudent(email, courseId);
-            int percentFinished = (int) (((double) (learningLecture + learningQuiz) / totalCurriculumCourse) * 100);
-            if (!reviewOptional.isPresent()) {
-                return new LearningCourseVM(learningCourse.getId(), null, courseListGetVM, percentFinished);
-            }
-            ReviewGetVM reviewGetVM = ReviewGetVM.fromModel(reviewOptional.get());
-            return new LearningCourseVM(learningCourse.getId(), reviewGetVM, courseListGetVM, percentFinished);
-
-        }).toList();
+        List<LearningCourseVM> learningCourseVMS = learningCourses.stream()
+                .map(learningCourse -> {
+                    Course course = learningCourse.getCourse();
+                    Long courseId = course.getId();
+                    Optional<Review> reviewOptional = reviewService.findByStudentAndCourse(email, courseId);
+                    CourseListGetVM courseListGetVM = courseService.getCourseListGetVMById(courseId);
+                    int totalCurriculumCourse = courseListGetVM.totalLectures();
+                    Long learningLecture = learningLectureRepository.countByCourseAndStudent(email, courseId);
+                    Long learningQuiz = learningQuizRepository.countByCourseAndStudent(email, courseId);
+                    int percentFinished =
+                            (int) (((double) (learningLecture + learningQuiz) / totalCurriculumCourse) * 100);
+                    if (!reviewOptional.isPresent()) {
+                        return new LearningCourseVM(learningCourse.getId(), null, courseListGetVM, percentFinished);
+                    }
+                    ReviewGetVM reviewGetVM = ReviewGetVM.fromModel(reviewOptional.get());
+                    return new LearningCourseVM(learningCourse.getId(), reviewGetVM, courseListGetVM, percentFinished);
+                })
+                .toList();
         return learningCourseVMS;
     }
 
@@ -74,15 +78,14 @@ public class LearningCourseServiceImpl implements LearningCourseService {
         log.info(email);
         if (!learningCourseRepository.findByStudentAndCourse(email, courseId).isPresent()) {
             Student student = studentService.findEntityByEmail(email).orElseThrow();
-            Course course = courseService.findEntityById(courseId)
+            Course course = courseService
+                    .findEntityById(courseId)
                     .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
             if (!course.isFree()) {
                 throw new ApplicationException(ErrorCode.COURSE_NOT_FREE, courseId);
             }
-            LearningCourse learningCourse = LearningCourse.builder()
-                    .student(student)
-                    .course(course)
-                    .build();
+            LearningCourse learningCourse =
+                    LearningCourse.builder().student(student).course(course).build();
             learningCourseRepository.save(learningCourse);
         }
     }

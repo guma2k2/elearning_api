@@ -1,4 +1,16 @@
 package com.backend.elearning.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.UserServiceImpl;
 import com.backend.elearning.identity.model.EGender;
@@ -8,15 +20,9 @@ import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.service.UserService;
-import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.exception.ErrorCode;
-
-import com.backend.elearning.course.model.Course;
-import com.backend.elearning.learning.internal.LearningCourseRepository;
-import com.backend.elearning.review.service.ReviewService;
-import com.backend.elearning.course.internal.TopicServiceImpl;
-import com.backend.elearning.common.constant.Constants;
-import com.backend.elearning.common.util.MessageUtil;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,14 +34,6 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-
-import java.time.LocalDate;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class UserServiceTest {
@@ -60,8 +58,7 @@ public class UserServiceTest {
     }
 
     private static void authenticateAs(String email, ERole role) {
-        SecurityContextHolder.getContext()
-                .setAuthentication(new TestingAuthenticationToken(email, null, role.name()));
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(email, null, role.name()));
     }
 
     @Test
@@ -89,21 +86,39 @@ public class UserServiceTest {
         when(userRepository.findById(2L)).thenReturn(Optional.of(instructor()));
         authenticateAs("other@example.com", ERole.ROLE_INSTRUCTOR);
 
-        ApplicationException ex = assertThrows(ApplicationException.class,
-                () -> userService.update(escalatingRequest(), 2L));
+        ApplicationException ex =
+                assertThrows(ApplicationException.class, () -> userService.update(escalatingRequest(), 2L));
 
         assertEquals(ErrorCode.UNAUTHORIZED, ex.getErrorCode());
         verify(userRepository, never()).save(any());
     }
 
     private static User instructor() {
-        return User.builder().id(2L).email("teacher@example.com").firstName("Original").lastName("Name")
-                .gender(EGender.MALE).active(true).role(ERole.ROLE_INSTRUCTOR).build();
+        return User.builder()
+                .id(2L)
+                .email("teacher@example.com")
+                .firstName("Original")
+                .lastName("Name")
+                .gender(EGender.MALE)
+                .active(true)
+                .role(ERole.ROLE_INSTRUCTOR)
+                .build();
     }
 
     private static UserPutVm escalatingRequest() {
-        return new UserPutVm(2L, "teacher@example.com", "Changed", "Name", null, EGender.MALE,
-                false, null, 1, 1, 1990, ERole.ROLE_ADMIN);
+        return new UserPutVm(
+                2L,
+                "teacher@example.com",
+                "Changed",
+                "Name",
+                null,
+                EGender.MALE,
+                false,
+                null,
+                1,
+                1,
+                1990,
+                ERole.ROLE_ADMIN);
     }
 
     @Test
@@ -115,27 +130,26 @@ public class UserServiceTest {
                 "Doe",
                 "password123",
                 EGender.MALE,
-                true ,
+                true,
                 "ADMIN",
                 15,
                 5,
                 1990,
-                ERole.ROLE_ADMIN
-        );
+                ERole.ROLE_ADMIN);
 
         User newUser = User.builder()
                 .email(userPostVm.email())
                 .firstName(userPostVm.firstName())
                 .lastName(userPostVm.lastName())
                 .active(userPostVm.active())
-                .password("encodedPassword")  // Assuming the password is encoded
+                .password("encodedPassword") // Assuming the password is encoded
                 .photo(userPostVm.photo())
                 .role(userPostVm.role())
                 .dateOfBirth(LocalDate.of(userPostVm.year(), userPostVm.month(), userPostVm.day()))
                 .gender(userPostVm.gender())
                 .build();
         User savedUser = User.builder()
-                .id(1L)  // Assuming the user is saved with an ID of 1
+                .id(1L) // Assuming the user is saved with an ID of 1
                 .email(newUser.getEmail())
                 .firstName(newUser.getFirstName())
                 .lastName(newUser.getLastName())
@@ -172,21 +186,17 @@ public class UserServiceTest {
                 "Doe",
                 "password123",
                 EGender.MALE,
-                true ,
+                true,
                 "ADMIN",
                 15,
                 5,
                 1990,
-                ERole.ROLE_ADMIN
-        );
+                ERole.ROLE_ADMIN);
 
         when(userRepository.countByExistedEmail(userPostVm.email(), null)).thenReturn(1L);
 
         // when & then
-        ApplicationException exception = assertThrows(
-                ApplicationException.class,
-                () -> userService.create(userPostVm)
-        );
+        ApplicationException exception = assertThrows(ApplicationException.class, () -> userService.create(userPostVm));
 
         assertEquals(ErrorCode.USER_EMAIL_DUPLICATED, exception.getErrorCode());
         assertEquals(ErrorCode.USER_EMAIL_DUPLICATED.format(userPostVm.email()), exception.getMessage());
@@ -195,7 +205,19 @@ public class UserServiceTest {
 
     @Test
     void shouldThrowDuplicateException_whenEmailAlreadyExists() {
-        UserPutVm userPutVm = new UserPutVm(1L, "duplicate@example.com", "John", "Doe", null, EGender.MALE, true, null, 1, 1, 1990, ERole.ROLE_STUDENT);
+        UserPutVm userPutVm = new UserPutVm(
+                1L,
+                "duplicate@example.com",
+                "John",
+                "Doe",
+                null,
+                EGender.MALE,
+                true,
+                null,
+                1,
+                1,
+                1990,
+                ERole.ROLE_STUDENT);
         Long userId = 1L;
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(1L);
 
@@ -204,7 +226,19 @@ public class UserServiceTest {
 
     @Test
     void shouldThrowNotFoundException_whenUserIdNotFound() {
-        UserPutVm userPutVm = new UserPutVm(1L, "newemail@example.com", "John", "Doe", null, EGender.MALE, true, null, 1, 1, 1990, ERole.ROLE_STUDENT);
+        UserPutVm userPutVm = new UserPutVm(
+                1L,
+                "newemail@example.com",
+                "John",
+                "Doe",
+                null,
+                EGender.MALE,
+                true,
+                null,
+                1,
+                1,
+                1990,
+                ERole.ROLE_STUDENT);
         Long userId = 999L;
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
@@ -214,7 +248,19 @@ public class UserServiceTest {
 
     @Test
     void shouldUpdateUserDetails_whenValidUserPutVmAndUserIdProvided() {
-        UserPutVm userPutVm = new UserPutVm(1L, "newemail@example.com", "John", "Doe", null, EGender.FEMALE, true, null, 1, 1, 1990, ERole.ROLE_ADMIN);
+        UserPutVm userPutVm = new UserPutVm(
+                1L,
+                "newemail@example.com",
+                "John",
+                "Doe",
+                null,
+                EGender.FEMALE,
+                true,
+                null,
+                1,
+                1,
+                1990,
+                ERole.ROLE_ADMIN);
         Long userId = 1L;
         User user = new User();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
@@ -233,7 +279,19 @@ public class UserServiceTest {
 
     @Test
     void shouldUpdatePassword_whenPasswordProvided() {
-        UserPutVm userPutVm = new UserPutVm(1L, "newemail@example.com", "John", "Doe", "newpassword", EGender.MALE, true, null, 1, 1, 1990, ERole.ROLE_ADMIN);
+        UserPutVm userPutVm = new UserPutVm(
+                1L,
+                "newemail@example.com",
+                "John",
+                "Doe",
+                "newpassword",
+                EGender.MALE,
+                true,
+                null,
+                1,
+                1,
+                1990,
+                ERole.ROLE_ADMIN);
         Long userId = 1L;
         User user = new User();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
@@ -248,7 +306,19 @@ public class UserServiceTest {
 
     @Test
     void shouldUpdatePhoto_whenPhotoProvided() {
-        UserPutVm userPutVm = new UserPutVm(1L, "newemail@example.com", "John", "Doe", null, EGender.MALE, true, "newphoto.png", 1, 1, 1990, ERole.ROLE_ADMIN);
+        UserPutVm userPutVm = new UserPutVm(
+                1L,
+                "newemail@example.com",
+                "John",
+                "Doe",
+                null,
+                EGender.MALE,
+                true,
+                "newphoto.png",
+                1,
+                1,
+                1990,
+                ERole.ROLE_ADMIN);
         Long userId = 1L;
         User user = new User();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
@@ -259,6 +329,7 @@ public class UserServiceTest {
         assertEquals("newphoto.png", user.getPhoto());
         verify(userRepository).save(user);
     }
+
     @Test
     void shouldThrowNotFoundException_whenDeletingNonExistentUser() {
         Long userId = 999L;
@@ -277,6 +348,4 @@ public class UserServiceTest {
 
         verify(userRepository).delete(user);
     }
-
-
 }

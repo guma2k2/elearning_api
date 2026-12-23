@@ -1,29 +1,29 @@
 package com.backend.elearning.analytics.model;
 
 public class Statistic {
-   private int time;
-   private long total;
+    private int time;
+    private long total;
 
-   public Statistic(int time, Long total) {
-      this.time = time;
-      this.total = total;
-   }
-   public Statistic() {
-   }
+    public Statistic(int time, Long total) {
+        this.time = time;
+        this.total = total;
+    }
 
-   public int getTime() {
-      return time;
-   }
+    public Statistic() {}
 
-   public void setTime(int time) {
-      this.time = time;
-   }
+    public int getTime() {
+        return time;
+    }
 
-   public long getTotal() {
-      return total;
-   }
+    public void setTime(int time) {
+        this.time = time;
+    }
 
-   public void setTotal(long total) {
-      this.total = total;
-   }
+    public long getTotal() {
+        return total;
+    }
+
+    public void setTotal(long total) {
+        this.total = total;
+    }
 }

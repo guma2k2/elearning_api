@@ -1,5 +1,12 @@
 package com.backend.elearning.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.internal.oauth.GithubOauthClient;
@@ -7,6 +14,8 @@ import com.backend.elearning.identity.internal.oauth.Oauth2Properties;
 import com.backend.elearning.identity.internal.oauth.Oauth2Properties.Registration;
 import com.backend.elearning.identity.internal.oauth.OauthHttpClient;
 import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,16 +24,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
-
-import java.util.List;
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class GithubOauthClientTest {
 
@@ -43,7 +42,10 @@ class GithubOauthClientTest {
     void loginAddressIsEncoded() {
         assertThat(client.buildAuthorizationUrl("state-1"))
                 .startsWith("https://github.com/login/oauth/authorize?")
-                .contains("client_id=id-1", "state=state-1", "scope=one%3Ascope%20two",
+                .contains(
+                        "client_id=id-1",
+                        "state=state-1",
+                        "scope=one%3Ascope%20two",
                         "redirect_uri=http%3A%2F%2Flocalhost%3A5173%2Fauthenticate");
     }
 
@@ -113,7 +115,8 @@ class GithubOauthClientTest {
 
     private void assertFails(Runnable action, ErrorCode errorCode) {
         assertThatThrownBy(action::run)
-                .isInstanceOfSatisfying(ApplicationException.class,
+                .isInstanceOfSatisfying(
+                        ApplicationException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(errorCode));
     }
 

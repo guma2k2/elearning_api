@@ -1,21 +1,18 @@
 package com.backend.elearning.identity.model;
 
-
-import com.backend.elearning.identity.model.Student;
-
-public record UserVm (
-         Long id,
-         String email,
-         String firstName,
-         String lastName,
-         String gender,
-         boolean active,
-         String photoURL,
-         String dateOfBirth,
-         String role
-) {
-    public static UserVm fromModel (User user) {
-        return new UserVm(user.getId(),
+public record UserVm(
+        Long id,
+        String email,
+        String firstName,
+        String lastName,
+        String gender,
+        boolean active,
+        String photoURL,
+        String dateOfBirth,
+        String role) {
+    public static UserVm fromModel(User user) {
+        return new UserVm(
+                user.getId(),
                 user.getEmail(),
                 user.getFirstName(),
                 user.getLastName(),
@@ -26,10 +23,12 @@ public record UserVm (
                 user.getRole().name());
     }
 
-    public static UserVm fromModelStudent (Student student) {
+    public static UserVm fromModelStudent(Student student) {
         String gender = student.getGender() != null ? student.getGender().name() : "";
-        String dateOfBirth = student.getDateOfBirth() != null ? student.getDateOfBirth().toString() : "";
-        return new UserVm(student.getId(),
+        String dateOfBirth =
+                student.getDateOfBirth() != null ? student.getDateOfBirth().toString() : "";
+        return new UserVm(
+                student.getId(),
                 student.getEmail(),
                 student.getFirstName(),
                 student.getLastName(),

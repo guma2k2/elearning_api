@@ -1,11 +1,17 @@
 package com.backend.elearning.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import com.backend.elearning.identity.api.VerificationCodeRequestedEvent;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.VerificationCodeIssuer;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentSecret;
 import com.backend.elearning.identity.service.StudentCredentialService;
+import java.time.LocalDateTime;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -14,13 +20,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.time.LocalDateTime;
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 @ExtendWith(MockitoExtension.class)
 class StudentCredentialServiceTest {
 
@@ -28,6 +27,7 @@ class StudentCredentialServiceTest {
 
     @Mock
     private StudentRepository studentRepository;
+
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
@@ -42,14 +42,16 @@ class StudentCredentialServiceTest {
 
         assertThat(secret.value()).hasSize(16);
         assertThat(student.getPassword()).isNotEqualTo(secret.value());
-        assertThat(passwordEncoder.matches(secret.value(), student.getPassword())).isTrue();
+        assertThat(passwordEncoder.matches(secret.value(), student.getPassword()))
+                .isTrue();
         assertThat(secret.toString()).doesNotContain(secret.value());
         verify(studentRepository).save(student);
     }
 
     @Test
     void usedCodeIsNotReturned() {
-        when(studentRepository.findById(7L)).thenReturn(Optional.of(Student.builder().id(7L).email(EMAIL).build()));
+        when(studentRepository.findById(7L))
+                .thenReturn(Optional.of(Student.builder().id(7L).email(EMAIL).build()));
 
         assertThat(service().findVerificationCode(7L)).isEmpty();
     }

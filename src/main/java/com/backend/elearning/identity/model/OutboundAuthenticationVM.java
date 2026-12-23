@@ -5,6 +5,4 @@ import jakarta.validation.constraints.NotBlank;
 public record OutboundAuthenticationVM(
         @NotBlank String code,
         @NotBlank String state,
-        @NotBlank String registrationId
-) {
-}
+        @NotBlank String registrationId) {}

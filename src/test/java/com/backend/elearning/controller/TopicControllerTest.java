@@ -1,42 +1,40 @@
 package com.backend.elearning.controller;
 
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.course.controller.TopicController;
 import com.backend.elearning.course.model.TopicPostVM;
-import com.backend.elearning.course.service.TopicService;
 import com.backend.elearning.course.model.TopicVM;
-import com.backend.elearning.common.security.JWTUtil;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import tools.jackson.databind.ObjectMapper;
+import com.backend.elearning.course.service.TopicService;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-
-import static org.mockito.Mockito.doNothing;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = TopicController.class,
-        excludeAutoConfiguration = {
-                UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class
-        }
-)
+        excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class TopicControllerTest {
 
     @MockitoBean
@@ -44,7 +42,6 @@ public class TopicControllerTest {
 
     @MockitoBean
     private UserDetailsService userDetailsService;
-
 
     @Autowired
     private MockMvc mockMvc;
@@ -62,8 +59,12 @@ public class TopicControllerTest {
         int pageSize = 10;
         String keyword = "test";
         PageResponse<TopicVM> pageResponse = new PageResponse<>(
-                pageNum, pageSize, 1, 1L,
-                Collections.singletonList(new TopicVM(1, "Test Topic", "Description", true, List.of("Category1"), "2024-08-29", "2024-08-29")));
+                pageNum,
+                pageSize,
+                1,
+                1L,
+                Collections.singletonList(new TopicVM(
+                        1, "Test Topic", "Description", true, List.of("Category1"), "2024-08-29", "2024-08-29")));
 
         when(topicService.getPageableTopics(pageNum, pageSize, keyword)).thenReturn(pageResponse);
 
@@ -90,14 +91,10 @@ public class TopicControllerTest {
     @Test
     void create_ShouldReturnCreatedTopic_WhenValidInput() throws Exception {
         // Given
-        TopicPostVM topicPostVM = new TopicPostVM(
-                null,
-                "New Topic",
-                "New Description",
-                true,
-                List.of("Category1", "Category2")
-        );
-        TopicVM createdTopic = new TopicVM(1, "New Topic", "New Description", true, List.of("Category1", "Category2"), "2024-08-29", "2024-08-29");
+        TopicPostVM topicPostVM =
+                new TopicPostVM(null, "New Topic", "New Description", true, List.of("Category1", "Category2"));
+        TopicVM createdTopic = new TopicVM(
+                1, "New Topic", "New Description", true, List.of("Category1", "Category2"), "2024-08-29", "2024-08-29");
 
         when(topicService.create(topicPostVM)).thenReturn(createdTopic);
 
@@ -120,13 +117,8 @@ public class TopicControllerTest {
     void update_ShouldReturnNoContent_WhenValidInput() throws Exception {
         // Given
         Integer topicId = 1;
-        TopicPostVM topicPostVM = new TopicPostVM(
-                topicId,
-                "Updated Topic",
-                "Updated Description",
-                false,
-                List.of("Category3")
-        );
+        TopicPostVM topicPostVM =
+                new TopicPostVM(topicId, "Updated Topic", "Updated Description", false, List.of("Category3"));
 
         doNothing().when(topicService).update(topicPostVM, topicId);
 
@@ -144,8 +136,7 @@ public class TopicControllerTest {
         doNothing().when(topicService).delete(topicId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/topics/{id}", topicId))
-                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/topics/{id}", topicId)).andExpect(status().isOk());
     }
 
     @Test
@@ -153,25 +144,28 @@ public class TopicControllerTest {
         // Given
         Integer categoryId = 1;
         List<TopicVM> topics = Arrays.asList(
-                new TopicVM(1, "Topic 1", "Description 1", true, Arrays.asList("Category 1"), "2024-09-20", "2024-09-21"),
-                new TopicVM(2, "Topic 2", "Description 2", false, Arrays.asList("Category 2"), "2024-09-20", "2024-09-21")
-        );
+                new TopicVM(
+                        1, "Topic 1", "Description 1", true, Arrays.asList("Category 1"), "2024-09-20", "2024-09-21"),
+                new TopicVM(
+                        2, "Topic 2", "Description 2", false, Arrays.asList("Category 2"), "2024-09-20", "2024-09-21"));
 
         // Mock the behavior of topicService to return the list of topics
         when(topicService.getTopicsByCategoryId(categoryId)).thenReturn(topics);
 
         // When
-        ResultActions resultActions = mockMvc.perform(get("/api/v1/topics/category/{id}", categoryId)
-                .contentType(MediaType.APPLICATION_JSON));
+        ResultActions resultActions = mockMvc.perform(
+                get("/api/v1/topics/category/{id}", categoryId).contentType(MediaType.APPLICATION_JSON));
 
         // Then
-        resultActions.andExpect(status().isOk())
+        resultActions
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(topics.size()))
                 .andExpect(jsonPath("$.data[0].id").value(topics.get(0).id()))
                 .andExpect(jsonPath("$.data[0].name").value(topics.get(0).name()))
                 .andExpect(jsonPath("$.data[0].description").value(topics.get(0).description()))
                 .andExpect(jsonPath("$.data[0].is_publish").value(topics.get(0).isPublish()))
-                .andExpect(jsonPath("$.data[0].categories[0]").value(topics.get(0).categories().get(0)))
+                .andExpect(jsonPath("$.data[0].categories[0]")
+                        .value(topics.get(0).categories().get(0)))
                 .andExpect(jsonPath("$.data[1].id").value(topics.get(1).id()))
                 .andExpect(jsonPath("$.data[1].name").value(topics.get(1).name()))
                 .andExpect(jsonPath("$.data[1].description").value(topics.get(1).description()));

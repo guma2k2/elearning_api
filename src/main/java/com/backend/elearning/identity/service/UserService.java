@@ -1,23 +1,29 @@
 package com.backend.elearning.identity.service;
+
+import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserGetDetailVm;
 import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserProfileVM;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
-
-import com.backend.elearning.common.response.PageResponse;
-
 import java.util.Optional;
 
 public interface UserService {
     PageResponse<UserVm> getUsers(int pageNum, int pageSize, String keyword);
+
     UserGetDetailVm getUser(Long userId);
-    UserVm create (UserPostVm userPostVm);
-    UserVm update (UserPutVm userPutVm, Long userId);
-    void delete (Long userId);
+
+    UserVm create(UserPostVm userPostVm);
+
+    UserVm update(UserPutVm userPutVm, Long userId);
+
+    void delete(Long userId);
+
     UserProfileVM getById(Long userId);
+
     User getByEmail(String email);
+
     UserGetDetailVm getUserProfile(Long id);
 
     void updateStatus(boolean status, Long userId);

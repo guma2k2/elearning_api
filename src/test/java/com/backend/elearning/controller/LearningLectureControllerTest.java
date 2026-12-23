@@ -1,32 +1,29 @@
 package com.backend.elearning.controller;
 
+import static org.mockito.Mockito.doNothing;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.learning.controller.LearningLectureController;
 import com.backend.elearning.learning.model.LearningLecturePostVM;
 import com.backend.elearning.learning.service.LearningLectureService;
-import com.backend.elearning.common.security.JWTUtil;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-
-import static org.mockito.Mockito.doNothing;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = LearningLectureController.class,
-        excludeAutoConfiguration = {
-                UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class
-        }
-)
+        excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class LearningLectureControllerTest {
 
     @MockitoBean
@@ -43,6 +40,7 @@ public class LearningLectureControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
     @Test
     public void testCreateLearningLecture() throws Exception {
         // Given
@@ -60,5 +58,4 @@ public class LearningLectureControllerTest {
                         .content(requestBody))
                 .andExpect(status().isOk());
     }
-
 }

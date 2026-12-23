@@ -1,40 +1,38 @@
 package com.backend.elearning.controller;
 
-import com.backend.elearning.course.controller.QuizController;
-import com.backend.elearning.course.controller.SectionController;
-import com.backend.elearning.course.model.SectionPostVM;
-import com.backend.elearning.course.service.SectionService;
-import com.backend.elearning.course.model.SectionVM;
-import com.backend.elearning.common.security.JWTUtil;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import tools.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
-import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-
-import java.util.ArrayList;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.course.controller.SectionController;
+import com.backend.elearning.course.model.SectionPostVM;
+import com.backend.elearning.course.model.SectionVM;
+import com.backend.elearning.course.service.SectionService;
+import java.util.ArrayList;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = SectionController.class,
-        excludeAutoConfiguration = {
-                UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class
-        }
-)
+        excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class SectionControllerTest {
 
     @MockitoBean
@@ -116,7 +114,6 @@ public class SectionControllerTest {
         doNothing().when(sectionService).delete(sectionId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/sections/{id}", sectionId))
-                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/sections/{id}", sectionId)).andExpect(status().isOk());
     }
 }

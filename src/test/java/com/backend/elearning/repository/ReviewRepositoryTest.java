@@ -1,21 +1,20 @@
 package com.backend.elearning.repository;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.internal.CourseRepository;
-import com.backend.elearning.review.model.Review;
-import com.backend.elearning.review.internal.ReviewRepository;
-import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.course.model.Course;
 import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.review.internal.ReviewRepository;
+import com.backend.elearning.review.model.Review;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
-
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @DataJpaTest
 @Import({TestConfig.class})
@@ -52,13 +51,9 @@ public class ReviewRepositoryTest {
                 .password("1234567")
                 .build();
 
-        Course course1 = Course.builder()
-                .title("Course One")
-                .build();
+        Course course1 = Course.builder().title("Course One").build();
 
-        Course course2 = Course.builder()
-                .title("Course Two")
-                .build();
+        Course course2 = Course.builder().title("Course Two").build();
 
         studentRepository.saveAll(List.of(student1, student2));
         courseRepository.saveAll(List.of(course1, course2));
@@ -87,9 +82,6 @@ public class ReviewRepositoryTest {
         reviewRepository.saveAll(List.of(review1, review2, review3));
     }
 
-
-
-
     @Test
     void testCountByRatingAndCourse_WithExistingRating() {
         // Given
@@ -106,7 +98,7 @@ public class ReviewRepositoryTest {
     @Test
     void testCountByRatingAndCourse_WithNonExistingRating() {
         // Given
-        Long courseId = courseRepository.findAll().get(1).getId();  // Assuming course 2
+        Long courseId = courseRepository.findAll().get(1).getId(); // Assuming course 2
         int ratingStar = 5;
 
         // When

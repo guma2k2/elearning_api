@@ -1,14 +1,12 @@
 package com.backend.elearning.course.internal;
-import com.backend.elearning.course.model.Quiz;
 
-import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.Quiz;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-
-import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface QuizRepository extends JpaRepository<Quiz, Long> {
@@ -36,7 +34,4 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
             where q.id = :id
             """)
     Optional<Quiz> findByIdReturnQuestions(@Param("id") Long id);
-
-
-
 }

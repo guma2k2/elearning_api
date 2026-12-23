@@ -1,5 +1,11 @@
 package com.backend.elearning.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.media.internal.S3MediaStorage;
@@ -7,6 +13,7 @@ import com.backend.elearning.media.internal.S3Properties;
 import com.backend.elearning.media.model.EMediaType;
 import com.backend.elearning.media.model.Media;
 import com.backend.elearning.media.model.PresignedUploadVM;
+import java.net.URI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,14 +30,6 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
-
-import java.net.URI;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class S3MediaStorageTest {
@@ -60,7 +59,7 @@ class S3MediaStorageTest {
 
     @Test
     void uploadStoresTheFileAndReturnsItsPublicUrl() {
-        MockMultipartFile file = new MockMultipartFile("file", "photo.png", "image/png", new byte[]{1, 2, 3});
+        MockMultipartFile file = new MockMultipartFile("file", "photo.png", "image/png", new byte[] {1, 2, 3});
 
         Media media = storage.upload(file, "abc", EMediaType.IMAGE, "image/png");
 
@@ -77,8 +76,11 @@ class S3MediaStorageTest {
 
     @Test
     void otherFilesAreStoredAsDownloads() {
-        storage.upload(new MockMultipartFile("file", "a.html", "text/html", new byte[]{1}),
-                "abc", EMediaType.FILE, "text/html");
+        storage.upload(
+                new MockMultipartFile("file", "a.html", "text/html", new byte[] {1}),
+                "abc",
+                EMediaType.FILE,
+                "text/html");
 
         ArgumentCaptor<PutObjectRequest> request = ArgumentCaptor.forClass(PutObjectRequest.class);
         verify(s3Client).putObject(request.capture(), any(RequestBody.class));
@@ -91,7 +93,10 @@ class S3MediaStorageTest {
                 .thenThrow(SdkClientException.create("arn:aws:iam::123456789012:user/someone"));
 
         assertThatThrownBy(() -> storage.upload(
-                new MockMultipartFile("file", "a.png", "image/png", new byte[]{1}), "abc", EMediaType.IMAGE, "image/png"))
+                        new MockMultipartFile("file", "a.png", "image/png", new byte[] {1}),
+                        "abc",
+                        EMediaType.IMAGE,
+                        "image/png"))
                 .isInstanceOfSatisfying(ApplicationException.class, ex -> {
                     assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.MEDIA_UPLOAD_FAILED);
                     assertThat(ex.getMessage()).doesNotContain("123456789012");

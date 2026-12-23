@@ -1,22 +1,5 @@
 package com.backend.elearning.service;
 
-import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.identity.internal.oauth.GoogleOauthClient;
-import com.backend.elearning.identity.internal.oauth.Oauth2Properties;
-import com.backend.elearning.identity.internal.oauth.Oauth2Properties.Registration;
-import com.backend.elearning.identity.internal.oauth.OauthHttpClient;
-import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestClient;
-
-import java.util.List;
-import java.util.Map;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -24,6 +7,22 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.identity.internal.oauth.GoogleOauthClient;
+import com.backend.elearning.identity.internal.oauth.Oauth2Properties;
+import com.backend.elearning.identity.internal.oauth.Oauth2Properties.Registration;
+import com.backend.elearning.identity.internal.oauth.OauthHttpClient;
+import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 
 class GoogleOauthClientTest {
 
@@ -62,7 +61,8 @@ class GoogleOauthClientTest {
         server.expect(requestTo(TOKEN_URL)).andRespond(withBadRequest());
 
         assertThatThrownBy(() -> client.fetchUser("used-code"))
-                .isInstanceOfSatisfying(ApplicationException.class,
+                .isInstanceOfSatisfying(
+                        ApplicationException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.SOCIAL_LOGIN_FAILED));
     }
 

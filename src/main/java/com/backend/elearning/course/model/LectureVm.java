@@ -1,9 +1,10 @@
 package com.backend.elearning.course.model;
 
-import com.backend.elearning.course.model.Curriculum;
-import com.backend.elearning.course.model.ECurriculumType;
 import com.backend.elearning.common.util.DateTimeUtils;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -21,19 +22,29 @@ public class LectureVm extends Curriculum {
     private int watchingSecond = 0;
 
     public LectureVm(Lecture lecture) {
-        super(lecture.getId(), lecture.getTitle(), lecture.getNumber(), ECurriculumType.lecture, lecture.getUpdatedAt() != null ?
-                DateTimeUtils.convertLocalDateTimeToMonthYearText(lecture.getUpdatedAt()) : "");
+        super(
+                lecture.getId(),
+                lecture.getTitle(),
+                lecture.getNumber(),
+                ECurriculumType.lecture,
+                lecture.getUpdatedAt() != null
+                        ? DateTimeUtils.convertLocalDateTimeToMonthYearText(lecture.getUpdatedAt())
+                        : "");
         this.videoId = lecture.getVideoId();
         this.lectureDetails = lecture.getLectureDetails();
         this.duration = lecture.getDuration();
         this.formattedDuration = "";
     }
 
-
-
     public LectureVm(Lecture lecture, boolean finished, int watchingSecond) {
-        super(lecture.getId(), lecture.getTitle(), lecture.getNumber(), ECurriculumType.lecture, lecture.getUpdatedAt() != null ?
-                DateTimeUtils.convertLocalDateTimeToMonthYearText(lecture.getUpdatedAt()) : "");
+        super(
+                lecture.getId(),
+                lecture.getTitle(),
+                lecture.getNumber(),
+                ECurriculumType.lecture,
+                lecture.getUpdatedAt() != null
+                        ? DateTimeUtils.convertLocalDateTimeToMonthYearText(lecture.getUpdatedAt())
+                        : "");
         this.videoId = lecture.getVideoId();
         this.lectureDetails = lecture.getLectureDetails();
         this.duration = lecture.getDuration();

@@ -1,6 +1,26 @@
 package com.backend.elearning.service;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyList;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StudentService;
+import com.backend.elearning.order.internal.CartRepository;
+import com.backend.elearning.order.internal.CouponRepository;
 import com.backend.elearning.order.internal.OrderDetailRepository;
 import com.backend.elearning.order.internal.OrderRepository;
+import com.backend.elearning.order.internal.OrderServiceImpl;
+import com.backend.elearning.order.model.Cart;
+import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
 import com.backend.elearning.order.model.OrderDetailPostDto;
@@ -8,36 +28,18 @@ import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.service.CouponService;
 import com.backend.elearning.order.service.OrderService;
 import com.backend.elearning.payment.service.PaymentService;
-
-import com.backend.elearning.order.model.Cart;
-import com.backend.elearning.order.internal.CartRepository;
-import com.backend.elearning.order.model.Coupon;
-import com.backend.elearning.order.internal.CouponRepository;
-import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.service.CourseService;
-import com.backend.elearning.order.internal.OrderServiceImpl;
-import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.service.StudentService;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class OrderServiceTest {
@@ -70,7 +72,15 @@ public class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        orderService = new OrderServiceImpl(orderRepository, orderDetailRepository, studentService, courseService, couponRepository, cartRepository, couponService, paymentService);
+        orderService = new OrderServiceImpl(
+                orderRepository,
+                orderDetailRepository,
+                studentService,
+                courseService,
+                couponRepository,
+                cartRepository,
+                couponService,
+                paymentService);
         Authentication authentication = mock(Authentication.class);
         when(authentication.getName()).thenReturn("student@example.com");
         SecurityContext securityContext = mock(SecurityContext.class);

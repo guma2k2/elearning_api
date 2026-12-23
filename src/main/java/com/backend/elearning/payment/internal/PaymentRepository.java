@@ -1,16 +1,15 @@
 package com.backend.elearning.payment.internal;
-import com.backend.elearning.payment.model.Payment;
 
 import com.backend.elearning.payment.api.PaymentStatisticDto;
+import com.backend.elearning.payment.model.Payment;
 import jakarta.persistence.LockModeType;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-
-import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
@@ -43,7 +42,5 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             AND EXTRACT(YEAR FROM p.payDate) = :year
         GROUP BY EXTRACT(DAY FROM p.payDate)
     """)
-    List<PaymentStatisticDto> findByMonthAndYear(@Param("month") int month,
-                                                 @Param("year") int year
-    );
+    List<PaymentStatisticDto> findByMonthAndYear(@Param("month") int month, @Param("year") int year);
 }

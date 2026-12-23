@@ -16,8 +16,7 @@ public record CourseListGetVM(
         Long price,
         Long discountedPrice,
         boolean free,
-        String createdBy
-) {
+        String createdBy) {
 
     public static CourseListGetVM fromModel(
             Course course,
@@ -25,19 +24,20 @@ public record CourseListGetVM(
             int totalLectures,
             double averageRating,
             int ratingCount,
-            Long discountedPrice
-    ) {
+            Long discountedPrice) {
         User user = course.getUser();
         String fullName = user.getFirstName() + " " + user.getLastName();
         Long price = course.getPrice() != null ? course.getPrice() : 0L;
         Long checkedDiscountedPrice = discountedPrice != null ? discountedPrice : 0L;
-        return new CourseListGetVM(course.getId(),
+        return new CourseListGetVM(
+                course.getId(),
                 course.getTitle(),
-                course.getHeadline() ,
+                course.getHeadline(),
                 course.getLevel().toString(),
                 course.getSlug(),
                 totalDurationCourse,
-                totalLectures, averageRating,
+                totalLectures,
+                averageRating,
                 ratingCount,
                 course.getImageId(),
                 price,

@@ -5,16 +5,15 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentSecret;
+import java.security.SecureRandom;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.security.SecureRandom;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -40,7 +39,8 @@ public class StudentCredentialService {
     @Transactional
     public StudentSecret generatePassword(Long studentId) {
         Student student = findStudent(studentId);
-        String password = secureRandom.ints(PASSWORD_LENGTH, 0, PASSWORD_CHARACTERS.length())
+        String password = secureRandom
+                .ints(PASSWORD_LENGTH, 0, PASSWORD_CHARACTERS.length())
                 .mapToObj(index -> String.valueOf(PASSWORD_CHARACTERS.charAt(index)))
                 .collect(Collectors.joining());
         student.setPassword(passwordEncoder.encode(password));
@@ -49,7 +49,8 @@ public class StudentCredentialService {
     }
 
     private Student findStudent(Long studentId) {
-        return studentRepository.findById(studentId)
+        return studentRepository
+                .findById(studentId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, studentId));
     }
 }

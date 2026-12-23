@@ -5,5 +5,4 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @EnableConfigurationProperties(Oauth2Properties.class)
-public class Oauth2Config {
-}
+public class Oauth2Config {}

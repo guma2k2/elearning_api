@@ -1,10 +1,9 @@
 package com.backend.elearning.media.internal;
 
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
-
 import java.time.Duration;
 import java.util.regex.Pattern;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class MediaConstant {

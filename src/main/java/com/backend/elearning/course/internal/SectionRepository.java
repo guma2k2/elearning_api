@@ -1,13 +1,12 @@
 package com.backend.elearning.course.internal;
-import com.backend.elearning.course.model.Section;
 
+import com.backend.elearning.course.model.Section;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-
-import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface SectionRepository extends JpaRepository<Section, Long> {
@@ -36,7 +35,6 @@ public interface SectionRepository extends JpaRepository<Section, Long> {
             """)
     Optional<Section> findByIdReturnCourse(@Param("id") Long id);
 
-
     @Query("""
             select s
             from Section s
@@ -44,5 +42,4 @@ public interface SectionRepository extends JpaRepository<Section, Long> {
             where c.id = :courseId
             """)
     List<Section> findSectionWithLecturesByCourseId(@Param("courseId") Long courseId);
-
 }

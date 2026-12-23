@@ -1,12 +1,11 @@
 package com.backend.elearning.identity.internal.oauth;
 
+import java.time.Duration;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
-
-import java.time.Duration;
 
 /** Ties a social login to the browser that started it. */
 @Component

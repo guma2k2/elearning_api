@@ -1,6 +1,10 @@
 package com.backend.elearning.media.model;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Setter
 @Getter
@@ -15,5 +19,4 @@ public class Media {
     private String duration;
 
     private String fileName;
-
 }

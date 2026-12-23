@@ -2,16 +2,15 @@ package com.backend.elearning.identity.internal;
 
 import com.backend.elearning.identity.api.VerificationCodeRequestedEvent;
 import com.backend.elearning.identity.model.Student;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.security.SecureRandom;
-import java.time.Duration;
-import java.time.LocalDateTime;
 
 @Component
 @RequiredArgsConstructor

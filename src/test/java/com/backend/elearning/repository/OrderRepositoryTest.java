@@ -1,14 +1,20 @@
 package com.backend.elearning.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.order.model.Cart;
-import com.backend.elearning.order.model.Coupon;
+import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.order.internal.CouponRepository;
+import com.backend.elearning.order.internal.OrderRepository;
+import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
-import com.backend.elearning.order.internal.OrderRepository;
-import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.internal.StudentRepository;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,13 +23,6 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest
 @Import({TestConfig.class})
@@ -94,12 +93,10 @@ public class OrderRepositoryTest {
 
         // Then
         Optional<Order> orderOptional = orderRepository.findById(orderId);
-        assertThat(orderOptional)
-                .isPresent()
-                .hasValueSatisfying(c -> {
-                    entityManager.refresh(c);
-                    assertThat(c.getStatus()).isEqualTo(newStatus);
-                });
+        assertThat(orderOptional).isPresent().hasValueSatisfying(c -> {
+            entityManager.refresh(c);
+            assertThat(c.getStatus()).isEqualTo(newStatus);
+        });
     }
 
     @Test
@@ -112,7 +109,8 @@ public class OrderRepositoryTest {
 
         // Then
         assertFalse(orders.isEmpty(), "Orders should be found for the given student email");
-        assertTrue(orders.stream().allMatch(o -> o.getStudent().getEmail().equals(email)),
+        assertTrue(
+                orders.stream().allMatch(o -> o.getStudent().getEmail().equals(email)),
                 "All orders should belong to the student with the given email");
     }
 

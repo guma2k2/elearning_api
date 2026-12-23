@@ -1,18 +1,33 @@
 package com.backend.elearning.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyBoolean;
+import static org.mockito.Mockito.anyLong;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.util.MessageUtil;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.model.CourseListGetVM;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.order.internal.CartRepository;
 import com.backend.elearning.order.internal.CartServiceImpl;
 import com.backend.elearning.order.model.Cart;
 import com.backend.elearning.order.model.CartListGetVM;
 import com.backend.elearning.order.service.CartService;
-import com.backend.elearning.common.exception.ApplicationException;
-
-import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.model.CourseListGetVM;
-import com.backend.elearning.course.service.CourseService;
-import com.backend.elearning.learning.service.LearningLectureService;
-import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.service.StudentService;
-import com.backend.elearning.common.util.MessageUtil;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,14 +41,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.NoSuchElementException;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 public class CartServiceTest {
     @Mock
@@ -42,7 +49,6 @@ public class CartServiceTest {
     @Mock
     private StudentService studentService;
 
-    
     @Mock
     private CourseService courseService;
 
@@ -54,7 +60,6 @@ public class CartServiceTest {
 
     private CartService cartService;
 
-
     @BeforeEach
     public void beforeEach() {
         cartService = new CartServiceImpl(cartRepository, studentService, courseService);
@@ -63,11 +68,9 @@ public class CartServiceTest {
         StaticMessageSource sms = new StaticMessageSource();
         sms.addMessage("CART_NOT_FOUND", Locale.ENGLISH, "Cart with id {0} not found");
 
-        sms.addMessage("STUDENT_NOT_FOUND", Locale.ENGLISH,
-                "Student with id {0} not found");
+        sms.addMessage("STUDENT_NOT_FOUND", Locale.ENGLISH, "Student with id {0} not found");
 
-        sms.addMessage("COURSE_NOT_FOUND", Locale.ENGLISH,
-                "Course with id {0} not found");
+        sms.addMessage("COURSE_NOT_FOUND", Locale.ENGLISH, "Course with id {0} not found");
         MessageUtil.setAccessor(new MessageSourceAccessor(sms, Locale.ENGLISH));
         LocaleContextHolder.setLocale(Locale.ENGLISH);
     }
@@ -79,23 +82,24 @@ public class CartServiceTest {
         Long courseId = 1L;
         Student student = new Student();
         Course course = new Course();
-        Cart cart = Cart.builder().course(course).student(student).buyLater(false).build();
+        Cart cart =
+                Cart.builder().course(course).student(student).buyLater(false).build();
         CourseListGetVM courseListGetVM = new CourseListGetVM(
-                1L,                                      // id
-                "Introduction to Java",                  // title
-                "Learn the basics of Java programming",  // headline
-                "Beginner",                              // level
-                "introduction-to-java",                  // slug
-                "10h 30m",                               // totalDurationCourse
-                25,                                      // totalLectures
-                4.7,                                     // averageRating
-                1500,                                    // ratingCount
-                "https://example.com/images/java.png",   // image
+                1L, // id
+                "Introduction to Java", // title
+                "Learn the basics of Java programming", // headline
+                "Beginner", // level
+                "introduction-to-java", // slug
+                "10h 30m", // totalDurationCourse
+                25, // totalLectures
+                4.7, // averageRating
+                1500, // ratingCount
+                "https://example.com/images/java.png", // image
                 4999L,
                 1999L,
-                false,// price
-                "John Doe"                               // createdBy
-        );
+                false, // price
+                "John Doe" // createdBy
+                );
 
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
@@ -123,22 +127,24 @@ public class CartServiceTest {
         Long courseId = 1L;
         Student student = new Student();
         Course course = new Course();
-        Cart existingCart = Cart.builder().course(course).student(student).buyLater(false).build();
+        Cart existingCart =
+                Cart.builder().course(course).student(student).buyLater(false).build();
         CourseListGetVM courseListGetVM = new CourseListGetVM(
-                1L,                                      // id
-                "Introduction to Java",                  // title
-                "Learn the basics of Java programming",  // headline
-                "Beginner",                              // level
-                "introduction-to-java",                  // slug
-                "10h 30m",                               // totalDurationCourse
-                25,                                      // totalLectures
-                4.7,                                     // averageRating
-                1500,                                    // ratingCount
-                "https://example.com/images/java.png",   // image
-                4999L,1999L,
-                false,// price
-                "John Doe"                               // createdBy
-        );
+                1L, // id
+                "Introduction to Java", // title
+                "Learn the basics of Java programming", // headline
+                "Beginner", // level
+                "introduction-to-java", // slug
+                "10h 30m", // totalDurationCourse
+                25, // totalLectures
+                4.7, // averageRating
+                1500, // ratingCount
+                "https://example.com/images/java.png", // image
+                4999L,
+                1999L,
+                false, // price
+                "John Doe" // createdBy
+                );
 
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
@@ -253,24 +259,36 @@ public class CartServiceTest {
         cart2.setCourse(course2);
 
         CourseListGetVM courseListGetVM1 = new CourseListGetVM(
-                1L,                                      // id
-                "Introduction to Java",                  // title
-                "Learn the basics of Java programming",  // headline
-                "Beginner",                              // level
-                "introduction-to-java",                  // slug
-                "10h 30m",                               // totalDurationCourse
-                25,                                      // totalLectures
-                4.7,                                     // averageRating
-                1500,                                    // ratingCount
-                "https://example.com/images/java.png",   // image
-                4999L,1999L,
-                false,// price
-                "John Doe"                               // createdBy
-        );
+                1L, // id
+                "Introduction to Java", // title
+                "Learn the basics of Java programming", // headline
+                "Beginner", // level
+                "introduction-to-java", // slug
+                "10h 30m", // totalDurationCourse
+                25, // totalLectures
+                4.7, // averageRating
+                1500, // ratingCount
+                "https://example.com/images/java.png", // image
+                4999L,
+                1999L,
+                false, // price
+                "John Doe" // createdBy
+                );
         CourseListGetVM courseListGetVM2 = new CourseListGetVM(
-                2L, "Advanced Java", "Deep dive into Java", "Advanced", "advanced-java",
-                "15h 45m", 35, 4.9, 3000, "https://example.com/images/java_advanced.png", 7999L, 1999L, false,"Jane Smith"
-        );
+                2L,
+                "Advanced Java",
+                "Deep dive into Java",
+                "Advanced",
+                "advanced-java",
+                "15h 45m",
+                35,
+                4.9,
+                3000,
+                "https://example.com/images/java_advanced.png",
+                7999L,
+                1999L,
+                false,
+                "Jane Smith");
 
         List<Cart> carts = List.of(cart1, cart2);
         when(securityContext.getAuthentication()).thenReturn(authentication);

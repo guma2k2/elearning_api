@@ -5,10 +5,4 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record GoogleUserInfoResponse(
-        String email,
-        boolean emailVerified,
-        String givenName,
-        String familyName,
-        String picture
-) {
-}
+        String email, boolean emailVerified, String givenName, String familyName, String picture) {}

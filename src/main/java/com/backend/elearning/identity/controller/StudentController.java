@@ -1,16 +1,20 @@
 package com.backend.elearning.identity.controller;
+
+import com.backend.elearning.common.constant.Constants;
+import com.backend.elearning.common.response.ApiResponse;
+import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.identity.model.StudentListGetVM;
 import com.backend.elearning.identity.model.StudentPutVM;
-import com.backend.elearning.identity.service.StudentService;
-import com.backend.elearning.common.response.ApiResponse;
-
-import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.review.model.ReviewPostVM;
 import com.backend.elearning.identity.model.UserVm;
-import com.backend.elearning.common.constant.Constants;
-import jakarta.validation.Valid;
+import com.backend.elearning.identity.service.StudentService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -22,17 +26,17 @@ public class StudentController {
         this.studentService = studentService;
     }
 
-
     @GetMapping("/admin/students/paging")
-    public ResponseEntity<ApiResponse<PageResponse<StudentListGetVM>>> getStudents (
+    public ResponseEntity<ApiResponse<PageResponse<StudentListGetVM>>> getStudents(
             @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
             @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
-            @RequestParam(value = "keyword", required = false) String keyword
-    ) {
+            @RequestParam(value = "keyword", required = false) String keyword) {
         return ResponseEntity.ok(ApiResponse.success(studentService.getStudents(pageNum, pageSize, keyword)));
     }
+
     @PutMapping("/admin/students/{id}/status/{status}")
-    public ResponseEntity<ApiResponse<Void>> updateReview(@PathVariable("status") boolean status, @PathVariable("id") Long studentId){
+    public ResponseEntity<ApiResponse<Void>> updateReview(
+            @PathVariable("status") boolean status, @PathVariable("id") Long studentId) {
         studentService.updateStatusStudent(status, studentId);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }
@@ -42,5 +46,4 @@ public class StudentController {
         UserVm userVm = studentService.updateProfileStudent(studentPutVM);
         return ResponseEntity.ok(ApiResponse.success(userVm));
     }
-
 }

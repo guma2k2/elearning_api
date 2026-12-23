@@ -8,13 +8,12 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-
-import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "payment")
@@ -27,10 +26,11 @@ public class Payment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
     private long amount;
-    private String bankCode ;
-    private String bankTranNo ;
-    private String cardType ;
+    private String bankCode;
+    private String bankTranNo;
+    private String cardType;
     private LocalDateTime payDate;
 
     @Column(name = "order_id")

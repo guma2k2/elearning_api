@@ -1,10 +1,10 @@
 package com.backend.elearning.media.controller;
+
+import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.media.model.Media;
 import com.backend.elearning.media.model.PresignedUploadPostVM;
 import com.backend.elearning.media.model.PresignedUploadVM;
 import com.backend.elearning.media.service.MediaService;
-import com.backend.elearning.common.response.ApiResponse;
-
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -32,16 +32,15 @@ public class MediaController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<Media>> save (@RequestParam("file") MultipartFile multipartFile,
-                                       @RequestParam("type") String type) {
+    public ResponseEntity<ApiResponse<Media>> save(
+            @RequestParam("file") MultipartFile multipartFile, @RequestParam("type") String type) {
         Media media = mediaService.uploadFile(multipartFile, type);
         return ResponseEntity.ok(ApiResponse.success(media));
     }
 
     @PostMapping("/presigned-upload")
-    public ResponseEntity<ApiResponse<PresignedUploadVM>> createPresignedUpload (
-            @Valid @RequestBody PresignedUploadPostVM request
-    ) {
+    public ResponseEntity<ApiResponse<PresignedUploadVM>> createPresignedUpload(
+            @Valid @RequestBody PresignedUploadPostVM request) {
         return ResponseEntity.ok(ApiResponse.success(mediaService.createPresignedUpload(request)));
     }
 
@@ -56,15 +55,14 @@ public class MediaController {
         return new ResponseEntity<>(fileBytes, headers, HttpStatus.OK);
     }
 
-
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<String>> get (@PathVariable("id") String id) {
+    public ResponseEntity<ApiResponse<String>> get(@PathVariable("id") String id) {
         String url = mediaService.getUrlById(id);
         return ResponseEntity.ok(ApiResponse.success(url));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> delete (@PathVariable("id") String id) {
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable("id") String id) {
         mediaService.deleteFile(id);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }

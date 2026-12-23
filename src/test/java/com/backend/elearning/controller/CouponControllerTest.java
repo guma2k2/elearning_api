@@ -1,42 +1,41 @@
 package com.backend.elearning.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.order.controller.CouponController;
 import com.backend.elearning.order.model.CouponPostVM;
-import com.backend.elearning.order.service.CouponService;
 import com.backend.elearning.order.model.CouponVM;
-import com.backend.elearning.common.security.JWTUtil;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import tools.jackson.databind.ObjectMapper;
+import com.backend.elearning.order.service.CouponService;
+import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import java.util.List;
-
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.when;
-
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = CouponController.class,
-        excludeAutoConfiguration = {
-                UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class
-        }
-)
+        excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class CouponControllerTest {
     @MockitoBean
     private JWTUtil jwtUtil;
@@ -76,7 +75,8 @@ public class CouponControllerTest {
         // Given
         Long couponId = 1L;
         CouponPostVM couponPostVM = new CouponPostVM("DISCOUNT25", 25, "2024-09-01T00:00:00", "2024-09-30T23:59:59");
-        CouponVM updatedCouponVM = new CouponVM(couponId, 25, "DISCOUNT25", "2024-09-01T00:00:00", "2024-09-30T23:59:59");
+        CouponVM updatedCouponVM =
+                new CouponVM(couponId, 25, "DISCOUNT25", "2024-09-01T00:00:00", "2024-09-30T23:59:59");
 
         when(couponService.updateCoupon(any(CouponPostVM.class), eq(couponId))).thenReturn(updatedCouponVM);
 
@@ -93,9 +93,12 @@ public class CouponControllerTest {
     @Test
     void getPageableCategory_ShouldReturnPageableCoupons_WhenValidRequest() throws Exception {
         // Given
-        PageResponse<CouponVM> pageableCoupons = new PageResponse<>(1, 10, 10, 100, List.of(
-                new CouponVM(1L, 20, "DISCOUNT20", "2024-09-01T00:00:00", "2024-09-30T23:59:59")
-        ));
+        PageResponse<CouponVM> pageableCoupons = new PageResponse<>(
+                1,
+                10,
+                10,
+                100,
+                List.of(new CouponVM(1L, 20, "DISCOUNT20", "2024-09-01T00:00:00", "2024-09-30T23:59:59")));
 
         when(couponService.getPageableCoupons(anyInt(), anyInt())).thenReturn(pageableCoupons);
 
@@ -116,8 +119,7 @@ public class CouponControllerTest {
         doNothing().when(couponService).deleteById(couponId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/coupons/{id}", couponId))
-                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/coupons/{id}", couponId)).andExpect(status().isOk());
     }
 
     @Test
@@ -132,16 +134,16 @@ public class CouponControllerTest {
         when(couponService.getByCode(couponCode)).thenReturn(couponVm);
 
         // When
-        ResultActions resultActions = mockMvc.perform(get("/api/v1/coupons/code/{code}", couponCode)
-                .contentType(MediaType.APPLICATION_JSON));
+        ResultActions resultActions =
+                mockMvc.perform(get("/api/v1/coupons/code/{code}", couponCode).contentType(MediaType.APPLICATION_JSON));
 
         // Then
-        resultActions.andExpect(status().isOk())
+        resultActions
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(couponVm.id()))
                 .andExpect(jsonPath("$.data.discount_percent").value(couponVm.discountPercent()))
                 .andExpect(jsonPath("$.data.code").value(couponVm.code()))
                 .andExpect(jsonPath("$.data.start_time").value(couponVm.startTime()))
                 .andExpect(jsonPath("$.data.end_time").value(couponVm.endTime()));
     }
-
 }

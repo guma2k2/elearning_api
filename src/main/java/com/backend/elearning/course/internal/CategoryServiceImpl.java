@@ -1,18 +1,17 @@
 package com.backend.elearning.course.internal;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.CategoryGetVM;
 import com.backend.elearning.course.model.CategoryListGetVM;
 import com.backend.elearning.course.model.CategoryPostVM;
 import com.backend.elearning.course.model.CategoryVM;
-import com.backend.elearning.course.service.CategoryService;
-import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.exception.ErrorCode;
-
-import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.internal.CourseRepository;
-import com.backend.elearning.course.internal.TopicRepository;
-import com.backend.elearning.common.constant.Constants;
+import com.backend.elearning.course.service.CategoryService;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -22,18 +21,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-
-
 @Service
 @Slf4j
-public class CategoryServiceImpl implements CategoryService{
+public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
     private static final String SORT_BY = "updatedAt";
     private final CourseRepository courseRepository;
+
     public CategoryServiceImpl(CategoryRepository categoryRepository, CourseRepository courseRepository) {
         this.categoryRepository = categoryRepository;
         this.courseRepository = courseRepository;
@@ -51,13 +46,20 @@ public class CategoryServiceImpl implements CategoryService{
         for (Category category : categories) {
             categoryGetVms.add(CategoryVM.fromModel(category));
         }
-        return new PageResponse<>(pageNum, pageSize, categoryPage.getTotalPages(), categoryPage.getTotalElements(), categoryGetVms);
+        return new PageResponse<>(
+                pageNum, pageSize, categoryPage.getTotalPages(), categoryPage.getTotalElements(), categoryGetVms);
     }
 
     @Override
-    @CacheEvict(cacheNames = {CourseCacheConfig.CATEGORY_PARENTS, CourseCacheConfig.CATEGORY_BY_NAME,
-            CourseCacheConfig.TOPICS_BY_CATEGORY, CourseCacheConfig.COURSE_SEARCH,
-            CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
+    @CacheEvict(
+            cacheNames = {
+                CourseCacheConfig.CATEGORY_PARENTS,
+                CourseCacheConfig.CATEGORY_BY_NAME,
+                CourseCacheConfig.TOPICS_BY_CATEGORY,
+                CourseCacheConfig.COURSE_SEARCH,
+                CourseCacheConfig.COURSES_BY_CATEGORY
+            },
+            allEntries = true)
     public CategoryVM create(CategoryPostVM categoryPostVM) {
         log.info("received request: {}", categoryPostVM);
         if (categoryRepository.countExistByName(categoryPostVM.name(), null) > 0L) {
@@ -69,18 +71,22 @@ public class CategoryServiceImpl implements CategoryService{
                 .publish(categoryPostVM.isPublish())
                 .build();
         if (categoryPostVM.parentId() != null) {
-            Category parent = categoryRepository.findById(categoryPostVM.parentId()).orElseThrow(() ->
-                    new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryPostVM.parentId()));
+            Category parent = categoryRepository
+                    .findById(categoryPostVM.parentId())
+                    .orElseThrow(
+                            () -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryPostVM.parentId()));
             category.setParent(parent);
         }
         Category savedCategory = categoryRepository.saveAndFlush(category);
         return CategoryVM.fromModel(savedCategory);
     }
+
     @Override
     public CategoryVM getCategoryById(Integer categoryId) {
         log.info("received categoryId: {}", categoryId);
-        Category category = categoryRepository.findByIdWithParent(categoryId).orElseThrow(() ->
-                new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
+        Category category = categoryRepository
+                .findByIdWithParent(categoryId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
         CategoryVM categoryVM = CategoryVM.fromModel(category);
         return categoryVM;
     }
@@ -89,23 +95,29 @@ public class CategoryServiceImpl implements CategoryService{
     @Cacheable(CourseCacheConfig.CATEGORY_PARENTS)
     public List<CategoryListGetVM> getCategoryParents() {
         List<Category> categoryParentList = categoryRepository.findAllParents();
-        List<CategoryListGetVM> categoryListGetVMs = categoryParentList.stream()
-                .map(CategoryListGetVM::fromModel)
-                .toList();
+        List<CategoryListGetVM> categoryListGetVMs =
+                categoryParentList.stream().map(CategoryListGetVM::fromModel).toList();
         return categoryListGetVMs;
     }
 
     @Override
-    @CacheEvict(cacheNames = {CourseCacheConfig.CATEGORY_PARENTS, CourseCacheConfig.CATEGORY_BY_NAME,
-            CourseCacheConfig.TOPICS_BY_CATEGORY, CourseCacheConfig.COURSE_SEARCH,
-            CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
+    @CacheEvict(
+            cacheNames = {
+                CourseCacheConfig.CATEGORY_PARENTS,
+                CourseCacheConfig.CATEGORY_BY_NAME,
+                CourseCacheConfig.TOPICS_BY_CATEGORY,
+                CourseCacheConfig.COURSE_SEARCH,
+                CourseCacheConfig.COURSES_BY_CATEGORY
+            },
+            allEntries = true)
     public void update(CategoryPostVM categoryPutVM, Integer categoryId) {
         log.info("received categoryPutVM: {}", categoryPutVM);
         if (categoryRepository.countExistByName(categoryPutVM.name(), categoryId) > 0l) {
             throw new ApplicationException(ErrorCode.CATEGORY_NAME_DUPLICATED, categoryPutVM.name());
         }
-        Category category = categoryRepository.findByIdWithParent(categoryId).orElseThrow(() ->
-                new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
+        Category category = categoryRepository
+                .findByIdWithParent(categoryId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
         category.setName(categoryPutVM.name());
         category.setDescription(categoryPutVM.description());
         category.setPublish(categoryPutVM.isPublish());
@@ -114,9 +126,10 @@ public class CategoryServiceImpl implements CategoryService{
         } else {
             Category parentCategory = categoryRepository
                     .findById(categoryPutVM.parentId())
-                    .orElseThrow(() -> new ApplicationException(ErrorCode.PARENT_CATEGORY_NOT_FOUND, categoryPutVM.parentId()));
+                    .orElseThrow(() ->
+                            new ApplicationException(ErrorCode.PARENT_CATEGORY_NOT_FOUND, categoryPutVM.parentId()));
 
-            if(!checkParent(category.getId(), parentCategory)){
+            if (!checkParent(category.getId(), parentCategory)) {
                 throw new ApplicationException(ErrorCode.PARENT_CATEGORY_CANNOT_BE_ITSELF);
             }
             category.setParent(parentCategory);
@@ -125,12 +138,20 @@ public class CategoryServiceImpl implements CategoryService{
     }
 
     @Override
-    @CacheEvict(cacheNames = {CourseCacheConfig.CATEGORY_PARENTS, CourseCacheConfig.CATEGORY_BY_NAME,
-            CourseCacheConfig.TOPICS_BY_CATEGORY, CourseCacheConfig.COURSE_SEARCH,
-            CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
+    @CacheEvict(
+            cacheNames = {
+                CourseCacheConfig.CATEGORY_PARENTS,
+                CourseCacheConfig.CATEGORY_BY_NAME,
+                CourseCacheConfig.TOPICS_BY_CATEGORY,
+                CourseCacheConfig.COURSE_SEARCH,
+                CourseCacheConfig.COURSES_BY_CATEGORY
+            },
+            allEntries = true)
     public void delete(Integer categoryId) {
         log.info("received categoryId: {}", categoryId);
-        Category category = categoryRepository.findByIdWithParent(categoryId).orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
+        Category category = categoryRepository
+                .findByIdWithParent(categoryId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
         if (category.getChildrenList().size() > 0) {
             throw new ApplicationException(ErrorCode.CATEGORY_HAS_CHILDREN);
         }
@@ -138,7 +159,9 @@ public class CategoryServiceImpl implements CategoryService{
         if (courses.size() > 0) {
             throw new ApplicationException(ErrorCode.CATEGORY_HAS_COURSES);
         }
-        Category categoryWithTopic = categoryRepository.findByIdTopics(categoryId).orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
+        Category categoryWithTopic = categoryRepository
+                .findByIdTopics(categoryId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
         if (categoryWithTopic.getTopics().size() > 0) {
             throw new ApplicationException(ErrorCode.CATEGORY_HAS_TOPICS);
         }
@@ -149,20 +172,21 @@ public class CategoryServiceImpl implements CategoryService{
     @Cacheable(CourseCacheConfig.CATEGORY_BY_NAME)
     public CategoryGetVM getByName(String name) {
         log.info("received categoryName: {}", name);
-        Category category = categoryRepository.findByNameCustom(name).orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, name)); ;
+        Category category = categoryRepository
+                .findByNameCustom(name)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, name));
+        ;
         List<Category> childrenList = category.getChildrenList();
         if (childrenList.size() > 0) {
-            List<CategoryGetVM> childVMs = childrenList
-                    .stream()
+            List<CategoryGetVM> childVMs = childrenList.stream()
                     .map(cat -> CategoryGetVM.fromModel(cat, new ArrayList<>()))
-                    .toList() ;
-            return CategoryGetVM.fromModel(category,childVMs);
+                    .toList();
+            return CategoryGetVM.fromModel(category, childVMs);
         }
         return CategoryGetVM.fromModel(category, new ArrayList<>());
     }
 
-
-    public boolean checkParent (Integer id, Category category) {
+    public boolean checkParent(Integer id, Category category) {
         if (id.equals(category.getId())) {
             return false;
         }
@@ -171,7 +195,4 @@ public class CategoryServiceImpl implements CategoryService{
         }
         return true;
     }
-
 }
-
-

@@ -1,9 +1,13 @@
 package com.backend.elearning.repository;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.internal.UserRepository;
-import org.junit.jupiter.api.BeforeEach;
+import com.backend.elearning.identity.model.User;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -14,18 +18,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-
 @DataJpaTest
 @Import({TestConfig.class})
 public class UserRepositoryTest {
 
     @Autowired
     private UserRepository userRepository;
-
-
 
     @Test
     void testCountByExistedEmail_WithExistingEmail() {
@@ -40,7 +38,6 @@ public class UserRepositoryTest {
         user2.setEmail("user2@example.com");
         userRepository.saveAndFlush(user2);
 
-
         String email = "user1@example.com";
         Long id = null;
 
@@ -48,7 +45,7 @@ public class UserRepositoryTest {
         Long count = userRepository.countByExistedEmail(email, id);
 
         // Then
-        assertEquals(1L, count);  // Expect 1 since user1@example.com exists
+        assertEquals(1L, count); // Expect 1 since user1@example.com exists
     }
 
     @Test
@@ -60,7 +57,7 @@ public class UserRepositoryTest {
         Long count = userRepository.countByExistedEmail(email, 1L);
 
         // Then
-        assertEquals(0L, count);  // Expect 0 since it's the same user ID
+        assertEquals(0L, count); // Expect 0 since it's the same user ID
     }
 
     @Test
@@ -84,7 +81,7 @@ public class UserRepositoryTest {
         Page<User> result = userRepository.findAllCustom(pageable, keyword);
 
         // Then
-        assertEquals(2, result.getTotalElements());  // Expect 2 since both users contain "user" in their email
+        assertEquals(2, result.getTotalElements()); // Expect 2 since both users contain "user" in their email
     }
 
     @Test
@@ -106,7 +103,7 @@ public class UserRepositoryTest {
         Page<User> result = userRepository.findAllCustom(pageable, keyword);
 
         // Then
-        assertEquals(0, result.getTotalElements());  // Expect 0 since no user email matches "nonexistent"
+        assertEquals(0, result.getTotalElements()); // Expect 0 since no user email matches "nonexistent"
     }
 
     @Test
@@ -115,7 +112,7 @@ public class UserRepositoryTest {
     void testFindByIdCustom_WithExistingUser() {
         User user1 = new User();
         user1.setEmail("user1@example.com");
-        User savedUser = userRepository.save(user1);  // Save and get the assigned ID
+        User savedUser = userRepository.save(user1); // Save and get the assigned ID
         Long id = savedUser.getId();
 
         // When
@@ -135,6 +132,6 @@ public class UserRepositoryTest {
         Optional<User> result = userRepository.findByIdCustom(id);
 
         // Then
-        assertFalse(result.isPresent());  // Expect false since no user with ID 999 exists
+        assertFalse(result.isPresent()); // Expect false since no user with ID 999 exists
     }
 }

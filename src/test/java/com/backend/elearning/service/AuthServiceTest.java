@@ -1,24 +1,35 @@
 package com.backend.elearning.service;
 
-import com.backend.elearning.identity.model.AuthenticationPostVm;
-import com.backend.elearning.identity.service.AuthenticationService;
-import com.backend.elearning.identity.model.AuthenticationVm;
-import com.backend.elearning.course.internal.CategoryServiceImpl;
-import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.internal.PasswordResetTokenStore;
-import com.backend.elearning.identity.internal.StudentRepository;
-import com.backend.elearning.identity.model.ResetPasswordVM;
-import com.backend.elearning.identity.model.VerifyStudentVM;
-import com.backend.elearning.identity.model.EGender;
-import com.backend.elearning.identity.model.ERole;
-import com.backend.elearning.identity.model.User;
-import com.backend.elearning.identity.internal.UserRepository;
-import com.backend.elearning.identity.internal.VerificationCodeIssuer;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.ratelimit.RateLimitRule;
 import com.backend.elearning.common.ratelimit.RateLimiter;
 import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.identity.internal.PasswordResetTokenStore;
+import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.internal.UserRepository;
+import com.backend.elearning.identity.internal.VerificationCodeIssuer;
+import com.backend.elearning.identity.model.AuthenticationPostVm;
+import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.EGender;
+import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.model.ResetPasswordVM;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.model.User;
+import com.backend.elearning.identity.model.VerifyStudentVM;
+import com.backend.elearning.identity.service.AuthenticationService;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,16 +40,6 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 public class AuthServiceTest {
@@ -71,8 +72,15 @@ public class AuthServiceTest {
 
     @BeforeEach
     void beforeEach() {
-        authenticationService = new AuthenticationService(userRepository, jwtUtil, studentRepository,
-                 authenticationManager, passwordEncoder, verificationCodeIssuer, rateLimiter, passwordResetTokenStore);
+        authenticationService = new AuthenticationService(
+                userRepository,
+                jwtUtil,
+                studentRepository,
+                authenticationManager,
+                passwordEncoder,
+                verificationCodeIssuer,
+                rateLimiter,
+                passwordResetTokenStore);
     }
 
     @Test
@@ -83,7 +91,12 @@ public class AuthServiceTest {
         ERole role = ERole.ROLE_STUDENT;
 
         AuthenticationPostVm request = new AuthenticationPostVm(email, password);
-        User user = User.builder().email(email).role(role).gender(EGender.FEMALE).dateOfBirth(LocalDate.of(2002, 12,12)).build();
+        User user = User.builder()
+                .email(email)
+                .role(role)
+                .gender(EGender.FEMALE)
+                .dateOfBirth(LocalDate.of(2002, 12, 12))
+                .build();
 
         when(authenticationManager.authenticate(Mockito.any(UsernamePasswordAuthenticationToken.class)))
                 .thenReturn(null);
@@ -108,7 +121,11 @@ public class AuthServiceTest {
         String password = "password";
 
         AuthenticationPostVm request = new AuthenticationPostVm(email, password);
-        Student student = Student.builder().email(email).gender(EGender.FEMALE).dateOfBirth(LocalDate.of(2002, 12,12)).build();
+        Student student = Student.builder()
+                .email(email)
+                .gender(EGender.FEMALE)
+                .dateOfBirth(LocalDate.of(2002, 12, 12))
+                .build();
 
         when(authenticationManager.authenticate(Mockito.any(UsernamePasswordAuthenticationToken.class)))
                 .thenReturn(null);
@@ -126,7 +143,6 @@ public class AuthServiceTest {
         assertEquals(ERole.ROLE_STUDENT.name(), result.user().role());
     }
 
-
     @Test
     void login_shouldReturnAuthenticationVmForUser_whenValidUserCredentialsProvided() {
         // Given
@@ -135,7 +151,12 @@ public class AuthServiceTest {
         ERole role = ERole.ROLE_STUDENT;
 
         AuthenticationPostVm request = new AuthenticationPostVm(email, password);
-        User user = User.builder().email(email).role(role).gender(EGender.FEMALE).dateOfBirth(LocalDate.of(2002, 12,12)).build();
+        User user = User.builder()
+                .email(email)
+                .role(role)
+                .gender(EGender.FEMALE)
+                .dateOfBirth(LocalDate.of(2002, 12, 12))
+                .build();
 
         // When the authentication process is called, it does not throw any exceptions
         when(authenticationManager.authenticate(Mockito.any(UsernamePasswordAuthenticationToken.class)))
@@ -167,7 +188,11 @@ public class AuthServiceTest {
         String password = "password";
 
         AuthenticationPostVm request = new AuthenticationPostVm(email, password);
-        Student student = Student.builder().email(email).gender(EGender.FEMALE).dateOfBirth(LocalDate.of(2002, 12,12)).build();
+        Student student = Student.builder()
+                .email(email)
+                .gender(EGender.FEMALE)
+                .dateOfBirth(LocalDate.of(2002, 12, 12))
+                .build();
 
         // When the authentication process is called, it does not throw any exceptions
         when(authenticationManager.authenticate(Mockito.any(UsernamePasswordAuthenticationToken.class)))
@@ -199,7 +224,8 @@ public class AuthServiceTest {
         when(studentRepository.findByEmail(email)).thenReturn(Optional.of(studentWithCode(email, null)));
         when(authenticationManager.authenticate(Mockito.any())).thenThrow(new BadCredentialsException("wrong"));
 
-        assertThrows(BadCredentialsException.class,
+        assertThrows(
+                BadCredentialsException.class,
                 () -> authenticationService.login(new AuthenticationPostVm(email, "wrong")));
 
         verify(rateLimiter).consume(RateLimitRule.LOGIN, email);
@@ -225,7 +251,8 @@ public class AuthServiceTest {
                 .thenReturn(Optional.of(studentWithCode(email, "123456")), Optional.of(studentWithCode(email, null)));
 
         for (int attempt = 0; attempt < 2; attempt++) {
-            ApplicationException ex = assertThrows(ApplicationException.class,
+            ApplicationException ex = assertThrows(
+                    ApplicationException.class,
                     () -> authenticationService.verify(new VerifyStudentVM(email, "000000", "forgot")));
             assertEquals(ErrorCode.INVALID_CODE, ex.getErrorCode());
         }
@@ -257,8 +284,8 @@ public class AuthServiceTest {
         authenticationService.updatePassword(request);
         assertEquals("encoded", student.getPassword());
 
-        ApplicationException ex = assertThrows(ApplicationException.class,
-                () -> authenticationService.updatePassword(request));
+        ApplicationException ex =
+                assertThrows(ApplicationException.class, () -> authenticationService.updatePassword(request));
         assertEquals(ErrorCode.INVALID_CODE, ex.getErrorCode());
     }
 

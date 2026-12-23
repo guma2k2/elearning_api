@@ -1,17 +1,15 @@
 package com.backend.elearning.payment.internal;
 
-
 import com.backend.elearning.payment.internal.PaymentConstant.VNPayParam;
 import com.backend.elearning.payment.model.Payment;
-import lombok.Getter;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Configuration;
-
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TimeZone;
+import lombok.Getter;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class VNPayConfig {
@@ -19,18 +17,24 @@ public class VNPayConfig {
     @Getter
     @Value("${payment.vnPay.url}")
     private String vnp_PayUrl;
+
     @Value("${payment.vnPay.returnUrl}")
     private String vnp_ReturnUrl;
+
     @Getter
     @Value("${payment.vnPay.tmnCode}")
-    private String vnp_TmnCode ;
+    private String vnp_TmnCode;
+
     @Getter
     @Value("${payment.vnPay.secretKey}")
     private String secretKey;
+
     @Value("${payment.vnPay.version}")
     private String vnp_Version;
+
     @Value("${payment.vnPay.command}")
     private String vnp_Command;
+
     @Value("${payment.vnPay.orderType}")
     private String orderType;
 

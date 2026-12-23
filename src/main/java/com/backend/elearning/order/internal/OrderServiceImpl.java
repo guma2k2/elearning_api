@@ -1,4 +1,15 @@
 package com.backend.elearning.order.internal;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.model.CourseGetVM;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StudentService;
+import com.backend.elearning.order.model.Cart;
+import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
@@ -10,23 +21,9 @@ import com.backend.elearning.order.model.OrderVM;
 import com.backend.elearning.order.service.CouponService;
 import com.backend.elearning.order.service.OrderService;
 import com.backend.elearning.payment.service.PaymentService;
-import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.exception.ErrorCode;
-
-import com.backend.elearning.order.model.Cart;
-import com.backend.elearning.order.internal.CartRepository;
-import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.order.model.Coupon;
-import com.backend.elearning.order.internal.CouponRepository;
-import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.model.CourseGetVM;
-import com.backend.elearning.course.service.CourseService;
-import com.backend.elearning.course.model.CourseStatus;
-import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.service.StudentService;
-import com.backend.elearning.identity.service.UserService;
-import com.backend.elearning.common.constant.Constants;
-import com.backend.elearning.common.util.DateTimeUtils;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -34,12 +31,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
 @Service
 @Slf4j
@@ -54,8 +45,15 @@ public class OrderServiceImpl implements OrderService {
     private final CouponService couponService;
     private final PaymentService paymentService;
 
-
-    public OrderServiceImpl(OrderRepository orderRepository, OrderDetailRepository orderDetailRepository, StudentService studentService, CourseService courseService, CouponRepository couponRepository, CartRepository cartRepository, CouponService couponService, PaymentService paymentService) {
+    public OrderServiceImpl(
+            OrderRepository orderRepository,
+            OrderDetailRepository orderDetailRepository,
+            StudentService studentService,
+            CourseService courseService,
+            CouponRepository couponRepository,
+            CartRepository cartRepository,
+            CouponService couponService,
+            PaymentService paymentService) {
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
         this.studentService = studentService;
@@ -75,22 +73,25 @@ public class OrderServiceImpl implements OrderService {
         if (orderPostDto.couponCode() != null) {
             couponService.getByCode(orderPostDto.couponCode());
         }
-        Coupon coupon = orderPostDto.couponCode() != null ? couponRepository.findByCode(orderPostDto.couponCode()).orElseThrow() : null;
-        Student student = studentService.findEntityByEmail( email).orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
-        Order order = Order.builder()
-                .status(EOrderStatus.PENDING)
-                .student(student)
-                .build();
+        Coupon coupon = orderPostDto.couponCode() != null
+                ? couponRepository.findByCode(orderPostDto.couponCode()).orElseThrow()
+                : null;
+        Student student = studentService
+                .findEntityByEmail(email)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
+        Order order =
+                Order.builder().status(EOrderStatus.PENDING).student(student).build();
         if (coupon != null) {
             order.setCoupon(coupon);
         }
         Order savedOrder = orderRepository.saveAndFlush(order);
         List<OrderDetail> orderDetails = new ArrayList<>();
-        for (OrderDetailPostDto orderPostDetail: orderPostDto.orderDetails()) {
+        for (OrderDetailPostDto orderPostDetail : orderPostDto.orderDetails()) {
             Long courseId = orderPostDetail.courseId();
-            Course course = courseService.findEntityById(courseId).orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
-            OrderDetail orderDetail = OrderDetail
-                    .builder()
+            Course course = courseService
+                    .findEntityById(courseId)
+                    .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
+            OrderDetail orderDetail = OrderDetail.builder()
                     .order(savedOrder)
                     .course(course)
                     .price(course.isFree() ? 0L : course.getPrice())
@@ -98,7 +99,7 @@ public class OrderServiceImpl implements OrderService {
             orderDetails.add(orderDetail);
             List<Cart> carts = cartRepository.findByUserEmailWithBuyLater(email);
             if (carts.size() > 0) {
-                for (Cart cart: carts) {
+                for (Cart cart : carts) {
                     cartRepository.delete(cart);
                 }
             }
@@ -117,24 +118,29 @@ public class OrderServiceImpl implements OrderService {
     public List<OrderVM> findAllByUserId() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         List<Order> orders = orderRepository.findAllByStudent(email);
-        List<OrderVM> orderVMS = orders.stream().map(order -> {
-            Long orderId = order.getId();
-            Coupon coupon = order.getCoupon();
-            AtomicReference<Long> totalPrice = new AtomicReference<>(0L);
-            List<OrderDetail> orderDetails = orderDetailRepository.findByOrderId(orderId);
-            List<OrderDetailVM> orderDetailVMS = orderDetails.stream().map(orderDetail -> {
-                Long courseId = orderDetail.getCourse().getId();
-                Course course = courseService.findEntityById(courseId).orElseThrow();
-                CourseGetVM courseVM = CourseGetVM.fromModel(course);
-                totalPrice.updateAndGet(v -> v + orderDetail.getPrice());
-                return OrderDetailVM.fromModel(orderDetail, courseVM);
-            }).toList();
-            Long total = totalPrice.get();
-            if (coupon != null) {
-                total = total - coupon.getDiscountPercent() * total / 100;
-            }
-            return OrderVM.fromModel(order, orderDetailVMS, total);
-        }).toList();
+        List<OrderVM> orderVMS = orders.stream()
+                .map(order -> {
+                    Long orderId = order.getId();
+                    Coupon coupon = order.getCoupon();
+                    AtomicReference<Long> totalPrice = new AtomicReference<>(0L);
+                    List<OrderDetail> orderDetails = orderDetailRepository.findByOrderId(orderId);
+                    List<OrderDetailVM> orderDetailVMS = orderDetails.stream()
+                            .map(orderDetail -> {
+                                Long courseId = orderDetail.getCourse().getId();
+                                Course course =
+                                        courseService.findEntityById(courseId).orElseThrow();
+                                CourseGetVM courseVM = CourseGetVM.fromModel(course);
+                                totalPrice.updateAndGet(v -> v + orderDetail.getPrice());
+                                return OrderDetailVM.fromModel(orderDetail, courseVM);
+                            })
+                            .toList();
+                    Long total = totalPrice.get();
+                    if (coupon != null) {
+                        total = total - coupon.getDiscountPercent() * total / 100;
+                    }
+                    return OrderVM.fromModel(order, orderDetailVMS, total);
+                })
+                .toList();
         return orderVMS;
     }
 
@@ -142,24 +148,29 @@ public class OrderServiceImpl implements OrderService {
     public List<OrderVM> findAllByUserIdAndStatus(EOrderStatus status) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         List<Order> orders = orderRepository.findAllByStudentAndStatus(email, status);
-        List<OrderVM> orderVMS = orders.stream().map(order -> {
-            Long orderId = order.getId();
-            Coupon coupon = order.getCoupon();
-            AtomicReference<Long> totalPrice = new AtomicReference<>(0L);
-            List<OrderDetail> orderDetails = orderDetailRepository.findByOrderId(orderId);
-            List<OrderDetailVM> orderDetailVMS = orderDetails.stream().map(orderDetail -> {
-                Long courseId = orderDetail.getCourse().getId();
-                Course course = courseService.findEntityById(courseId).orElseThrow();
-                CourseGetVM courseVM = CourseGetVM.fromModel(course);
-                totalPrice.updateAndGet(v -> v + orderDetail.getPrice());
-                return OrderDetailVM.fromModel(orderDetail, courseVM);
-            }).toList();
-            Long total = totalPrice.get();
-            if (coupon != null) {
-                total = total - coupon.getDiscountPercent() * total / 100;
-            }
-            return OrderVM.fromModel(order, orderDetailVMS, total);
-        }).toList();
+        List<OrderVM> orderVMS = orders.stream()
+                .map(order -> {
+                    Long orderId = order.getId();
+                    Coupon coupon = order.getCoupon();
+                    AtomicReference<Long> totalPrice = new AtomicReference<>(0L);
+                    List<OrderDetail> orderDetails = orderDetailRepository.findByOrderId(orderId);
+                    List<OrderDetailVM> orderDetailVMS = orderDetails.stream()
+                            .map(orderDetail -> {
+                                Long courseId = orderDetail.getCourse().getId();
+                                Course course =
+                                        courseService.findEntityById(courseId).orElseThrow();
+                                CourseGetVM courseVM = CourseGetVM.fromModel(course);
+                                totalPrice.updateAndGet(v -> v + orderDetail.getPrice());
+                                return OrderDetailVM.fromModel(orderDetail, courseVM);
+                            })
+                            .toList();
+                    Long total = totalPrice.get();
+                    if (coupon != null) {
+                        total = total - coupon.getDiscountPercent() * total / 100;
+                    }
+                    return OrderVM.fromModel(order, orderDetailVMS, total);
+                })
+                .toList();
         return orderVMS;
     }
 
@@ -174,16 +185,9 @@ public class OrderServiceImpl implements OrderService {
         orderRepository.saveAndFlush(order);
     }
 
-
-
-
     @Override
-    public PageResponse<OrderVM> getPageableOrders(int pageNum,
-                                                   int pageSize,
-                                                   Long keyword,
-                                                   EOrderStatus status,
-                                                   String date
-    ) {
+    public PageResponse<OrderVM> getPageableOrders(
+            int pageNum, int pageSize, Long keyword, EOrderStatus status, String date) {
 
         Pageable pageable = PageRequest.of(pageNum, pageSize);
         Page<Order> orderPage = null;
@@ -192,7 +196,7 @@ public class OrderServiceImpl implements OrderService {
         } else {
             if (keyword != null) {
                 orderPage = orderRepository.findAllCustomWithId(pageable, keyword, date);
-            } else if (status !=null) {
+            } else if (status != null) {
                 orderPage = orderRepository.findAllCustomWithStatus(pageable, status, date);
             } else {
                 if (date != null) {
@@ -203,24 +207,31 @@ public class OrderServiceImpl implements OrderService {
             }
         }
         List<Order> orders = orderPage.getContent();
-        List<OrderVM> orderVMS = orders.stream().map(order -> {
-            Long orderId = order.getId();
-            Coupon coupon = order.getCoupon();
-            AtomicReference<Long> totalPrice = new AtomicReference<>(0L);
-            List<OrderDetail> orderDetails = orderDetailRepository.findByOrderId(orderId);
-            List<OrderDetailVM> orderDetailVMS = orderDetails.stream().map(orderDetail -> {
-                Long courseId = orderDetail.getCourse().getId();
-                Course course = courseService.findEntityById(courseId).orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
-                CourseGetVM courseVM = CourseGetVM.fromModel(course);
-                totalPrice.updateAndGet(v -> v + orderDetail.getPrice());
-                return OrderDetailVM.fromModel(orderDetail, courseVM);
-            }).toList();
-            Long total = totalPrice.get();
-            if (coupon != null) {
-                total = total - coupon.getDiscountPercent() * total / 100;
-            }
-            return OrderVM.fromModel(order, orderDetailVMS, total);
-        }).toList();
+        List<OrderVM> orderVMS = orders.stream()
+                .map(order -> {
+                    Long orderId = order.getId();
+                    Coupon coupon = order.getCoupon();
+                    AtomicReference<Long> totalPrice = new AtomicReference<>(0L);
+                    List<OrderDetail> orderDetails = orderDetailRepository.findByOrderId(orderId);
+                    List<OrderDetailVM> orderDetailVMS = orderDetails.stream()
+                            .map(orderDetail -> {
+                                Long courseId = orderDetail.getCourse().getId();
+                                Course course = courseService
+                                        .findEntityById(courseId)
+                                        .orElseThrow(
+                                                () -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
+                                CourseGetVM courseVM = CourseGetVM.fromModel(course);
+                                totalPrice.updateAndGet(v -> v + orderDetail.getPrice());
+                                return OrderDetailVM.fromModel(orderDetail, courseVM);
+                            })
+                            .toList();
+                    Long total = totalPrice.get();
+                    if (coupon != null) {
+                        total = total - coupon.getDiscountPercent() * total / 100;
+                    }
+                    return OrderVM.fromModel(order, orderDetailVMS, total);
+                })
+                .toList();
         return new PageResponse<>(pageNum, pageSize, orderPage.getTotalPages(), orderPage.getTotalElements(), orderVMS);
     }
 
@@ -228,5 +239,4 @@ public class OrderServiceImpl implements OrderService {
     public long findTotalOrders() {
         return orderRepository.findTotalOrders();
     }
-
 }

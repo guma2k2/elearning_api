@@ -1,9 +1,12 @@
 package com.backend.elearning.common.util.excel;
+
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
-
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.util.List;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
@@ -12,22 +15,17 @@ import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
-import java.lang.reflect.Field;
-import java.util.List;
-
 @Component
-public class BaseImport <T>{
+public class BaseImport<T> {
 
     private XSSFWorkbook workbook;
     private XSSFSheet sheet;
     private List<T> listDatas;
-//
-//    public UserExcelExporter(List<User> listUsers) {
-//        this.listUsers = listUsers;
-//        workbook = new XSSFWorkbook();
-//    }
-
+    //
+    //    public UserExcelExporter(List<User> listUsers) {
+    //        this.listUsers = listUsers;
+    //        workbook = new XSSFWorkbook();
+    //    }
 
     private void writeHeaderLine(String[] headers) {
         sheet = workbook.createSheet("Users");
@@ -39,7 +37,7 @@ public class BaseImport <T>{
         font.setBold(true);
         font.setFontHeight(16);
         style.setFont(font);
-        for (String header: headers) {
+        for (String header : headers) {
             createCell(row, 0, header, style);
         }
     }
@@ -51,7 +49,7 @@ public class BaseImport <T>{
             cell.setCellValue((Integer) value);
         } else if (value instanceof Boolean) {
             cell.setCellValue((Boolean) value);
-        }else {
+        } else {
             cell.setCellValue((String) value);
         }
         cell.setCellStyle(style);
@@ -68,7 +66,7 @@ public class BaseImport <T>{
         for (T data : this.listDatas) {
             Row row = sheet.createRow(rowCount++);
             int columnCount = 0;
-            for (String fieldName: fields) {
+            for (String fieldName : fields) {
                 try {
                     Field field = clazz.getDeclaredField(fieldName);
                     field.setAccessible(true);
@@ -87,6 +85,5 @@ public class BaseImport <T>{
         workbook.close();
 
         outputStream.close();
-
     }
 }
