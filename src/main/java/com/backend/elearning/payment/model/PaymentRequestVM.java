@@ -1,8 +1,9 @@
 package com.backend.elearning.payment.model;
 
+import jakarta.validation.constraints.NotNull;
+
 public record PaymentRequestVM(
-        int amount,
         String bankCode,
-        Long orderId
+        @NotNull Long orderId
 ) {
 }

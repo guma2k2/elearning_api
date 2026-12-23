@@ -1,26 +1,24 @@
 package com.backend.elearning.payment.internal;
 
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.util.Map;
-import java.util.Random;
 import java.util.stream.Collectors;
 
 public class VNPayUtils {
     public static String hmacSHA512(final String key, final String data) {
         try {
-            if (key == null || data == null) {
-                throw new NullPointerException();
-            }
-            final Mac hmac512 = Mac.getInstance("HmacSHA512");
+            final Mac hmac512 = Mac.getInstance(PaymentConstant.HMAC_ALGORITHM);
             byte[] hmacKeyBytes = key.getBytes();
-            final SecretKeySpec secretKey = new SecretKeySpec(hmacKeyBytes, "HmacSHA512");
+            final SecretKeySpec secretKey = new SecretKeySpec(hmacKeyBytes, PaymentConstant.HMAC_ALGORITHM);
             hmac512.init(secretKey);
             byte[] dataBytes = data.getBytes(StandardCharsets.UTF_8);
             byte[] result = hmac512.doFinal(dataBytes);
@@ -30,8 +28,8 @@ public class VNPayUtils {
             }
             return sb.toString();
 
-        } catch (Exception ex) {
-            return "";
+        } catch (NoSuchAlgorithmException | InvalidKeyException _) {
+            throw new ApplicationException(ErrorCode.UNCATEGORIZED);
         }
     }
 
@@ -48,15 +46,6 @@ public class VNPayUtils {
         return ipAdress;
     }
 
-    public static String getRandomNumber(int len) {
-        Random rnd = new Random();
-        String chars = "0123456789";
-        StringBuilder sb = new StringBuilder(len);
-        for (int i = 0; i < len; i++) {
-            sb.append(chars.charAt(rnd.nextInt(chars.length())));
-        }
-        return sb.toString();
-    }
     public static String getPaymentURL(Map<String, String> paramsMap, boolean encodeKey) {
         return paramsMap.entrySet().stream()
                 .filter(entry -> entry.getValue() != null && !entry.getValue().isEmpty())

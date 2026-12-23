@@ -8,11 +8,15 @@ import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
 import com.backend.elearning.review.service.ReviewService;
 
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.order.model.Order;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.identity.model.User;
@@ -161,8 +165,15 @@ public class ReviewServiceImpl implements ReviewService {
 
 
     @Override
+    @Transactional
     public void updateStatusReview(ReviewStatusPostVM statusPostVM, Long reviewId) {
-        Review review = reviewRepository.findById(reviewId).orElseThrow();
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.REVIEW_NOT_FOUND, reviewId));
+        boolean resubmittingOwnReview = statusPostVM.status() == ReviewStatus.UNDER_REVIEW
+                && review.getStudent().getEmail().equals(SecurityUtils.currentUserEmail());
+        if (!SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name()) && !resubmittingOwnReview) {
+            throw new ApplicationException(ErrorCode.UNAUTHORIZED);
+        }
         if (statusPostVM.status().equals(ReviewStatus.UNPUBLISHED) && statusPostVM.reason() != null) {
             review.setReasonRefused(statusPostVM.reason());
         }

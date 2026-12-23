@@ -4,6 +4,7 @@ import com.backend.elearning.common.response.ApiResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -30,7 +31,7 @@ public class GlobalExceptionHandler {
                 .map(this::resolveErrorMessage)
                 .orElse(ErrorCode.BAD_REQUEST.getMessage());
         log.error("Validation error: {}", errorMessage);
-        return ResponseEntity.ok(ApiResponse.error(ErrorCode.BAD_REQUEST.getCode(), errorMessage));
+        return errorResponse(ErrorCode.BAD_REQUEST, errorMessage);
     }
 
     String resolveErrorMessage(ObjectError error) {
@@ -60,7 +61,7 @@ public class GlobalExceptionHandler {
                 .map(ConstraintViolation::getMessage)
                 .orElse(ErrorCode.BAD_REQUEST.getMessage());
         log.error("Constraint violation: {}", message);
-        return ResponseEntity.ok(ApiResponse.error(ErrorCode.BAD_REQUEST.getCode(), message));
+        return errorResponse(ErrorCode.BAD_REQUEST, message);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -72,41 +73,45 @@ public class GlobalExceptionHandler {
                     .map(Object::toString)
                     .collect(Collectors.joining(", "));
             String message = ErrorCode.INVALID_ENUM_VALUE.format(rejectedValue, field, allowed);
-            return ResponseEntity.ok(ApiResponse.error(ErrorCode.INVALID_ENUM_VALUE.getCode(), message));
+            return errorResponse(ErrorCode.INVALID_ENUM_VALUE, message);
         }
 
         String message = "Invalid request body: " + ex.getMostSpecificCause().getMessage();
-        return ResponseEntity.ok(ApiResponse.error(ErrorCode.BAD_REQUEST.getCode(), message));
+        return errorResponse(ErrorCode.BAD_REQUEST, message);
     }
 
     @ExceptionHandler(ApplicationException.class)
     public ResponseEntity<ApiResponse<String>> handleException(ApplicationException ex) {
-        return ResponseEntity.ok(ApiResponse.error(ex.getErrorCode().getCode(), ex.getMessage()));
+        return errorResponse(ex.getErrorCode(), ex.getMessage());
     }
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ApiResponse<String>> handleBadCredentials(BadCredentialsException ex) {
         log.error("Authentication error: {}", ex.getMessage());
-        return ResponseEntity.ok(ApiResponse.error(ErrorCode.AUTH_ERROR.getCode(), ErrorCode.AUTH_ERROR.getMessage()));
+        return errorResponse(ErrorCode.AUTH_ERROR, ErrorCode.AUTH_ERROR.getMessage());
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<String>> handleAccessDenied(AccessDeniedException ex) {
         log.error("Access denied: {}", ex.getMessage());
-        return ResponseEntity.ok(ApiResponse.error(ErrorCode.UNAUTHORIZED.getCode(), ErrorCode.UNAUTHORIZED.getMessage()));
+        return errorResponse(ErrorCode.UNAUTHORIZED, ErrorCode.UNAUTHORIZED.getMessage());
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<String>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
-        return ResponseEntity.ok(ApiResponse.error(
-                ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED.getCode(),
-                ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED.getMessage()
-        ));
+        return errorResponse(ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED, ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<String>> handleRuntimeException(Exception ex) {
         log.error("Unhandled exception: ", ex);
-        return ResponseEntity.ok(ApiResponse.error(ErrorCode.UNCATEGORIZED.getCode(), ErrorCode.UNCATEGORIZED.getMessage()));
+        return errorResponse(ErrorCode.UNCATEGORIZED, ErrorCode.UNCATEGORIZED.getMessage());
+    }
+
+    private ResponseEntity<ApiResponse<String>> errorResponse(ErrorCode errorCode, String message) {
+        // Errors are always JSON, even when the client asked for a file.
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ApiResponse.error(errorCode, message));
     }
 }

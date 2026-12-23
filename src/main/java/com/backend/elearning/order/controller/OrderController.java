@@ -40,10 +40,10 @@ public class OrderController {
         return ResponseEntity.ok(ApiResponse.success(orderId));
     }
 
-    @PutMapping("/orders/{orderId}/status")
-    public ResponseEntity<ApiResponse<Void>> createOrder(
+    @PutMapping("/admin/orders/{orderId}/status")
+    public ResponseEntity<ApiResponse<Void>> updateOrderStatus(
             @PathVariable("orderId") Long orderId,
-            @PathVariable("orderStatus") OrderStatusPostVM status
+            @RequestBody OrderStatusPostVM status
     ) {
         orderService.updateOrderStatus(orderId, status);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());

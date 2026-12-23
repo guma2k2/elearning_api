@@ -7,8 +7,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 
 @Entity
 @Table(name = "`user`")
@@ -51,8 +51,7 @@ public class User extends AbstractAuditEntity implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return Arrays.asList(new SimpleGrantedAuthority(ERole.ROLE_INSTRUCTOR.name()),
-                new SimpleGrantedAuthority(ERole.ROLE_ADMIN.name()));
+        return List.of(new SimpleGrantedAuthority(role.name()));
     }
 
     @Override

@@ -1,8 +1,8 @@
 package com.backend.elearning.payment.internal;
 
 
-import com.backend.elearning.payment.model.PaymentRequestVM;
-import com.backend.elearning.payment.internal.VNPayUtils;
+import com.backend.elearning.payment.internal.PaymentConstant.VNPayParam;
+import com.backend.elearning.payment.model.Payment;
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -21,6 +21,7 @@ public class VNPayConfig {
     private String vnp_PayUrl;
     @Value("${payment.vnPay.returnUrl}")
     private String vnp_ReturnUrl;
+    @Getter
     @Value("${payment.vnPay.tmnCode}")
     private String vnp_TmnCode ;
     @Getter
@@ -33,38 +34,18 @@ public class VNPayConfig {
     @Value("${payment.vnPay.orderType}")
     private String orderType;
 
-    public Map<String, String> getVNPayConfig(PaymentRequestVM request) {
+    public Map<String, String> getVNPayConfig(Payment payment) {
         Map<String, String> vnpParamsMap = new HashMap<>();
         vnpParamsMap.put("vnp_Version", this.vnp_Version);
         vnpParamsMap.put("vnp_Command", this.vnp_Command);
-        vnpParamsMap.put("vnp_TmnCode", this.vnp_TmnCode);
+        vnpParamsMap.put(VNPayParam.TMN_CODE, this.vnp_TmnCode);
         vnpParamsMap.put("vnp_CurrCode", "VND");
-        vnpParamsMap.put("vnp_TxnRef",  VNPayUtils.getRandomNumber(8));
-        vnpParamsMap.put("vnp_OrderInfo", request.orderId().toString());
+        vnpParamsMap.put(VNPayParam.TXN_REF, payment.getTxnRef());
+        vnpParamsMap.put(VNPayParam.AMOUNT, String.valueOf(payment.getAmount() * PaymentConstant.AMOUNT_MULTIPLIER));
+        vnpParamsMap.put(VNPayParam.ORDER_INFO, payment.getOrderId().toString());
         vnpParamsMap.put("vnp_OrderType", this.orderType);
         vnpParamsMap.put("vnp_Locale", "vn");
         vnpParamsMap.put("vnp_ReturnUrl", this.vnp_ReturnUrl);
-        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Etc/GMT+7"));
-        SimpleDateFormat formatter = new SimpleDateFormat("yyyyMMddHHmmss");
-        String vnpCreateDate = formatter.format(calendar.getTime());
-        vnpParamsMap.put("vnp_CreateDate", vnpCreateDate);
-        calendar.add(Calendar.MINUTE, 15);
-        String vnp_ExpireDate = formatter.format(calendar.getTime());
-        vnpParamsMap.put("vnp_ExpireDate", vnp_ExpireDate);
-        return vnpParamsMap;
-    }
-
-    public Map<String, String> getVNPayConfigForAndroid(PaymentRequestVM request) {
-        Map<String, String> vnpParamsMap = new HashMap<>();
-        vnpParamsMap.put("vnp_Version", this.vnp_Version);
-        vnpParamsMap.put("vnp_Command", this.vnp_Command);
-        vnpParamsMap.put("vnp_TmnCode", this.vnp_TmnCode);
-        vnpParamsMap.put("vnp_CurrCode", "VND");
-        vnpParamsMap.put("vnp_TxnRef",  VNPayUtils.getRandomNumber(8));
-        vnpParamsMap.put("vnp_OrderInfo", request.orderId().toString());
-        vnpParamsMap.put("vnp_OrderType", this.orderType);
-        vnpParamsMap.put("vnp_Locale", "vn");
-        vnpParamsMap.put("scheme", "resultactivity");
         Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Etc/GMT+7"));
         SimpleDateFormat formatter = new SimpleDateFormat("yyyyMMddHHmmss");
         String vnpCreateDate = formatter.format(calendar.getTime());

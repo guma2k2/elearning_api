@@ -17,12 +17,16 @@ import com.backend.elearning.review.service.ReviewService;
 import com.backend.elearning.course.internal.TopicServiceImpl;
 import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.util.MessageUtil;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
@@ -47,6 +51,59 @@ public class UserServiceTest {
     @BeforeEach
     void beforeEach() {
         userService = new UserServiceImpl(userRepository, passwordEncoder);
+        authenticateAs("admin@example.com", ERole.ROLE_ADMIN);
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private static void authenticateAs(String email, ERole role) {
+        SecurityContextHolder.getContext()
+                .setAuthentication(new TestingAuthenticationToken(email, null, role.name()));
+    }
+
+    @Test
+    void getAuthorities_shouldContainOnlyOwnRole() {
+        User instructor = User.builder().role(ERole.ROLE_INSTRUCTOR).build();
+
+        assertEquals(List.of(new SimpleGrantedAuthority("ROLE_INSTRUCTOR")), List.copyOf(instructor.getAuthorities()));
+    }
+
+    @Test
+    void update_shouldKeepRoleAndActive_whenInstructorUpdatesOwnProfile() {
+        User instructor = instructor();
+        when(userRepository.findById(2L)).thenReturn(Optional.of(instructor));
+        authenticateAs(instructor.getEmail(), ERole.ROLE_INSTRUCTOR);
+
+        userService.update(escalatingRequest(), 2L);
+
+        assertEquals("Changed", instructor.getFirstName());
+        assertEquals(ERole.ROLE_INSTRUCTOR, instructor.getRole());
+        assertTrue(instructor.isActive());
+    }
+
+    @Test
+    void update_shouldBeRejected_whenInstructorUpdatesAnotherUser() {
+        when(userRepository.findById(2L)).thenReturn(Optional.of(instructor()));
+        authenticateAs("other@example.com", ERole.ROLE_INSTRUCTOR);
+
+        ApplicationException ex = assertThrows(ApplicationException.class,
+                () -> userService.update(escalatingRequest(), 2L));
+
+        assertEquals(ErrorCode.UNAUTHORIZED, ex.getErrorCode());
+        verify(userRepository, never()).save(any());
+    }
+
+    private static User instructor() {
+        return User.builder().id(2L).email("teacher@example.com").firstName("Original").lastName("Name")
+                .gender(EGender.MALE).active(true).role(ERole.ROLE_INSTRUCTOR).build();
+    }
+
+    private static UserPutVm escalatingRequest() {
+        return new UserPutVm(2L, "teacher@example.com", "Changed", "Name", null, EGender.MALE,
+                false, null, 1, 1, 1990, ERole.ROLE_ADMIN);
     }
 
     @Test

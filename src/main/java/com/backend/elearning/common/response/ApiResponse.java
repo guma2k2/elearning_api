@@ -1,5 +1,7 @@
 package com.backend.elearning.common.response;
 
+import com.backend.elearning.common.exception.ErrorCode;
+
 public record ApiResponse<T>(String status, String message, T data) {
 
     public static <T> ApiResponse<T> success(T data) {
@@ -10,7 +12,7 @@ public record ApiResponse<T>(String status, String message, T data) {
         return new ApiResponse<>("204", "success", null);
     }
 
-    public static ApiResponse<String> error(String status, String message) {
-        return new ApiResponse<>("400", message, status);
+    public static ApiResponse<String> error(ErrorCode errorCode, String message) {
+        return new ApiResponse<>(errorCode.getStatus(), message, errorCode.getCode());
     }
 }
