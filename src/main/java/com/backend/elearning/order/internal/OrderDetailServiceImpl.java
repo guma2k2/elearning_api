@@ -7,6 +7,7 @@ import com.backend.elearning.order.api.OrderStatisticDto;
 
 import com.backend.elearning.order.internal.OrderDetailRepository;
 import com.backend.elearning.order.service.OrderDetailService;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +30,7 @@ public class OrderDetailServiceImpl implements OrderDetailService {
     }
 
     @Override
+    @Cacheable(OrderCacheConfig.BEST_SELLERS)
     public List<CourseListGetVM> getTopCourseBestSeller(int limit) {
         Pageable pageable = PageRequest.of(pageNum, pageSize);
         Page<Long> bestSellerCourses = orderDetailRepository.getBestSellerCourses(pageable);

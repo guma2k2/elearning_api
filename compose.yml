@@ -13,6 +13,13 @@ services:
     networks:
       - postgres
     restart: unless-stopped
+  redis:
+    container_name: elearning-redis
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    ports:
+      - "127.0.0.1:6379:6379"
+    restart: unless-stopped
 #  api:
 #    image: thuanvn2002/elearning-be:latest
 #    ports:

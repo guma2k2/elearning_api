@@ -35,6 +35,8 @@ import com.backend.elearning.common.util.ConvertTitleToSlug;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.*;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.*;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -108,6 +110,7 @@ public class CourseServiceImpl implements CourseService{
 
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public CourseVM create(CoursePostVM coursePostVM) {
         log.info("received coursePostVM: {}", coursePostVM);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -138,6 +141,7 @@ public class CourseServiceImpl implements CourseService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public CourseVM update(CoursePostVM coursePutVM, Long userId, Long courseId) {
         log.info("received coursePutVM: {}", coursePutVM);
         Course oldCourse = courseRepository.findByIdReturnSections(courseId).orElseThrow(() -> new ApplicationException(
@@ -255,6 +259,7 @@ public class CourseServiceImpl implements CourseService{
     }
 
     @Override
+    @Cacheable(cacheNames = CourseCacheConfig.COURSE_SEARCH, condition = "#title == null || #title.isBlank()")
     public PageResponse<CourseListGetVM> getCoursesByMultiQuery(int pageNum,
                                                          int pageSize,
                                                          String title,
@@ -277,6 +282,7 @@ public class CourseServiceImpl implements CourseService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public void delete(Long id) {
         log.info("received courseId: {}", id);
         Course course = courseRepository.findByIdReturnSections(id).orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, id));
@@ -287,6 +293,7 @@ public class CourseServiceImpl implements CourseService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public void updateStatusCourse(CourseStatusPostVM courseStatusPostVM, Long courseId) {
         log.info("received status: {}, courseId: {}", courseStatusPostVM, courseId);
         Course course = courseRepository.findById(courseId).orElseThrow();
@@ -306,6 +313,7 @@ public class CourseServiceImpl implements CourseService{
     }
 
     @Override
+    @Cacheable(CourseCacheConfig.COURSES_BY_CATEGORY)
     public List<CourseListGetVM> getCoursesByCategory(String categoryName, int pageNum, int pageSize) {
         Pageable pageable = PageRequest.of(pageNum, pageSize);
         Page<Course> coursePage = courseRepository
@@ -537,6 +545,7 @@ public class CourseServiceImpl implements CourseService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public void deleteEntity(Course course) {
         courseRepository.delete(course);
     }

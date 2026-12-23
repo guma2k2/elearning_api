@@ -1,86 +1,79 @@
 package com.backend.elearning.media.internal;
-import com.backend.elearning.media.model.Media;
-import com.backend.elearning.media.service.MediaService;
+
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
-
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
+import com.backend.elearning.common.ratelimit.RateLimitRule;
+import com.backend.elearning.common.ratelimit.RateLimiter;
+import com.backend.elearning.common.security.SecurityUtils;
+import com.backend.elearning.media.model.EMediaType;
+import com.backend.elearning.media.model.Media;
+import com.backend.elearning.media.model.PresignedUploadPostVM;
+import com.backend.elearning.media.model.PresignedUploadVM;
+import com.backend.elearning.media.service.MediaService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
 public class MediaServiceImpl implements MediaService {
 
-    private final Cloudinary cloudinary;
-
+    private final MediaStorage mediaStorage;
     private final RestClient restClient;
+    private final RateLimiter rateLimiter;
+    private final DataSize maxFileSize;
 
-    public MediaServiceImpl(Cloudinary cloudinary, RestClient restClient) {
-        this.cloudinary = cloudinary;
+    public MediaServiceImpl(MediaStorage mediaStorage, RestClient restClient, RateLimiter rateLimiter,
+                            @Value("${spring.servlet.multipart.max-file-size}") DataSize maxFileSize) {
+        this.mediaStorage = mediaStorage;
         this.restClient = restClient;
+        this.rateLimiter = rateLimiter;
+        this.maxFileSize = maxFileSize;
     }
 
+    @Override
+    public Media uploadFile(MultipartFile multipartFile, String type) {
+        rateLimiter.consume(RateLimitRule.UPLOAD, SecurityUtils.currentUserEmail());
+        EMediaType mediaType = EMediaType.from(type);
+        String contentType = checkContentType(mediaType, multipartFile.getContentType());
+        return mediaStorage.upload(multipartFile, UUID.randomUUID().toString(), mediaType, contentType);
+    }
 
     @Override
-    public Media saveOrUpdateFile(MultipartFile multipartFile, String uuid, String type) {
-        try {
-            HashMap<String, String> map = new HashMap<>();
-            String fileId = "";
-            if (!uuid.isEmpty()) {
-                fileId = uuid;
-            } else {
-                fileId = UUID.randomUUID().toString();
-            }
-            map.put("public_id", fileId);
-            map.put("resource_type", "auto");
-            Map uploadResult = cloudinary.uploader()
-                    .upload(multipartFile.getBytes(), map);
-            String url = uploadResult
-                    .get("secure_url")
-                    .toString();
-            Media media =  Media.builder()
-                    .id(fileId)
-                    .url(url)
-                    .fileName(multipartFile.getOriginalFilename())
-                    .build();
-            if (type.equals("video")) {
-                String duration = uploadResult.get("duration").toString();
-                media.setDuration(duration);
-            }
-            return media;
-        } catch (IOException e) {
-            throw new ApplicationException(ErrorCode.INVALID_INPUT, e.getMessage());
+    public PresignedUploadVM createPresignedUpload(PresignedUploadPostVM request) {
+        rateLimiter.consume(RateLimitRule.UPLOAD, SecurityUtils.currentUserEmail());
+        EMediaType mediaType = EMediaType.from(request.type());
+        String contentType = checkContentType(mediaType, request.contentType());
+        if (request.contentLength() > maxFileSize.toBytes()) {
+            throw new ApplicationException(ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED);
         }
+        return mediaStorage.presignUpload(UUID.randomUUID().toString(), mediaType, contentType, request.contentLength());
     }
 
     @Override
     public String getUrlById(String uuid) {
-        return cloudinary.url() // Add any transformations if needed
-                .generate(uuid);
+        return mediaStorage.getUrl(uuid);
     }
 
     @Override
     public void deleteFile(String uuid) {
-        try {
-            cloudinary.uploader().destroy(uuid, ObjectUtils.emptyMap());
-        } catch (IOException e) {
-            throw new ApplicationException(ErrorCode.INVALID_INPUT, e.getMessage());
-        }
+        mediaStorage.delete(uuid);
     }
 
     @Override
     public byte[] downloadFile(String fileUrl) {
+        URI uri = checkDownloadUrl(fileUrl);
         try {
             return restClient.get()
-                    .uri(fileUrl)
+                    .uri(uri)
                     .retrieve()
                     .body(byte[].class);
         } catch (RestClientException e) {
@@ -88,5 +81,35 @@ public class MediaServiceImpl implements MediaService {
         }
     }
 
+    private String checkContentType(EMediaType type, String declaredContentType) {
+        String contentType = StringUtils.hasText(declaredContentType)
+                ? declaredContentType.split(";")[0].trim().toLowerCase(Locale.ROOT)
+                : MediaConstant.DEFAULT_CONTENT_TYPE;
+        // SVG images can carry scripts.
+        boolean allowed = MediaConstant.CONTENT_TYPE_PATTERN.matcher(contentType).matches() && switch (type) {
+            case IMAGE -> contentType.startsWith(MediaConstant.IMAGE_CONTENT_TYPE_PREFIX)
+                    && !contentType.startsWith(MediaConstant.SVG_CONTENT_TYPE_PREFIX);
+            case VIDEO -> contentType.startsWith(MediaConstant.VIDEO_CONTENT_TYPE_PREFIX);
+            case FILE -> true;
+        };
+        if (!allowed) {
+            throw new ApplicationException(ErrorCode.MEDIA_TYPE_NOT_ALLOWED, contentType);
+        }
+        return contentType;
+    }
 
+    // Only our own storage may be fetched; any other address could reach internal services.
+    private URI checkDownloadUrl(String fileUrl) {
+        try {
+            URI uri = new URI(fileUrl);
+            boolean knownHost = MediaConstant.Cloudinary.DELIVERY_HOST.equalsIgnoreCase(uri.getHost())
+                    || mediaStorage.getDeliveryHost().equalsIgnoreCase(uri.getHost());
+            if (MediaConstant.HTTPS_SCHEME.equalsIgnoreCase(uri.getScheme()) && knownHost && uri.getPort() == -1) {
+                return uri;
+            }
+        } catch (URISyntaxException _) {
+            throw new ApplicationException(ErrorCode.MEDIA_URL_NOT_ALLOWED);
+        }
+        throw new ApplicationException(ErrorCode.MEDIA_URL_NOT_ALLOWED);
+    }
 }

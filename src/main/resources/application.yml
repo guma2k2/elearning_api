@@ -27,6 +27,19 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: 'false'
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 500ms
+      connect-timeout: 500ms
+      repositories:
+        enabled: false
+  cache:
+    type: redis
+    redis:
+      key-prefix: "elearning:"
   cloudinary:
     api:
       secret: ${SPRING_CLOUDINARY_API_SECRET}
@@ -36,6 +49,34 @@ spring:
     multipart:
       max-request-size: 100MB
       max-file-size: 100MB
+management:
+  health:
+    # The app keeps working without Redis, so an outage must not mark it as down.
+    redis:
+      enabled: false
+media:
+  storage: ${MEDIA_STORAGE:cloudinary}
+  s3:
+    region: ${MEDIA_S3_REGION:}
+    bucket: ${MEDIA_S3_BUCKET:}
+    public-base-url: ${MEDIA_PUBLIC_BASE_URL:}
+rate-limit:
+  rules:
+    login:
+      capacity: 10
+      period: 15m
+    verify-code:
+      capacity: 5
+      period: 15m
+    send-code:
+      capacity: 3
+      period: 15m
+    upload:
+      capacity: 60
+      period: 1h
+    auth-ip:
+      capacity: 100
+      period: 1m
 ui:
   url: "http://localhost:5173"
   forgot-password:

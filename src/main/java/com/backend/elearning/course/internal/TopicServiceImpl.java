@@ -13,6 +13,8 @@ import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.internal.CourseRepository;
 import com.backend.elearning.common.constant.Constants;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -60,6 +62,8 @@ public class TopicServiceImpl implements TopicService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.TOPICS_BY_CATEGORY, CourseCacheConfig.COURSE_SEARCH,
+            CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public TopicVM create(TopicPostVM topicPostVM) {
         log.info("received topicPostVM: {}", topicPostVM);
         if (topicRepository.countByNameAndId(topicPostVM.name(), null) > 0){
@@ -90,6 +94,7 @@ public class TopicServiceImpl implements TopicService{
     }
 
     @Override
+    @Cacheable(CourseCacheConfig.TOPICS_BY_CATEGORY)
     public List<TopicVM> getTopicsByCategoryId(Integer categoryId) {
         log.info("received categoryId: {}", categoryId);
         Category category = categoryRepository.findByIdTopics(categoryId).orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
@@ -98,6 +103,8 @@ public class TopicServiceImpl implements TopicService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.TOPICS_BY_CATEGORY, CourseCacheConfig.COURSE_SEARCH,
+            CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public void update(TopicPostVM topicPostVM, Integer topicId) {
         log.info("received topicPostVM :{}, topicId: {}", topicPostVM, topicId);
         if (topicRepository.countByNameAndId(topicPostVM.name(), topicId) > 0){
@@ -114,6 +121,8 @@ public class TopicServiceImpl implements TopicService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.TOPICS_BY_CATEGORY, CourseCacheConfig.COURSE_SEARCH,
+            CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public void delete(Integer topicId) {
         Topic topic = topicRepository.findByIdReturnCategories(topicId).orElseThrow(() -> new ApplicationException(ErrorCode.TOPIC_NOT_FOUND, topicId));
         if (topic.getCategories().size() > 0) {
