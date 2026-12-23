@@ -5,6 +5,10 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.media.model.EMediaType;
 import com.backend.elearning.media.model.Media;
 import com.backend.elearning.media.model.PresignedUploadVM;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -17,11 +21,6 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
-
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -36,7 +35,8 @@ public class S3MediaStorage implements MediaStorage {
     @Override
     public Media upload(MultipartFile file, String id, EMediaType type, String contentType) {
         try (InputStream content = file.getInputStream()) {
-            s3Client.putObject(putRequest(id, type, contentType, file.getSize()),
+            s3Client.putObject(
+                    putRequest(id, type, contentType, file.getSize()),
                     RequestBody.fromInputStream(content, file.getSize()));
         } catch (IOException | SdkException e) {
             throw storageFailure(e);
@@ -51,9 +51,9 @@ public class S3MediaStorage implements MediaStorage {
     @Override
     public PresignedUploadVM presignUpload(String id, EMediaType type, String contentType, long contentLength) {
         try {
-            PresignedPutObjectRequest presigned = s3Presigner.presignPutObject(presign -> presign
-                    .signatureDuration(MediaConstant.S3.PRESIGNED_UPLOAD_TTL)
-                    .putObjectRequest(putRequest(id, type, contentType, contentLength)));
+            PresignedPutObjectRequest presigned = s3Presigner.presignPutObject(
+                    presign -> presign.signatureDuration(MediaConstant.S3.PRESIGNED_UPLOAD_TTL)
+                            .putObjectRequest(putRequest(id, type, contentType, contentLength)));
             Map<String, String> headers = presigned.signedHeaders().entrySet().stream()
                     .filter(header -> !MediaConstant.S3.HOST_HEADER.equalsIgnoreCase(header.getKey()))
                     .collect(Collectors.toMap(Map.Entry::getKey, header -> String.join(",", header.getValue())));

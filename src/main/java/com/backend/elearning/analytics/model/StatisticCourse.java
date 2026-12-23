@@ -11,8 +11,7 @@ public class StatisticCourse {
         this.price = price;
     }
 
-    public StatisticCourse() {
-    }
+    public StatisticCourse() {}
 
     public String getCourse() {
         return course;

@@ -1,23 +1,25 @@
 package com.backend.elearning.order.controller;
+
+import com.backend.elearning.common.constant.Constants;
+import com.backend.elearning.common.response.ApiResponse;
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.order.model.EOrderStatus;
-import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.model.OrderStatusPostVM;
 import com.backend.elearning.order.model.OrderVM;
 import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.order.service.OrderService;
-import com.backend.elearning.common.response.ApiResponse;
-
-
-import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.course.model.CourseListGetVM;
-import com.backend.elearning.course.model.CourseStatus;
-import com.backend.elearning.order.internal.OrderDetailServiceImpl;
-import com.backend.elearning.common.constant.Constants;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -27,12 +29,10 @@ public class OrderController {
 
     private final OrderDetailService orderDetailService;
 
-
     public OrderController(OrderService orderService, OrderDetailService orderDetailService) {
         this.orderService = orderService;
         this.orderDetailService = orderDetailService;
     }
-
 
     @PostMapping("/orders")
     public ResponseEntity<ApiResponse<Long>> createOrder(@RequestBody OrderPostDto orderPostDto) {
@@ -42,38 +42,33 @@ public class OrderController {
 
     @PutMapping("/admin/orders/{orderId}/status")
     public ResponseEntity<ApiResponse<Void>> updateOrderStatus(
-            @PathVariable("orderId") Long orderId,
-            @RequestBody OrderStatusPostVM status
-    ) {
+            @PathVariable("orderId") Long orderId, @RequestBody OrderStatusPostVM status) {
         orderService.updateOrderStatus(orderId, status);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }
 
     @GetMapping("/admin/orders/paging")
-    public ResponseEntity<ApiResponse<PageResponse<OrderVM>>> getPageableCategory (
+    public ResponseEntity<ApiResponse<PageResponse<OrderVM>>> getPageableCategory(
             @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
             @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
             @RequestParam(value = "orderId", required = false) Long orderId,
             @RequestParam(value = "status", required = false) EOrderStatus status,
-            @RequestParam(value = "date", required = false) String date
-            ) {
+            @RequestParam(value = "date", required = false) String date) {
         PageResponse<OrderVM> PageResponse = orderService.getPageableOrders(pageNum, pageSize, orderId, status, date);
         return ResponseEntity.ok(ApiResponse.success(PageResponse));
     }
+
     @GetMapping("/orders/user")
     public ResponseEntity<ApiResponse<List<OrderVM>>> findAllByUserId() {
         List<OrderVM> orderVMS = orderService.findAllByUserId();
         return ResponseEntity.ok(ApiResponse.success(orderVMS));
     }
 
-
     @GetMapping("/orders/user/status/{status}")
     public ResponseEntity<ApiResponse<List<OrderVM>>> findAllByUserId(@PathVariable("status") EOrderStatus status) {
         List<OrderVM> orders = orderService.findAllByUserIdAndStatus(status);
         return ResponseEntity.ok(ApiResponse.success(orders));
     }
-
-
 
     @GetMapping("/orders/beseller-courses")
     public ResponseEntity<ApiResponse<List<CourseListGetVM>>> get10BestSellerProducts() {

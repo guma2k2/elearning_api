@@ -1,17 +1,32 @@
 package com.backend.elearning.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyInt;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.util.MessageUtil;
 import com.backend.elearning.course.internal.CategoryRepository;
 import com.backend.elearning.course.internal.CategoryServiceImpl;
+import com.backend.elearning.course.internal.CourseRepository;
 import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.CategoryGetVM;
 import com.backend.elearning.course.model.CategoryPostVM;
 import com.backend.elearning.course.model.CategoryVM;
-import com.backend.elearning.course.service.CategoryService;
-import com.backend.elearning.common.exception.ApplicationException;
-
 import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.internal.CourseRepository;
 import com.backend.elearning.course.model.Topic;
-import com.backend.elearning.common.util.MessageUtil;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,29 +37,24 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.MessageSourceAccessor;
 import org.springframework.context.support.StaticMessageSource;
 
-import java.time.LocalDateTime;
-import java.util.*;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 public class CategoryServiceTest {
 
     @Mock
     private CategoryRepository categoryRepository;
+
     @Mock
     private CourseRepository courseRepository;
+
     private CategoryServiceImpl categoryService;
+
     @BeforeEach
     void beforeEach() {
         categoryService = new CategoryServiceImpl(categoryRepository, courseRepository);
 
         StaticMessageSource sms = new StaticMessageSource();
         sms.addMessage("CATEGORY_NOT_FOUND", Locale.ENGLISH, "Category {0} is not found");
-        sms.addMessage("CATEGORY_NAME_DUPLICATED", Locale.ENGLISH,
-                "Category with name {0} is duplicated");
+        sms.addMessage("CATEGORY_NAME_DUPLICATED", Locale.ENGLISH, "Category with name {0} is duplicated");
 
         MessageUtil.setAccessor(new MessageSourceAccessor(sms, Locale.ENGLISH));
         LocaleContextHolder.setLocale(Locale.ENGLISH);
@@ -53,7 +63,7 @@ public class CategoryServiceTest {
     @Test
     void create_shouldCreateCategory_whenValidInputAndNoDuplicate() {
         // Given
-        CategoryPostVM categoryPostVM = new CategoryPostVM(null,"CategoryName", "Category Description", true, null);
+        CategoryPostVM categoryPostVM = new CategoryPostVM(null, "CategoryName", "Category Description", true, null);
         Category category = Category.builder()
                 .id(1)
                 .name(categoryPostVM.name())
@@ -89,7 +99,6 @@ public class CategoryServiceTest {
         // When
         assertThrows(ApplicationException.class, () -> categoryService.create(categoryPostVM));
 
-
         // Then
         verify(categoryRepository, times(1)).countExistByName(categoryPostVM.name(), null);
         verify(categoryRepository, never()).saveAndFlush(any(Category.class));
@@ -99,7 +108,8 @@ public class CategoryServiceTest {
     void create_shouldCreateCategoryWithParent_whenParentIdIsProvided() {
         // Given
         Integer parentId = 1;
-        CategoryPostVM categoryPostVM = new CategoryPostVM(null,"CategoryName", "Category Description", true, parentId);
+        CategoryPostVM categoryPostVM =
+                new CategoryPostVM(null, "CategoryName", "Category Description", true, parentId);
         Category parentCategory = new Category();
         parentCategory.setId(parentId);
         Category category = Category.builder()
@@ -134,7 +144,8 @@ public class CategoryServiceTest {
     void create_shouldThrowNotFoundException_whenParentCategoryDoesNotExist() {
         // Given
         Integer parentId = 1;
-        CategoryPostVM categoryPostVM = new CategoryPostVM(null,"CategoryName", "Category Description", true, parentId);
+        CategoryPostVM categoryPostVM =
+                new CategoryPostVM(null, "CategoryName", "Category Description", true, parentId);
 
         when(categoryRepository.countExistByName(categoryPostVM.name(), null)).thenReturn(0L);
         when(categoryRepository.findById(parentId)).thenReturn(Optional.empty());
@@ -155,7 +166,8 @@ public class CategoryServiceTest {
         Category existingCategory = new Category();
         existingCategory.setId(categoryId);
 
-        when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId)).thenReturn(0L);
+        when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId))
+                .thenReturn(0L);
         when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(existingCategory));
         when(categoryRepository.saveAndFlush(any(Category.class))).thenReturn(existingCategory);
 
@@ -176,9 +188,11 @@ public class CategoryServiceTest {
     void update_shouldThrowDuplicateException_whenCategoryNameExists() {
         // given
         Integer categoryId = 1;
-        CategoryPostVM categoryPutVM = new CategoryPostVM(categoryId,"ExistingName", "Updated Description", true, null);
+        CategoryPostVM categoryPutVM =
+                new CategoryPostVM(categoryId, "ExistingName", "Updated Description", true, null);
 
-        when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId)).thenReturn(1L);
+        when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId))
+                .thenReturn(1L);
 
         // when & then
         assertThrows(ApplicationException.class, () -> categoryService.update(categoryPutVM, categoryId));
@@ -208,11 +222,13 @@ public class CategoryServiceTest {
         // given
         Integer categoryId = 1;
         Integer parentId = 2;
-        CategoryPostVM categoryPutVM = new CategoryPostVM(categoryId, "UpdatedName", "Updated Description", true, parentId);
+        CategoryPostVM categoryPutVM =
+                new CategoryPostVM(categoryId, "UpdatedName", "Updated Description", true, parentId);
         Category existingCategory = new Category();
         existingCategory.setId(categoryId);
 
-        when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId)).thenReturn(0L);
+        when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId))
+                .thenReturn(0L);
         when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(existingCategory));
         when(categoryRepository.findById(parentId)).thenReturn(Optional.empty());
 
@@ -224,20 +240,20 @@ public class CategoryServiceTest {
         verify(categoryRepository, never()).saveAndFlush(any(Category.class));
     }
 
-
-
     @Test
     void update_shouldUpdateCategoryWithParent_whenParentCategoryIsValid() {
         // given
         Integer categoryId = 1;
         Integer parentId = 2;
-        CategoryPostVM categoryPutVM = new CategoryPostVM(categoryId, "UpdatedName", "Updated Description", true, parentId);
+        CategoryPostVM categoryPutVM =
+                new CategoryPostVM(categoryId, "UpdatedName", "Updated Description", true, parentId);
         Category existingCategory = new Category();
         existingCategory.setId(categoryId);
         Category parentCategory = new Category();
         parentCategory.setId(parentId);
 
-        when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId)).thenReturn(0L);
+        when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId))
+                .thenReturn(0L);
         when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(existingCategory));
         when(categoryRepository.findById(parentId)).thenReturn(Optional.of(parentCategory));
 
@@ -354,6 +370,7 @@ public class CategoryServiceTest {
         verify(categoryRepository, times(1)).findByIdTopics(categoryId);
         verify(categoryRepository, never()).delete(any(Category.class));
     }
+
     @Test
     void getByName_shouldReturnCategoryGetVM_whenCategoryExistsWithoutChildren() {
         // given

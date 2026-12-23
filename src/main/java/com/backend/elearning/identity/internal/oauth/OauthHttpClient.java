@@ -4,6 +4,7 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.internal.oauth.Oauth2Properties.Registration;
 import com.backend.elearning.identity.model.OauthProvider;
+import java.util.Map;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -15,8 +16,6 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
-
-import java.util.Map;
 
 /** The OAuth2 steps that are the same for every provider. */
 @Component
@@ -56,7 +55,8 @@ public class OauthHttpClient {
         form.add("redirect_uri", registration.redirectUri());
         form.add("grant_type", GRANT_TYPE);
         try {
-            OauthTokenResponse response = restClient.post()
+            OauthTokenResponse response = restClient
+                    .post()
                     .uri(url)
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .accept(MediaType.APPLICATION_JSON)
@@ -75,7 +75,8 @@ public class OauthHttpClient {
 
     public <T> T get(OauthProvider provider, String url, String accessToken, Class<T> responseType) {
         try {
-            T response = restClient.get()
+            T response = restClient
+                    .get()
                     .uri(url)
                     .headers(headers -> headers.setBearerAuth(accessToken))
                     .retrieve()

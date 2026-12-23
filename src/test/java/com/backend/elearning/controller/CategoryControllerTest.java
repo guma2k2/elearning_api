@@ -1,58 +1,56 @@
 package com.backend.elearning.controller;
 
-import com.backend.elearning.order.service.CartService;
-import com.backend.elearning.course.controller.CategoryController;
-import com.backend.elearning.course.model.CategoryPostVM;
-import com.backend.elearning.course.service.CategoryService;
-import com.backend.elearning.course.model.CategoryVM;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.JWTUtil;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import tools.jackson.databind.ObjectMapper;
+import com.backend.elearning.course.controller.CategoryController;
+import com.backend.elearning.course.model.CategoryPostVM;
+import com.backend.elearning.course.model.CategoryVM;
+import com.backend.elearning.course.service.CategoryService;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import java.util.List;
-
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = CategoryController.class,
-        excludeAutoConfiguration = {
-                UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class
-        }
-)
+        excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class CategoryControllerTest {
-
 
     @MockitoBean
     private JWTUtil jwtUtil;
 
     @MockitoBean
     private UserDetailsService userDetailsService;
+
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private ObjectMapper objectMapper;
+
     @MockitoBean
     private CategoryService categoryService;
-
 
     @Test
     void getPageableCategory_ShouldReturnPageableDataOfCategoryVM_WhenDataIsAvailable() throws Exception {
@@ -63,8 +61,8 @@ public class CategoryControllerTest {
 
         List<CategoryVM> categories = List.of(
                 new CategoryVM(1, "Category 1", "Description 1", true, "2024-08-01T12:00:00", "2024-08-01T12:00:00", 0),
-                new CategoryVM(2, "Category 2", "Description 2", false, "2024-08-01T12:00:00", "2024-08-01T12:00:00", 1)
-        );
+                new CategoryVM(
+                        2, "Category 2", "Description 2", false, "2024-08-01T12:00:00", "2024-08-01T12:00:00", 1));
         PageResponse<CategoryVM> pageResponse = new PageResponse<>(pageNum, pageSize, 1, 2L, categories);
 
         when(categoryService.getPageableCategories(pageNum, pageSize, keyword)).thenReturn(pageResponse);
@@ -82,27 +80,42 @@ public class CategoryControllerTest {
                 .andExpect(jsonPath("$.data.page_number").value(pageResponse.pageNumber()))
                 .andExpect(jsonPath("$.data.page_size").value(pageResponse.pageSize()))
                 .andExpect(jsonPath("$.data.total_pages").value(pageResponse.totalPages()))
-                .andExpect(jsonPath("$.data.content[0].id").value(categories.get(0).id()))
-                .andExpect(jsonPath("$.data.content[0].name").value(categories.get(0).name()))
-                .andExpect(jsonPath("$.data.content[0].description").value(categories.get(0).description()))
-                .andExpect(jsonPath("$.data.content[0].is_publish").value(categories.get(0).isPublish()))
-                .andExpect(jsonPath("$.data.content[0].created_at").value(categories.get(0).createdAt()))
-                .andExpect(jsonPath("$.data.content[0].updated_at").value(categories.get(0).updatedAt()))
-                .andExpect(jsonPath("$.data.content[0].parent_id").value(categories.get(0).parentId()))
-                .andExpect(jsonPath("$.data.content[1].id").value(categories.get(1).id()))
-                .andExpect(jsonPath("$.data.content[1].name").value(categories.get(1).name()))
-                .andExpect(jsonPath("$.data.content[1].description").value(categories.get(1).description()))
-                .andExpect(jsonPath("$.data.content[1].is_publish").value(categories.get(1).isPublish()))
-                .andExpect(jsonPath("$.data.content[1].created_at").value(categories.get(1).createdAt()))
-                .andExpect(jsonPath("$.data.content[1].updated_at").value(categories.get(1).updatedAt()))
-                .andExpect(jsonPath("$.data.content[1].parent_id").value(categories.get(1).parentId()));
+                .andExpect(
+                        jsonPath("$.data.content[0].id").value(categories.get(0).id()))
+                .andExpect(jsonPath("$.data.content[0].name")
+                        .value(categories.get(0).name()))
+                .andExpect(jsonPath("$.data.content[0].description")
+                        .value(categories.get(0).description()))
+                .andExpect(jsonPath("$.data.content[0].is_publish")
+                        .value(categories.get(0).isPublish()))
+                .andExpect(jsonPath("$.data.content[0].created_at")
+                        .value(categories.get(0).createdAt()))
+                .andExpect(jsonPath("$.data.content[0].updated_at")
+                        .value(categories.get(0).updatedAt()))
+                .andExpect(jsonPath("$.data.content[0].parent_id")
+                        .value(categories.get(0).parentId()))
+                .andExpect(
+                        jsonPath("$.data.content[1].id").value(categories.get(1).id()))
+                .andExpect(jsonPath("$.data.content[1].name")
+                        .value(categories.get(1).name()))
+                .andExpect(jsonPath("$.data.content[1].description")
+                        .value(categories.get(1).description()))
+                .andExpect(jsonPath("$.data.content[1].is_publish")
+                        .value(categories.get(1).isPublish()))
+                .andExpect(jsonPath("$.data.content[1].created_at")
+                        .value(categories.get(1).createdAt()))
+                .andExpect(jsonPath("$.data.content[1].updated_at")
+                        .value(categories.get(1).updatedAt()))
+                .andExpect(jsonPath("$.data.content[1].parent_id")
+                        .value(categories.get(1).parentId()));
     }
 
     @Test
     void create_ShouldReturnCreatedCategoryVM_WhenCategoryIsCreated() throws Exception {
         // Given
         CategoryPostVM categoryPostVM = new CategoryPostVM(null, "New Category", "New Description", true, null);
-        CategoryVM categoryVM = new CategoryVM(1, "New Category", "New Description", true, "2024-08-01T12:00:00", "2024-08-01T12:00:00", 0);
+        CategoryVM categoryVM = new CategoryVM(
+                1, "New Category", "New Description", true, "2024-08-01T12:00:00", "2024-08-01T12:00:00", 0);
         when(categoryService.create(any(CategoryPostVM.class))).thenReturn(categoryVM);
 
         // When & Then
@@ -124,7 +137,8 @@ public class CategoryControllerTest {
     void update_ShouldReturnNoContent_WhenCategoryIsUpdated() throws Exception {
         // Given
         Integer categoryId = 1;
-        CategoryPostVM categoryPostVM = new CategoryPostVM(categoryId, "Updated Category", "Updated Description", false, null);
+        CategoryPostVM categoryPostVM =
+                new CategoryPostVM(categoryId, "Updated Category", "Updated Description", false, null);
         doNothing().when(categoryService).update(any(CategoryPostVM.class), Mockito.eq(categoryId));
 
         // When & Then
@@ -141,8 +155,7 @@ public class CategoryControllerTest {
         doNothing().when(categoryService).delete(categoryId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/category/{id}", categoryId)
-                        .contentType(MediaType.APPLICATION_JSON))
+        mockMvc.perform(delete("/api/v1/admin/category/{id}", categoryId).contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
     }
 }

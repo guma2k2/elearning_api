@@ -3,6 +3,8 @@ package com.backend.elearning.common.exception;
 import com.backend.elearning.common.response.ApiResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -16,9 +18,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import tools.jackson.databind.exc.InvalidFormatException;
-
-import java.util.Arrays;
-import java.util.stream.Collectors;
 
 @RestControllerAdvice
 @Slf4j
@@ -66,8 +65,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiResponse<String>> handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
-        if (ex.getCause() instanceof InvalidFormatException ife && ife.getTargetType().isEnum()) {
-            String field = ife.getPath().isEmpty() ? "unknown" : ife.getPath().getFirst().getPropertyName();
+        if (ex.getCause() instanceof InvalidFormatException ife
+                && ife.getTargetType().isEnum()) {
+            String field = ife.getPath().isEmpty()
+                    ? "unknown"
+                    : ife.getPath().getFirst().getPropertyName();
             String rejectedValue = String.valueOf(ife.getValue());
             String allowed = Arrays.stream(ife.getTargetType().getEnumConstants())
                     .map(Object::toString)
@@ -110,8 +112,6 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ApiResponse<String>> errorResponse(ErrorCode errorCode, String message) {
         // Errors are always JSON, even when the client asked for a file.
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(ApiResponse.error(errorCode, message));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(ApiResponse.error(errorCode, message));
     }
 }

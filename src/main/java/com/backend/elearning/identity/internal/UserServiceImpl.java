@@ -1,4 +1,9 @@
 package com.backend.elearning.identity.internal;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserGetDetailVm;
@@ -7,12 +12,10 @@ import com.backend.elearning.identity.model.UserProfileVM;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.service.UserService;
-import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.common.security.SecurityUtils;
-
-import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.common.constant.Constants;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,17 +25,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
-
 @Service
 @Slf4j
-public class UserServiceImpl implements UserService{
+public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -42,7 +37,6 @@ public class UserServiceImpl implements UserService{
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
     }
-
 
     @Override
     public PageResponse<UserVm> getUsers(int pageNum, int pageSize, String keyword) {
@@ -59,7 +53,8 @@ public class UserServiceImpl implements UserService{
     @Override
     public UserGetDetailVm getUser(Long userId) {
         log.info("received userId: {}", userId);
-        User user = userRepository.findById(userId)
+        User user = userRepository
+                .findById(userId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userId));
         return new UserGetDetailVm(
                 userId,
@@ -70,8 +65,7 @@ public class UserServiceImpl implements UserService{
                 user.isActive(),
                 user.getPhoto(),
                 user.getDateOfBirth().toString(),
-                user.getRole().name()
-        );
+                user.getRole().name());
     }
 
     @Override
@@ -104,7 +98,9 @@ public class UserServiceImpl implements UserService{
         if (userRepository.countByExistedEmail(userPutVm.email(), userId) > 0) {
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPutVm.email());
         }
-        User user = userRepository.findById(userId).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
+        User user = userRepository
+                .findById(userId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
         boolean admin = SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name());
         if (!admin && !user.getEmail().equals(SecurityUtils.currentUserEmail())) {
             throw new ApplicationException(ErrorCode.UNAUTHORIZED);
@@ -133,26 +129,34 @@ public class UserServiceImpl implements UserService{
     @Transactional
     public void delete(Long userId) {
         log.info("received userId: {}", userId);
-        User user = userRepository.findByIdCustom(userId).orElseThrow( () -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
+        User user = userRepository
+                .findByIdCustom(userId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
         userRepository.delete(user);
     }
 
     @Override
     public UserProfileVM getById(Long userId) {
         log.info("received userId: {}", userId);
-        User user = userRepository.findByIdCustom(userId).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
+        User user = userRepository
+                .findByIdCustom(userId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
         return UserProfileVM.fromModel(user, 0.0, 0, 0, 0, new ArrayList<>());
     }
 
     @Override
     public User getByEmail(String email) {
-        return userRepository.findByEmail(email).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, email));
+        return userRepository
+                .findByEmail(email)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, email));
     }
 
     @Override
     public UserGetDetailVm getUserProfile(Long id) {
         log.info("received userId: {}", id);
-        User user = userRepository.findByIdCustom(id).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, id));
+        User user = userRepository
+                .findByIdCustom(id)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, id));
         return new UserGetDetailVm(user);
     }
 
@@ -172,5 +176,4 @@ public class UserServiceImpl implements UserService{
     public Optional<User> findEntityById(Long id) {
         return userRepository.findById(id);
     }
-
 }

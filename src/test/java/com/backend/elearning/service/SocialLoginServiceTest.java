@@ -1,5 +1,15 @@
 package com.backend.elearning.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.JWTUtil;
@@ -16,6 +26,8 @@ import com.backend.elearning.identity.model.SocialLoginStart;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.service.SocialLoginService;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,19 +40,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.util.List;
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
 @ExtendWith(MockitoExtension.class)
 class SocialLoginServiceTest {
 
@@ -49,14 +48,19 @@ class SocialLoginServiceTest {
 
     @Mock
     private OauthClient githubClient;
+
     @Mock
     private UserRepository userRepository;
+
     @Mock
     private StudentRepository studentRepository;
+
     @Mock
     private PasswordEncoder passwordEncoder;
+
     @Mock
     private ApplicationEventPublisher eventPublisher;
+
     @Mock
     private JWTUtil jwtUtil;
 
@@ -68,13 +72,14 @@ class SocialLoginServiceTest {
         lenient().when(jwtUtil.issueToken(EMAIL, ERole.ROLE_STUDENT.name())).thenReturn("token");
         SocialStudentRegistrar registrar =
                 new SocialStudentRegistrar(studentRepository, passwordEncoder, eventPublisher);
-        socialLoginService = new SocialLoginService(
-                List.of(githubClient), userRepository, studentRepository, registrar, jwtUtil);
+        socialLoginService =
+                new SocialLoginService(List.of(githubClient), userRepository, studentRepository, registrar, jwtUtil);
     }
 
     @Test
     void startUsesANewStateEachTime() {
-        when(githubClient.buildAuthorizationUrl(anyString())).thenAnswer(call -> "https://login?" + call.getArgument(0));
+        when(githubClient.buildAuthorizationUrl(anyString()))
+                .thenAnswer(call -> "https://login?" + call.getArgument(0));
 
         SocialLoginStart first = socialLoginService.start("github");
         SocialLoginStart second = socialLoginService.start("github");
@@ -122,7 +127,8 @@ class SocialLoginServiceTest {
         givenGithubUser(verifiedUser());
         givenStudent(true, null);
 
-        assertThat(socialLoginService.authenticate(request(), STATE).user().email()).isEqualTo(EMAIL);
+        assertThat(socialLoginService.authenticate(request(), STATE).user().email())
+                .isEqualTo(EMAIL);
 
         verify(studentRepository, never()).save(any());
         verifyNoInteractions(eventPublisher);
@@ -143,7 +149,8 @@ class SocialLoginServiceTest {
     @Test
     void staffMustUseTheirPassword() {
         givenGithubUser(verifiedUser());
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(User.builder().email(EMAIL).build()));
+        when(userRepository.findByEmail(EMAIL))
+                .thenReturn(Optional.of(User.builder().email(EMAIL).build()));
         assertFails(() -> socialLoginService.authenticate(request(), STATE), ErrorCode.STAFF_PASSWORD_LOGIN_REQUIRED);
     }
 
@@ -174,13 +181,18 @@ class SocialLoginServiceTest {
     }
 
     private void givenStudent(boolean active, String verificationCode) {
-        when(studentRepository.findByEmail(EMAIL)).thenReturn(Optional.of(Student.builder()
-                .email(EMAIL).active(active).verificationCode(verificationCode).build()));
+        when(studentRepository.findByEmail(EMAIL))
+                .thenReturn(Optional.of(Student.builder()
+                        .email(EMAIL)
+                        .active(active)
+                        .verificationCode(verificationCode)
+                        .build()));
     }
 
     private void assertFails(Runnable action, ErrorCode errorCode) {
         assertThatThrownBy(action::run)
-                .isInstanceOfSatisfying(ApplicationException.class,
+                .isInstanceOfSatisfying(
+                        ApplicationException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(errorCode));
     }
 }

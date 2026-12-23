@@ -12,6 +12,4 @@ public record PageableDataReview<T>(
         int percentFourStar,
         int percentThreeStar,
         int percentTwoStar,
-        int percentOneStar
-) {
-}
+        int percentOneStar) {}

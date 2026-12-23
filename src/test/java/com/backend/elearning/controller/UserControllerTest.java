@@ -1,46 +1,44 @@
 package com.backend.elearning.controller;
+
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.composition.controller.UserProfileCompositionController;
+import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.identity.controller.UserController;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
-import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserGetDetailVm;
 import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.service.UserService;
-
-import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.course.service.CourseService;
-import com.backend.elearning.common.security.JWTUtil;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import tools.jackson.databind.ObjectMapper;
+import java.util.Collections;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import static org.mockito.Mockito.doNothing;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import java.util.Collections;
-
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = {UserController.class, UserProfileCompositionController.class},
-        excludeAutoConfiguration = {
-                UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class
-        }
-)
+        excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class UserControllerTest {
 
     @MockitoBean
@@ -68,8 +66,12 @@ public class UserControllerTest {
         int pageSize = 10;
         String keyword = "test";
         PageResponse<UserVm> pageResponse = new PageResponse<>(
-                pageNum, pageSize, 1, 1L,
-                Collections.singletonList(new UserVm(1L, "test@example.com", "Doe", "John", "Male", true, "photoURL", "01/01/1990", "USER")));
+                pageNum,
+                pageSize,
+                1,
+                1L,
+                Collections.singletonList(new UserVm(
+                        1L, "test@example.com", "Doe", "John", "Male", true, "photoURL", "01/01/1990", "USER")));
 
         when(userService.getUsers(pageNum, pageSize, keyword)).thenReturn(pageResponse);
 
@@ -109,9 +111,9 @@ public class UserControllerTest {
                 2,
                 2,
                 1992,
-                ERole.ROLE_STUDENT
-        );
-        UserVm createdUser = new UserVm(1L, "new@example.com", "Jane", "Doe", "Female", true, "photoURL", "02/02/1992", "USER");
+                ERole.ROLE_STUDENT);
+        UserVm createdUser =
+                new UserVm(1L, "new@example.com", "Jane", "Doe", "Female", true, "photoURL", "02/02/1992", "USER");
 
         when(userService.create(userPostVm)).thenReturn(createdUser);
 
@@ -131,7 +133,6 @@ public class UserControllerTest {
                 .andExpect(jsonPath("$.data.role").value("USER"));
     }
 
-
     @Test
     void update_ShouldReturnUpdatedUser_WhenValidInput() throws Exception {
         // Given
@@ -148,9 +149,17 @@ public class UserControllerTest {
                 3,
                 3,
                 1993,
-                ERole.ROLE_STUDENT
-        );
-        UserVm updatedUser = new UserVm(userId, "updated@example.com", "Janet", "Doe", "FEMALE", true, "newPhotoURL", "03/03/1993", "ROLE_STUDENT");
+                ERole.ROLE_STUDENT);
+        UserVm updatedUser = new UserVm(
+                userId,
+                "updated@example.com",
+                "Janet",
+                "Doe",
+                "FEMALE",
+                true,
+                "newPhotoURL",
+                "03/03/1993",
+                "ROLE_STUDENT");
 
         when(userService.update(userPutVm, userId)).thenReturn(updatedUser);
 
@@ -177,9 +186,9 @@ public class UserControllerTest {
         doNothing().when(userService).delete(userId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/users/{id}", userId))
-                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/users/{id}", userId)).andExpect(status().isOk());
     }
+
     @Test
     void testGetUserProfile_WithEmptyCourses() throws Exception {
         // Given
@@ -207,11 +216,12 @@ public class UserControllerTest {
         when(courseService.getByUserId(userId)).thenReturn(Collections.emptyList());
 
         // When
-        ResultActions resultActions = mockMvc.perform(get("/api/v1/users/{id}", userId)
-                .contentType(MediaType.APPLICATION_JSON));
+        ResultActions resultActions =
+                mockMvc.perform(get("/api/v1/users/{id}", userId).contentType(MediaType.APPLICATION_JSON));
 
         // Then
-        resultActions.andExpect(status().isOk())
+        resultActions
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(userGetDetailVm.getId()))
                 .andExpect(jsonPath("$.data.email").value(userGetDetailVm.getEmail()))
                 .andExpect(jsonPath("$.data.first_name").value(userGetDetailVm.getFirstName()))
@@ -227,5 +237,4 @@ public class UserControllerTest {
                 .andExpect(jsonPath("$.data.number_of_student").value(userGetDetailVm.getNumberOfStudent()))
                 .andExpect(jsonPath("$.data.courses").isEmpty());
     }
-
 }

@@ -1,5 +1,4 @@
 @org.springframework.modulith.ApplicationModule(
         displayName = "Identity",
-        allowedDependencies = {"common"}
-)
+        allowedDependencies = {"common"})
 package com.backend.elearning.identity;

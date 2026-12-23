@@ -1,17 +1,27 @@
 package com.backend.elearning.course.model;
 
-import com.backend.elearning.course.model.Category;
 import com.backend.elearning.common.entity.AbstractAuditEntity;
-import com.backend.elearning.course.model.Section;
-import com.backend.elearning.course.model.Topic;
 import com.backend.elearning.identity.model.User;
-import jakarta.persistence.*;
-import lombok.*;
-
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @AllArgsConstructor
@@ -19,9 +29,9 @@ import java.util.Set;
 @Getter
 @Setter
 @Builder
-@Table(name = "course", indexes = {
-        @Index(name = "idx_course_title", columnList = "title")
-})
+@Table(
+        name = "course",
+        indexes = {@Index(name = "idx_course_title", columnList = "title")})
 public class Course extends AbstractAuditEntity {
 
     @Id

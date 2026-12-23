@@ -1,11 +1,9 @@
 package com.backend.elearning.identity.model;
 
-
 import java.util.ArrayList;
 import java.util.List;
 
-public class UserGetDetailVm
-{
+public class UserGetDetailVm {
     private Long id;
     private String email;
     private String firstName;
@@ -22,10 +20,18 @@ public class UserGetDetailVm
     private int numberOfStudent;
     private List<?> courses = new ArrayList<>();
 
-    public UserGetDetailVm() {
-    }
+    public UserGetDetailVm() {}
 
-    public UserGetDetailVm(Long id, String email, String firstName, String lastName, String gender, boolean active, String photoURL, String dateOfBirth, String role) {
+    public UserGetDetailVm(
+            Long id,
+            String email,
+            String firstName,
+            String lastName,
+            String gender,
+            boolean active,
+            String photoURL,
+            String dateOfBirth,
+            String role) {
         this.id = id;
         this.email = email;
         this.fullName = firstName.concat(" ").concat(lastName);
@@ -44,11 +50,12 @@ public class UserGetDetailVm
         this.firstName = user.getFirstName();
         this.lastName = user.getLastName();
         this.fullName = firstName.concat(" ").concat(lastName);
-        this.headline = user.getHeadline() != null ? user.getHeadline() :  "";
+        this.headline = user.getHeadline() != null ? user.getHeadline() : "";
         this.gender = user.getGender().name();
         this.active = user.isActive();
         this.photo = user.getPhoto();
-        String dateOfBirth = user.getDateOfBirth() != null ? user.getDateOfBirth().toString() : "";
+        String dateOfBirth =
+                user.getDateOfBirth() != null ? user.getDateOfBirth().toString() : "";
         this.dateOfBirth = dateOfBirth;
         this.role = user.getRole().name();
     }

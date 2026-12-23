@@ -19,25 +19,19 @@ import org.springframework.context.annotation.Configuration;
         scheme = "bearer",
         type = SecuritySchemeType.HTTP,
         bearerFormat = "JWT",
-        in = SecuritySchemeIn.HEADER
-)
-@OpenAPIDefinition(security = {
-        @SecurityRequirement(
-                name = "bearerAuth"
-        )
-})
+        in = SecuritySchemeIn.HEADER)
+@OpenAPIDefinition(security = {@SecurityRequirement(name = "bearerAuth")})
 public class OpenApiConfig {
     @Bean
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
-                .info(new Info().title("E-learning api")
+                .info(new Info()
+                        .title("E-learning api")
                         .description("E-learning platform")
-                        .contact(new Contact()
-                                .email("thuanngo3072002@gmail.com")
-                                .name("thuan"))
-                        .license(new License()
-                                .name("Apache 2.0")
-                                .url("http://www.apache.org/licenses/LICENSE-2.0.html"))
+                        .contact(
+                                new Contact().email("thuanngo3072002@gmail.com").name("thuan"))
+                        .license(
+                                new License().name("Apache 2.0").url("http://www.apache.org/licenses/LICENSE-2.0.html"))
                         .version("1.0.0"));
     }
 }

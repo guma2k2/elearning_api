@@ -1,19 +1,20 @@
 package com.backend.elearning.repository;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.order.internal.CouponRepository;
+import com.backend.elearning.order.model.Coupon;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest
 @Import({TestConfig.class})
@@ -49,7 +50,7 @@ public class CouponRepositoryTest {
     void testFindByCodeAndId_WithExistingCodeAndDifferentId() {
         // Given
         String code = "DISCOUNT10";
-        Long id = 999L;  // ID that doesn't exist in the database
+        Long id = 999L; // ID that doesn't exist in the database
 
         // When
         long count = couponRepository.findByCodeAndId(code, id);
@@ -102,7 +103,7 @@ public class CouponRepositoryTest {
     @Test
     void testFindByIdCustom_WithNonExistingId() {
         // Given
-        Long id = 999L;  // Non-existing ID
+        Long id = 999L; // Non-existing ID
 
         // When
         Optional<Coupon> result = couponRepository.findByIdCustom(id);

@@ -1,27 +1,29 @@
 package com.backend.elearning.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.course.internal.LectureRepository;
 import com.backend.elearning.course.internal.LectureServiceImpl;
+import com.backend.elearning.course.internal.SectionRepository;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
-import com.backend.elearning.course.service.LectureService;
-import com.backend.elearning.common.exception.ApplicationException;
-
 import com.backend.elearning.course.model.Section;
-import com.backend.elearning.course.internal.SectionRepository;
-import com.backend.elearning.course.internal.SectionServiceImpl;
+import com.backend.elearning.course.service.LectureService;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class LectureServiceTest {
@@ -31,7 +33,6 @@ public class LectureServiceTest {
 
     @Mock
     private SectionRepository sectionRepository;
-
 
     private LectureService lectureService;
 
@@ -43,7 +44,8 @@ public class LectureServiceTest {
     @Test
     void shouldThrowNotFoundException_whenSectionNotFound() {
         // Given: A LecturePostVM with a sectionId that does not exist in the repository.
-        LecturePostVM lecturePostVM = new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "VideoId", 999L);
+        LecturePostVM lecturePostVM =
+                new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "VideoId", 999L);
         when(sectionRepository.findById(lecturePostVM.sectionId())).thenReturn(Optional.empty());
 
         // When: create is called with the LecturePostVM.
@@ -55,7 +57,8 @@ public class LectureServiceTest {
     void shouldCreateLectureSuccessfully_whenValidLecturePostVMProvided() {
         // Given: A valid LecturePostVM with an existing section.
         Section section = new Section();
-        LecturePostVM lecturePostVM = new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "VideoId", 1L);
+        LecturePostVM lecturePostVM =
+                new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "VideoId", 1L);
         when(sectionRepository.findById(lecturePostVM.sectionId())).thenReturn(Optional.of(section));
         when(lectureRepository.save(Mockito.any(Lecture.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -71,13 +74,15 @@ public class LectureServiceTest {
     @Test
     void shouldThrowNotFoundException_whenLectureNotFound() {
         // Given: A LecturePostVM and a lectureId that does not exist in the repository.
-        LecturePostVM lecturePutVM = new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
+        LecturePostVM lecturePutVM =
+                new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
         when(lectureRepository.findByIdSection(lecturePutVM.id())).thenReturn(Optional.empty());
 
         // When: update is called with the LecturePostVM and the lectureId.
         // Then: A ApplicationException is thrown with the error code LECTURE_NOT_FOUND.
         assertThrows(ApplicationException.class, () -> lectureService.update(lecturePutVM, lecturePutVM.id()));
     }
+
     @Test
     void shouldThrowBadRequestException_whenSectionIdMismatch() {
         // Given: A LecturePostVM with a different sectionId than the existing lecture's sectionId.
@@ -85,7 +90,8 @@ public class LectureServiceTest {
         section.setId(2L); // Different from the provided sectionId in LecturePostVM
         Lecture lecture = new Lecture();
         lecture.setSection(section);
-        LecturePostVM lecturePutVM = new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
+        LecturePostVM lecturePutVM =
+                new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
         when(lectureRepository.findByIdSection(lecturePutVM.id())).thenReturn(Optional.of(lecture));
 
         // When: update is called with the LecturePostVM.
@@ -100,9 +106,11 @@ public class LectureServiceTest {
         section.setId(1L);
         Lecture lecture = new Lecture();
         lecture.setSection(section);
-        LecturePostVM lecturePutVM = new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
+        LecturePostVM lecturePutVM =
+                new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
         when(lectureRepository.findByIdSection(lecturePutVM.id())).thenReturn(Optional.of(lecture));
-        when(lectureRepository.saveAndFlush(Mockito.any(Lecture.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(lectureRepository.saveAndFlush(Mockito.any(Lecture.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         // When: update is called with the LecturePostVM and the lectureId.
         LectureVm lectureVm = lectureService.update(lecturePutVM, lecturePutVM.id());

@@ -2,9 +2,19 @@ package com.backend.elearning.order.model;
 
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.model.User;
-import jakarta.persistence.*;
-import lombok.*;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "cart")
@@ -27,5 +37,5 @@ public class Cart {
     @JoinColumn(name = "course_id")
     private Course course;
 
-    private boolean buyLater ;
+    private boolean buyLater;
 }

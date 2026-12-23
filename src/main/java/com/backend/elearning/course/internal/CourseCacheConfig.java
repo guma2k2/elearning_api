@@ -6,13 +6,12 @@ import com.backend.elearning.course.model.CategoryGetVM;
 import com.backend.elearning.course.model.CategoryListGetVM;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.model.TopicVM;
+import java.time.Duration;
+import java.util.List;
 import org.springframework.boot.cache.autoconfigure.RedisCacheManagerBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import tools.jackson.core.type.TypeReference;
-
-import java.time.Duration;
-import java.util.List;
 
 @Configuration
 public class CourseCacheConfig {
@@ -29,11 +28,14 @@ public class CourseCacheConfig {
     @Bean
     public RedisCacheManagerBuilderCustomizer courseCacheCustomizer() {
         return builder -> {
-            JsonCaches.register(builder, CATEGORY_PARENTS, CATALOG_TTL, new TypeReference<List<CategoryListGetVM>>() { });
-            JsonCaches.register(builder, CATEGORY_BY_NAME, CATALOG_TTL, new TypeReference<CategoryGetVM>() { });
-            JsonCaches.register(builder, TOPICS_BY_CATEGORY, CATALOG_TTL, new TypeReference<List<TopicVM>>() { });
-            JsonCaches.register(builder, COURSE_SEARCH, COURSE_LIST_TTL, new TypeReference<PageResponse<CourseListGetVM>>() { });
-            JsonCaches.register(builder, COURSES_BY_CATEGORY, COURSE_LIST_TTL, new TypeReference<List<CourseListGetVM>>() { });
+            JsonCaches.register(
+                    builder, CATEGORY_PARENTS, CATALOG_TTL, new TypeReference<List<CategoryListGetVM>>() {});
+            JsonCaches.register(builder, CATEGORY_BY_NAME, CATALOG_TTL, new TypeReference<CategoryGetVM>() {});
+            JsonCaches.register(builder, TOPICS_BY_CATEGORY, CATALOG_TTL, new TypeReference<List<TopicVM>>() {});
+            JsonCaches.register(
+                    builder, COURSE_SEARCH, COURSE_LIST_TTL, new TypeReference<PageResponse<CourseListGetVM>>() {});
+            JsonCaches.register(
+                    builder, COURSES_BY_CATEGORY, COURSE_LIST_TTL, new TypeReference<List<CourseListGetVM>>() {});
         };
     }
 }

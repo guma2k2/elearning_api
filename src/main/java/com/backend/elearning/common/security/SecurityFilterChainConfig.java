@@ -13,7 +13,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -26,16 +25,16 @@ public class SecurityFilterChainConfig {
     private final String ROLE_ADMIN = "ADMIN";
     private final String ROLE_STUDENT = "STUDENT";
 
-
     private final AuthenticationProvider authenticationProvider;
     private final JWTAuthenticationFilter jwtAuthenticationFilter;
     private final AuthEntryPointException authenticationEntryPoint;
     private final HandlerExceptionResolver handlerExceptionResolver;
 
-    public SecurityFilterChainConfig(AuthenticationProvider authenticationProvider,
-                                     JWTAuthenticationFilter jwtAuthenticationFilter,
-                                     AuthEntryPointException authenticationEntryPoint,
-                                     @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver) {
+    public SecurityFilterChainConfig(
+            AuthenticationProvider authenticationProvider,
+            JWTAuthenticationFilter jwtAuthenticationFilter,
+            AuthEntryPointException authenticationEntryPoint,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver) {
         this.authenticationProvider = authenticationProvider;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.authenticationEntryPoint = authenticationEntryPoint;
@@ -44,73 +43,75 @@ public class SecurityFilterChainConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http
-                .csrf((AbstractHttpConfigurer::disable))
+        http.csrf((AbstractHttpConfigurer::disable))
                 .cors(Customizer.withDefaults())
-                .authorizeHttpRequests(
-                auth ->
-                        auth
-                                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                                .requestMatchers(HttpMethod.GET, "/api/v1/courses/*/learn").authenticated()
-                                .requestMatchers(HttpMethod.GET,
-                                        "/api/v1/category/**",
-                                        "/api/v1/topics/**",
-                                        "/api/v1/courses/**",
-                                        "/api/v1/reviews/search/*",
-                                        "/api/v1/coupons/code/*",
-                                        "/api/v1/orders/beseller-courses",
-                                        "/api/v1/payments/vn-pay-ipn"
-                                ).permitAll()
-                                .requestMatchers(
-                                        "/api/v1/auth/**",
-                                        "/ws/**",
-                                        "/sockjs/**",
-                                        "/swagger-ui.html",
-                                        "/swagger-ui/**",
-                                        "/v3/api-docs/**",
-                                        "/actuator/health/**"
-                                ).permitAll()
-                                .requestMatchers(
-                                        "/api/v1/users/*",
-                                        "/api/v1/admin/courses/*/status",
-                                        "/api/v1/admin/courses/promotions/*"
-                                ).hasRole(ROLE_ADMIN)
-                                .requestMatchers(
-                                        "/api/v1/admin/courses/**",
-                                        "/api/v1/admin/sections/**",
-                                        "/api/v1/admin/lectures/**",
-                                        "/api/v1/admin/quizzes/**",
-                                        "/api/v1/admin/questions/**",
-                                        "/api/v1/statistic/**"
-                                ).hasAnyRole(ROLE_INSTRUCTOR, ROLE_ADMIN)
-                                // Self-service routes: the services restrict non-admins to their own records.
-                                .requestMatchers(HttpMethod.PUT, "/api/v1/admin/users/*")
-                                .hasAnyRole(ROLE_INSTRUCTOR, ROLE_ADMIN)
-                                .requestMatchers(HttpMethod.PUT, "/api/v1/admin/reviews/*/status")
-                                .hasAnyRole(ROLE_STUDENT, ROLE_ADMIN)
-                                .requestMatchers("/api/v1/admin/**").hasRole(ROLE_ADMIN)
-                                .requestMatchers(HttpMethod.DELETE, "/api/v1/medias/*").hasRole(ROLE_ADMIN)
-                                .requestMatchers(
-                                        "/api/v1/payments/**",
-                                        "/api/v1/orders/**",
-                                        "/api/v1/notes/**",
-                                        "/api/v1/learning-course/**",
-                                        "/api/v1/learning-lectures/**",
-                                        "/api/v1/learning-quizzes/**",
-                                        "/api/v1/carts/**"
-                                ).hasRole(ROLE_STUDENT)
-                                .anyRequest().authenticated())
-                .sessionManagement(httpSecuritySessionManagementConfigurer -> httpSecuritySessionManagementConfigurer
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ERROR)
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/courses/*/learn")
+                        .authenticated()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/category/**",
+                                "/api/v1/topics/**",
+                                "/api/v1/courses/**",
+                                "/api/v1/reviews/search/*",
+                                "/api/v1/coupons/code/*",
+                                "/api/v1/orders/beseller-courses",
+                                "/api/v1/payments/vn-pay-ipn")
+                        .permitAll()
+                        .requestMatchers(
+                                "/api/v1/auth/**",
+                                "/ws/**",
+                                "/sockjs/**",
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs/**",
+                                "/actuator/health/**")
+                        .permitAll()
+                        .requestMatchers(
+                                "/api/v1/users/*",
+                                "/api/v1/admin/courses/*/status",
+                                "/api/v1/admin/courses/promotions/*")
+                        .hasRole(ROLE_ADMIN)
+                        .requestMatchers(
+                                "/api/v1/admin/courses/**",
+                                "/api/v1/admin/sections/**",
+                                "/api/v1/admin/lectures/**",
+                                "/api/v1/admin/quizzes/**",
+                                "/api/v1/admin/questions/**",
+                                "/api/v1/statistic/**")
+                        .hasAnyRole(ROLE_INSTRUCTOR, ROLE_ADMIN)
+                        // Self-service routes: the services restrict non-admins to their own records.
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/users/*")
+                        .hasAnyRole(ROLE_INSTRUCTOR, ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/reviews/*/status")
+                        .hasAnyRole(ROLE_STUDENT, ROLE_ADMIN)
+                        .requestMatchers("/api/v1/admin/**")
+                        .hasRole(ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/medias/*")
+                        .hasRole(ROLE_ADMIN)
+                        .requestMatchers(
+                                "/api/v1/payments/**",
+                                "/api/v1/orders/**",
+                                "/api/v1/notes/**",
+                                "/api/v1/learning-course/**",
+                                "/api/v1/learning-lectures/**",
+                                "/api/v1/learning-quizzes/**",
+                                "/api/v1/carts/**")
+                        .hasRole(ROLE_STUDENT)
+                        .anyRequest()
+                        .authenticated())
+                .sessionManagement(httpSecuritySessionManagementConfigurer ->
+                        httpSecuritySessionManagementConfigurer.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                .exceptionHandling(e -> e
-                        .authenticationEntryPoint(authenticationEntryPoint)
+                .exceptionHandling(e -> e.authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler((request, response, ex) ->
                                 handlerExceptionResolver.resolveException(request, response, null, ex)))
-                .logout(httpSecurityLogoutConfigurer -> httpSecurityLogoutConfigurer.logoutUrl("/api/v1/auth/logout")
-                        .logoutSuccessHandler((request, response, authentication) -> SecurityContextHolder.clearContext()));
+                .logout(httpSecurityLogoutConfigurer -> httpSecurityLogoutConfigurer
+                        .logoutUrl("/api/v1/auth/logout")
+                        .logoutSuccessHandler(
+                                (request, response, authentication) -> SecurityContextHolder.clearContext()));
         return http.build();
-
     }
 }

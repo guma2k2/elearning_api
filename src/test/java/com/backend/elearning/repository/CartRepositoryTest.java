@@ -1,16 +1,17 @@
 package com.backend.elearning.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.order.model.Cart;
-import com.backend.elearning.order.internal.CartRepository;
-import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.internal.CourseRepository;
-import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.course.model.Course;
 import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.order.internal.CartRepository;
+import com.backend.elearning.order.model.Cart;
 import com.github.javafaker.Faker;
-import jakarta.persistence.EntityManager;
-import org.checkerframework.checker.units.qual.C;
-import org.junit.jupiter.api.BeforeEach;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -18,11 +19,6 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
 @Import({TestConfig.class})
@@ -35,7 +31,8 @@ public class CartRepositoryTest {
     private StudentRepository studentRepository;
 
     @Autowired
-    private CourseRepository courseRepository ;
+    private CourseRepository courseRepository;
+
     Faker faker = new Faker();
 
     @Autowired
@@ -44,12 +41,13 @@ public class CartRepositoryTest {
     @Test
     @Transactional
     @DirtiesContext
-        // Reload context to ensure a clean state
+    // Reload context to ensure a clean state
     void existCartByEmailAndCourse() {
         // given
         String email = "thuan@gmail.com";
         Long courseId = 1L;
-        Student student = Student.builder().email(email)
+        Student student = Student.builder()
+                .email(email)
                 .firstName("firstName")
                 .lastName("lastName")
                 .password("1234567")
@@ -58,7 +56,8 @@ public class CartRepositoryTest {
 
         studentRepository.saveAndFlush(student);
         courseRepository.saveAndFlush(course);
-        Cart cart = Cart.builder().buyLater(false).course(course).student(student).build();
+        Cart cart =
+                Cart.builder().buyLater(false).course(course).student(student).build();
 
         underTest.saveAndFlush(cart);
 
@@ -69,9 +68,7 @@ public class CartRepositoryTest {
         assertThat(cartOptional).isNotEmpty();
         assertThat(cartOptional)
                 .isPresent()
-                .hasValueSatisfying(
-                        c -> assertThat(c.isBuyLater()).isEqualTo(false)
-                );
+                .hasValueSatisfying(c -> assertThat(c.isBuyLater()).isEqualTo(false));
     }
 
     @Test
@@ -82,14 +79,18 @@ public class CartRepositoryTest {
         String FakeEmail = faker.internet().safeEmailAddress() + "-" + UUID.randomUUID();
         String email = "thuan@gmail.com";
         Long courseId = 1L;
-        Student student = Student.builder().email(email).firstName("firstName")
+        Student student = Student.builder()
+                .email(email)
+                .firstName("firstName")
                 .lastName("lastName")
-                .password("1234567").build();
+                .password("1234567")
+                .build();
         Course course = Course.builder().id(courseId).title("Course title").build();
 
         studentRepository.saveAndFlush(student);
         courseRepository.saveAndFlush(course);
-        Cart cart = Cart.builder().buyLater(false).course(course).student(student).build();
+        Cart cart =
+                Cart.builder().buyLater(false).course(course).student(student).build();
         underTest.saveAndFlush(cart);
 
         // when
@@ -107,12 +108,16 @@ public class CartRepositoryTest {
         String email = "thuan@gmail.com";
         Long courseId = 1L;
         boolean expected = true;
-        Student student = Student.builder().email(email).firstName("firstName")
+        Student student = Student.builder()
+                .email(email)
+                .firstName("firstName")
                 .lastName("lastName")
-                .password("1234567").build();
+                .password("1234567")
+                .build();
         Course course = Course.builder().id(courseId).title("Course title").build();
 
-        Cart cart = Cart.builder().buyLater(false).course(course).student(student).build();
+        Cart cart =
+                Cart.builder().buyLater(false).course(course).student(student).build();
         studentRepository.saveAndFlush(student);
         courseRepository.saveAndFlush(course);
         underTest.saveAndFlush(cart);
@@ -123,11 +128,9 @@ public class CartRepositoryTest {
 
         // then
         Optional<Cart> cartOptional = underTest.findById(cart.getId());
-        assertThat(cartOptional)
-                .isPresent()
-                .hasValueSatisfying(c -> {
-                    entityManager.refresh(c);
-                    assertThat(c.isBuyLater()).isEqualTo(expected);
-                });
+        assertThat(cartOptional).isPresent().hasValueSatisfying(c -> {
+            entityManager.refresh(c);
+            assertThat(c.isBuyLater()).isEqualTo(expected);
+        });
     }
 }

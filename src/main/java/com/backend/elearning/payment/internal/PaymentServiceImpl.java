@@ -15,11 +15,6 @@ import com.backend.elearning.payment.model.PaymentRequestVM;
 import com.backend.elearning.payment.model.PaymentVM;
 import com.backend.elearning.payment.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
@@ -27,6 +22,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -79,11 +78,11 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public PaymentConfirmation confirmPayment(Map<String, String> vnpParams) {
-        if (!hasValidSignature(vnpParams)
-                || !vnPayConfig.getVnp_TmnCode().equals(vnpParams.get(VNPayParam.TMN_CODE))) {
+        if (!hasValidSignature(vnpParams) || !vnPayConfig.getVnp_TmnCode().equals(vnpParams.get(VNPayParam.TMN_CODE))) {
             return PaymentConfirmation.INVALID_SIGNATURE;
         }
-        return paymentRepository.findByTxnRef(vnpParams.get(VNPayParam.TXN_REF))
+        return paymentRepository
+                .findByTxnRef(vnpParams.get(VNPayParam.TXN_REF))
                 .map(payment -> applyResult(payment, vnpParams))
                 .orElse(PaymentConfirmation.NOT_FOUND);
     }
@@ -130,8 +129,8 @@ public class PaymentServiceImpl implements PaymentService {
                 .filter(entry -> !VNPayParam.SECURE_HASH.equals(entry.getKey())
                         && !VNPayParam.SECURE_HASH_TYPE.equals(entry.getKey()))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
-        String expectedHash = VNPayUtils.hmacSHA512(
-                vnPayConfig.getSecretKey(), VNPayUtils.getPaymentURL(signedParams, false));
+        String expectedHash =
+                VNPayUtils.hmacSHA512(vnPayConfig.getSecretKey(), VNPayUtils.getPaymentURL(signedParams, false));
         return MessageDigest.isEqual(
                 expectedHash.getBytes(StandardCharsets.UTF_8),
                 receivedHash.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));

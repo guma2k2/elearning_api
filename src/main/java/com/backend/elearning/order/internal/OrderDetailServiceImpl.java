@@ -1,20 +1,17 @@
 package com.backend.elearning.order.internal;
-import com.backend.elearning.course.model.Course;
+
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.order.api.OrderCourseStatisticDto;
 import com.backend.elearning.order.api.OrderStatisticDto;
-
-import com.backend.elearning.order.internal.OrderDetailRepository;
 import com.backend.elearning.order.service.OrderDetailService;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 @Service
 public class OrderDetailServiceImpl implements OrderDetailService {
@@ -24,6 +21,7 @@ public class OrderDetailServiceImpl implements OrderDetailService {
     private static int pageNum = 0;
     private static int pageSize = 15;
     private final CourseService courseService;
+
     public OrderDetailServiceImpl(OrderDetailRepository orderDetailRepository, CourseService courseService) {
         this.orderDetailRepository = orderDetailRepository;
         this.courseService = courseService;
@@ -36,7 +34,9 @@ public class OrderDetailServiceImpl implements OrderDetailService {
         Page<Long> bestSellerCourses = orderDetailRepository.getBestSellerCourses(pageable);
         List<Long> courseIds = bestSellerCourses.getContent();
         // convert id to list of CourseListGetVM
-        List<CourseListGetVM> courseListGetVMS = courseIds.stream().map(id -> courseService.getCourseListGetVMById(id)).toList();
+        List<CourseListGetVM> courseListGetVMS = courseIds.stream()
+                .map(id -> courseService.getCourseListGetVMById(id))
+                .toList();
         return courseListGetVMS;
     }
 

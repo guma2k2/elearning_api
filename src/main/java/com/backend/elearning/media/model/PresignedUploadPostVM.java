@@ -6,6 +6,4 @@ import jakarta.validation.constraints.Positive;
 public record PresignedUploadPostVM(
         @NotBlank String type,
         @NotBlank String contentType,
-        @Positive long contentLength
-) {
-}
+        @Positive long contentLength) {}

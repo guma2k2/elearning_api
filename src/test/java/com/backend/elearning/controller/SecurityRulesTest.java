@@ -1,5 +1,17 @@
 package com.backend.elearning.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.backend.elearning.common.config.CorsConfig;
 import com.backend.elearning.common.exception.AuthEntryPointException;
 import com.backend.elearning.common.exception.ErrorCode;
@@ -35,21 +47,14 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-@WebMvcTest(controllers = {
-        AuthenticationController.class, UserController.class, SectionController.class, MediaController.class, PaymentController.class
-})
+@WebMvcTest(
+        controllers = {
+            AuthenticationController.class,
+            UserController.class,
+            SectionController.class,
+            MediaController.class,
+            PaymentController.class
+        })
 @Import({SecurityFilterChainConfig.class, AuthEntryPointException.class, CorsConfig.class})
 class SecurityRulesTest {
 
@@ -87,9 +92,13 @@ class SecurityRulesTest {
     private PaymentService paymentService;
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "/api/v1/admin/users/1", "/api/v1/admin/sections/1", "/api/v1/medias/1", "/api/v1/not-yet-written"
-    })
+    @ValueSource(
+            strings = {
+                "/api/v1/admin/users/1",
+                "/api/v1/admin/sections/1",
+                "/api/v1/medias/1",
+                "/api/v1/not-yet-written"
+            })
     void anonymousIsRejected(String path) throws Exception {
         mockMvc.perform(delete(path))
                 .andExpect(status().isOk())
@@ -103,9 +112,11 @@ class SecurityRulesTest {
     void socialLoginIsPublicAndUsesTheStateCookie() throws Exception {
         when(socialLoginService.start("github")).thenReturn(new SocialLoginStart("https://login", "state-1"));
         when(oauthStateCookie.create("state-1"))
-                .thenReturn(ResponseCookie.from(OauthStateCookie.NAME, "state-1").build());
+                .thenReturn(
+                        ResponseCookie.from(OauthStateCookie.NAME, "state-1").build());
         when(oauthStateCookie.clear())
-                .thenReturn(ResponseCookie.from(OauthStateCookie.NAME, "").maxAge(0).build());
+                .thenReturn(
+                        ResponseCookie.from(OauthStateCookie.NAME, "").maxAge(0).build());
 
         mockMvc.perform(get("/api/v1/auth/social-login/github"))
                 .andExpect(jsonPath("$.status").value("200"))
@@ -120,8 +131,7 @@ class SecurityRulesTest {
                                 """))
                 .andExpect(jsonPath("$.status").value("200"))
                 .andExpect(cookie().maxAge(OauthStateCookie.NAME, 0));
-        verify(socialLoginService)
-                .authenticate(new OutboundAuthenticationVM("code-1", "state-1", "github"), "state-1");
+        verify(socialLoginService).authenticate(new OutboundAuthenticationVM("code-1", "state-1", "github"), "state-1");
     }
 
     @ParameterizedTest

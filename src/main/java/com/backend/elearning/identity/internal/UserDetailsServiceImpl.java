@@ -1,18 +1,15 @@
 package com.backend.elearning.identity.internal;
+
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
-
 import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.model.User;
-import com.backend.elearning.identity.internal.UserRepository;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor

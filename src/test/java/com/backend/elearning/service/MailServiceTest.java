@@ -1,5 +1,14 @@
 package com.backend.elearning.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.api.SocialStudentRegisteredEvent;
@@ -12,6 +21,10 @@ import com.backend.elearning.notification.internal.VerificationCodeRequestedEven
 import com.backend.elearning.notification.service.MailService;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+import java.util.Properties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,20 +36,6 @@ import org.springframework.web.util.HtmlUtils;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
-import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.Optional;
-import java.util.Properties;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
 @ExtendWith(MockitoExtension.class)
 class MailServiceTest {
 
@@ -44,6 +43,7 @@ class MailServiceTest {
 
     @Mock
     private JavaMailSender mailSender;
+
     @Mock
     private StudentCredentialService studentCredentialService;
 
@@ -102,7 +102,8 @@ class MailServiceTest {
         doThrow(new MailSendException("mail server is down")).when(mailSender).send(any(MimeMessage.class));
 
         assertThatThrownBy(() -> verificationListener().on(new VerificationCodeRequestedEvent(7L)))
-                .isInstanceOfSatisfying(ApplicationException.class,
+                .isInstanceOfSatisfying(
+                        ApplicationException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.MAIL_SEND_FAILED));
     }
 

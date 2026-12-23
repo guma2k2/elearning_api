@@ -1,10 +1,19 @@
 package com.backend.elearning.repository;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.internal.CategoryRepository;
-import com.backend.elearning.course.model.Topic;
 import com.backend.elearning.course.internal.TopicRepository;
+import com.backend.elearning.course.model.Category;
+import com.backend.elearning.course.model.Topic;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,13 +22,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest
 @Import({TestConfig.class})
@@ -100,7 +102,7 @@ public class TopicRepositoryTest {
     void testCountByNameAndId_WithExistingNameAndDifferentId() {
         // Given
         String name = "Topic 1";
-        Integer id = 999;  // ID that doesn't exist in the database
+        Integer id = 999; // ID that doesn't exist in the database
 
         // When
         Long count = topicRepository.countByNameAndId(name, id);
@@ -142,7 +144,7 @@ public class TopicRepositoryTest {
     @Test
     void testFindByIdReturnCategories_WithNonExistingId() {
         // Given
-        Integer id = 999;  // Non-existing ID
+        Integer id = 999; // Non-existing ID
 
         // When
         Optional<Topic> result = topicRepository.findByIdReturnCategories(id);

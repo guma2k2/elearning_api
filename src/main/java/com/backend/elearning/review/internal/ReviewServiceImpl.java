@@ -1,4 +1,14 @@
 package com.backend.elearning.review.internal;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.security.SecurityUtils;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.review.model.PageableDataReview;
 import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewGetListVM;
@@ -7,20 +17,10 @@ import com.backend.elearning.review.model.ReviewStatus;
 import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
 import com.backend.elearning.review.service.ReviewService;
-
-import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.service.CourseService;
-import com.backend.elearning.course.model.CourseStatus;
-import com.backend.elearning.order.model.Order;
-import com.backend.elearning.identity.model.ERole;
-import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.service.StudentService;
-import com.backend.elearning.identity.model.User;
-import com.backend.elearning.identity.service.UserService;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -29,12 +29,6 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
 
 @Service
 public class ReviewServiceImpl implements ReviewService {
@@ -50,21 +44,19 @@ public class ReviewServiceImpl implements ReviewService {
     private static final int oneStar = 1;
     private static final String sortField = "createdAt";
 
-
-    public ReviewServiceImpl(ReviewRepository reviewRepository, StudentService studentService, CourseService courseService) {
+    public ReviewServiceImpl(
+            ReviewRepository reviewRepository, StudentService studentService, CourseService courseService) {
         this.reviewRepository = reviewRepository;
         this.studentService = studentService;
         this.courseService = courseService;
     }
-
 
     @Override
     public ReviewVM createReviewForProduct(ReviewPostVM reviewPost) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         Student student = studentService.findEntityByEmail(email).orElseThrow();
         Course course = courseService.findEntityById(reviewPost.courseId()).orElseThrow();
-        Review review = Review
-                .builder()
+        Review review = Review.builder()
                 .student(student)
                 .status(ReviewStatus.UNDER_REVIEW)
                 .course(course)
@@ -76,9 +68,9 @@ public class ReviewServiceImpl implements ReviewService {
         return ReviewVM.fromModel(savedReview);
     }
 
-
     @Override
-    public PageableDataReview<ReviewVM> getByMultiQuery(Long courseId, Integer pageNum, int pageSize, Integer ratingStar, String sortDir) {
+    public PageableDataReview<ReviewVM> getByMultiQuery(
+            Long courseId, Integer pageNum, int pageSize, Integer ratingStar, String sortDir) {
         Sort sort = Sort.by(sortField);
         sort = sortDir.equals("desc") ? sort.descending() : sort.ascending();
         Pageable pageable = PageRequest.of(pageNum, pageSize, sort);
@@ -88,28 +80,34 @@ public class ReviewServiceImpl implements ReviewService {
         long ratingThreeStarCount = reviewRepository.countByRatingAndCourse(threeStar, courseId);
         long ratingTwoStarCount = reviewRepository.countByRatingAndCourse(twoStar, courseId);
         long ratingOneStarCount = reviewRepository.countByRatingAndCourse(oneStar, courseId);
-        long sum = ratingOneStarCount + ratingTwoStarCount + ratingThreeStarCount + ratingFourStarCount + ratingFiveStarCount;
+        long sum = ratingOneStarCount
+                + ratingTwoStarCount
+                + ratingThreeStarCount
+                + ratingFourStarCount
+                + ratingFiveStarCount;
 
-        int percentFiveStar = (int) (sum != 0 ?  (ratingFiveStarCount * 100 / sum) : 0);
-        int percentFourStar = (int) (sum != 0 ?  ratingFourStarCount * 100 / sum : 0);
+        int percentFiveStar = (int) (sum != 0 ? (ratingFiveStarCount * 100 / sum) : 0);
+        int percentFourStar = (int) (sum != 0 ? ratingFourStarCount * 100 / sum : 0);
         int percentThreeStar = (int) (sum != 0 ? ratingThreeStarCount * 100 / sum : 0);
         int percentTwoStar = (int) (sum != 0 ? ratingTwoStarCount * 100 / sum : 0);
-        int percentOneStar = ratingOneStarCount != 0 ?  100 - percentFiveStar - percentFourStar - percentThreeStar - percentTwoStar : 0;
-
+        int percentOneStar = ratingOneStarCount != 0
+                ? 100 - percentFiveStar - percentFourStar - percentThreeStar - percentTwoStar
+                : 0;
 
         Page<Review> reviewPage = null;
         if (ratingStar != null) {
             reviewPage = reviewRepository.findByRatingStarAndCourseId(ratingStar, courseId, pageable);
-        }else {
+        } else {
             reviewPage = reviewRepository.findByCourseId(courseId, pageable);
         }
         List<Review> reviews = reviewPage.getContent();
 
-
-        List<ReviewVM> reviewFilterVMS = reviews.stream().map(review -> {
-            ReviewVM reviewFilterVM = ReviewVM.fromModel(review);
-            return reviewFilterVM;
-        }).toList();
+        List<ReviewVM> reviewFilterVMS = reviews.stream()
+                .map(review -> {
+                    ReviewVM reviewFilterVM = ReviewVM.fromModel(review);
+                    return reviewFilterVM;
+                })
+                .toList();
 
         return new PageableDataReview<>(
                 pageNum,
@@ -121,10 +119,8 @@ public class ReviewServiceImpl implements ReviewService {
                 percentFourStar,
                 percentThreeStar,
                 percentTwoStar,
-                percentOneStar
-        );
+                percentOneStar);
     }
-
 
     @Override
     public ReviewVM updateReview(ReviewPostVM reviewPostVM, Long reviewId) {
@@ -141,15 +137,15 @@ public class ReviewServiceImpl implements ReviewService {
         return reviewRepository.findByCourseId(courseId);
     }
 
-
     @Override
-    public PageResponse<ReviewGetListVM> getPageableReviews(int pageNum, int pageSize, String keyword, ReviewStatus status) {
+    public PageResponse<ReviewGetListVM> getPageableReviews(
+            int pageNum, int pageSize, String keyword, ReviewStatus status) {
         List<ReviewGetListVM> reviewVMS = new ArrayList<>();
         Pageable pageable = PageRequest.of(pageNum, pageSize);
         Specification<Review> spec = Specification.unrestricted();
 
         if (keyword != null && !keyword.isEmpty()) {
-            spec =  spec.and(ReviewSpecifications.contentContains(keyword));
+            spec = spec.and(ReviewSpecifications.contentContains(keyword));
         }
 
         if (status != null) {
@@ -160,14 +156,15 @@ public class ReviewServiceImpl implements ReviewService {
         for (Review review : reviews) {
             reviewVMS.add(ReviewGetListVM.fromModel(review));
         }
-        return new PageResponse<>(pageNum, pageSize, reviewPage.getTotalPages(), reviewPage.getTotalElements(), reviewVMS);
+        return new PageResponse<>(
+                pageNum, pageSize, reviewPage.getTotalPages(), reviewPage.getTotalElements(), reviewVMS);
     }
-
 
     @Override
     @Transactional
     public void updateStatusReview(ReviewStatusPostVM statusPostVM, Long reviewId) {
-        Review review = reviewRepository.findById(reviewId)
+        Review review = reviewRepository
+                .findById(reviewId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.REVIEW_NOT_FOUND, reviewId));
         boolean resubmittingOwnReview = statusPostVM.status() == ReviewStatus.UNDER_REVIEW
                 && review.getStudent().getEmail().equals(SecurityUtils.currentUserEmail());

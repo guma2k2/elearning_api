@@ -1,16 +1,25 @@
 package com.backend.elearning.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.util.MessageUtil;
 import com.backend.elearning.order.internal.CouponRepository;
 import com.backend.elearning.order.internal.CouponServiceImpl;
 import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.order.model.CouponPostVM;
 import com.backend.elearning.order.model.CouponVM;
-import com.backend.elearning.order.service.CouponService;
-import com.backend.elearning.common.exception.ApplicationException;
-
-import com.backend.elearning.course.internal.CategoryServiceImpl;
 import com.backend.elearning.order.model.Order;
-import com.backend.elearning.common.util.DateTimeUtils;
-import com.backend.elearning.common.util.MessageUtil;
+import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,15 +28,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.MessageSourceAccessor;
 import org.springframework.context.support.StaticMessageSource;
-
-import java.time.LocalDateTime;
-import java.util.Collections;
-import java.util.Locale;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class CouponServiceTest {
@@ -42,13 +42,11 @@ public class CouponServiceTest {
         couponService = new CouponServiceImpl(couponRepository);
 
         StaticMessageSource sms = new StaticMessageSource();
-        sms.addMessage("COUPON_CODE_DUPLICATED", Locale.ENGLISH,
-                "Coupon code {0} already exists");
+        sms.addMessage("COUPON_CODE_DUPLICATED", Locale.ENGLISH, "Coupon code {0} already exists");
 
         MessageUtil.setAccessor(new MessageSourceAccessor(sms, Locale.ENGLISH));
         LocaleContextHolder.setLocale(Locale.ENGLISH);
     }
-
 
     @Test
     void createCoupon_shouldReturnCouponVM_whenCouponIsCreatedSuccessfully() {
@@ -166,5 +164,4 @@ public class CouponServiceTest {
         assertThrows(ApplicationException.class, () -> couponService.deleteById(couponId));
         verify(couponRepository, never()).delete(coupon); // Ensure delete is not called
     }
-
 }

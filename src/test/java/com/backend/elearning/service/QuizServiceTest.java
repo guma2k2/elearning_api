@@ -1,16 +1,24 @@
 package com.backend.elearning.service;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.course.internal.QuizRepository;
 import com.backend.elearning.course.internal.QuizServiceImpl;
+import com.backend.elearning.course.internal.SectionRepository;
+import com.backend.elearning.course.model.Question;
 import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.QuizPostVM;
 import com.backend.elearning.course.model.QuizVM;
-import com.backend.elearning.course.service.QuizService;
-import com.backend.elearning.common.exception.ApplicationException;
-
-import com.backend.elearning.course.internal.LectureServiceImpl;
-import com.backend.elearning.course.model.Question;
 import com.backend.elearning.course.model.Section;
-import com.backend.elearning.course.internal.SectionRepository;
+import com.backend.elearning.course.service.QuizService;
+import java.util.Collections;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,15 +26,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.Collections;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 @ExtendWith(MockitoExtension.class)
-
 public class QuizServiceTest {
 
     @Mock
@@ -36,6 +36,7 @@ public class QuizServiceTest {
     private SectionRepository sectionRepository;
 
     private QuizService quizService;
+
     @BeforeEach
     void beforeEach() {
         quizService = new QuizServiceImpl(quizRepository, sectionRepository);

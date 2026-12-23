@@ -1,36 +1,39 @@
 package com.backend.elearning.service;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.util.MessageUtil;
+import com.backend.elearning.course.internal.CategoryRepository;
 import com.backend.elearning.course.internal.CourseRepository;
 import com.backend.elearning.course.internal.CourseServiceImpl;
+import com.backend.elearning.course.internal.LectureRepository;
+import com.backend.elearning.course.internal.QuizRepository;
+import com.backend.elearning.course.internal.TopicRepository;
+import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CoursePostVM;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.CourseVM;
 import com.backend.elearning.course.model.ELevel;
-import com.backend.elearning.course.service.CourseService;
-import com.backend.elearning.common.exception.ApplicationException;
-
-import com.backend.elearning.order.model.Cart;
-import com.backend.elearning.order.internal.CartRepository;
-import com.backend.elearning.course.model.Category;
-import com.backend.elearning.course.internal.CategoryRepository;
-import com.backend.elearning.learning.model.LearningCourse;
-import com.backend.elearning.learning.internal.LearningCourseRepository;
-import com.backend.elearning.learning.internal.LearningLectureRepository;
-import com.backend.elearning.learning.internal.LearningQuizRepository;
-import com.backend.elearning.course.internal.LectureRepository;
-import com.backend.elearning.order.model.OrderDetail;
-import com.backend.elearning.order.internal.OrderDetailRepository;
-import com.backend.elearning.course.internal.QuizRepository;
-import com.backend.elearning.review.service.ReviewService;
 import com.backend.elearning.course.model.Section;
-import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.course.model.Topic;
-import com.backend.elearning.course.internal.TopicRepository;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.identity.model.User;
-import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.service.UserService;
-import com.backend.elearning.common.util.MessageUtil;
 import jakarta.persistence.EntityManager;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -44,32 +47,27 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.util.Collections;
-import java.util.Locale;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 @ExtendWith(MockitoExtension.class)
- public class CourseServiceTest {
+public class CourseServiceTest {
 
     @Mock
     private CourseRepository courseRepository;
+
     @Mock
     private CategoryRepository categoryRepository;
+
     @Mock
     private TopicRepository topicRepository;
+
     @Mock
     private SectionService sectionService;
+
     @Mock
     private QuizRepository quizRepository;
+
     @Mock
-    private LectureRepository lectureRepository ;
+    private LectureRepository lectureRepository;
+
     @Mock
     private UserService userService;
 
@@ -86,101 +84,114 @@ import static org.mockito.Mockito.when;
 
     @BeforeEach
     void beforeEach() {
-        courseService = new CourseServiceImpl(entityManager, courseRepository, categoryRepository, topicRepository,
-                sectionService, quizRepository, lectureRepository, userService);
-       SecurityContextHolder.setContext(securityContext);
+        courseService = new CourseServiceImpl(
+                entityManager,
+                courseRepository,
+                categoryRepository,
+                topicRepository,
+                sectionService,
+                quizRepository,
+                lectureRepository,
+                userService);
+        SecurityContextHolder.setContext(securityContext);
 
         StaticMessageSource sms = new StaticMessageSource();
         sms.addMessage("CART_NOT_FOUND", Locale.ENGLISH, "Cart with id {0} not found");
 
-        sms.addMessage("STUDENT_NOT_FOUND", Locale.ENGLISH,
-                "Student with id {0} not found");
-        sms.addMessage("COURSE_TITLE_DUPLICATED", Locale.ENGLISH,
-                "Course {0} is duplicated");
-        sms.addMessage("COURSE_NOT_FOUND", Locale.ENGLISH,
-                "Course with id {0} not found");
+        sms.addMessage("STUDENT_NOT_FOUND", Locale.ENGLISH, "Student with id {0} not found");
+        sms.addMessage("COURSE_TITLE_DUPLICATED", Locale.ENGLISH, "Course {0} is duplicated");
+        sms.addMessage("COURSE_NOT_FOUND", Locale.ENGLISH, "Course with id {0} not found");
         MessageUtil.setAccessor(new MessageSourceAccessor(sms, Locale.ENGLISH));
         LocaleContextHolder.setLocale(Locale.ENGLISH);
-
     }
 
-   @Test
-   void givenValidCoursePostVM_whenCreateCourse_thenCourseShouldBeCreated() {
-      // Given
-      CoursePostVM coursePostVM = new CoursePostVM(
-              null, "Test Course", "Course Headline",
-              new String[]{"Objective 1", "Objective 2"},
-              new String[]{"Requirement 1"},
-              new String[]{"Target Audience 1"},
-              "Course Description", ELevel.AllLevel,
-              100000L, "image.png", false,
-              1, 1
-      );
-      String email = "test@example.com";
-      User user = User.builder()
-              .firstName("first name")
-              .lastName("last name")
-              .email(email)
-              .build();
-      Topic topic = Topic.builder().id(1).name("topic").build();
-      Category category = Category.builder().id(1).name("cat name").parent(null).build();
+    @Test
+    void givenValidCoursePostVM_whenCreateCourse_thenCourseShouldBeCreated() {
+        // Given
+        CoursePostVM coursePostVM = new CoursePostVM(
+                null,
+                "Test Course",
+                "Course Headline",
+                new String[] {"Objective 1", "Objective 2"},
+                new String[] {"Requirement 1"},
+                new String[] {"Target Audience 1"},
+                "Course Description",
+                ELevel.AllLevel,
+                100000L,
+                "image.png",
+                false,
+                1,
+                1);
+        String email = "test@example.com";
+        User user = User.builder()
+                .firstName("first name")
+                .lastName("last name")
+                .email(email)
+                .build();
+        Topic topic = Topic.builder().id(1).name("topic").build();
+        Category category =
+                Category.builder().id(1).name("cat name").parent(null).build();
 
+        Course course = Course.builder()
+                .id(1L)
+                .title("Test Course")
+                .slug("java-programming-basics")
+                .headline("Course Headline")
+                .objectives(new String[] {"Objective 1", "Objective 2"})
+                .requirements(new String[] {"Requirement 1"})
+                .targetAudiences(new String[] {"Target Audience 1"})
+                .description(coursePostVM.description())
+                .imageId(coursePostVM.image())
+                .level(ELevel.Beginner)
+                .free(true)
+                .status(CourseStatus.PUBLISHED)
+                .price(100000L)
+                .user(user) // Assuming `user` is a pre-existing User object
+                .topic(topic) // Assuming `topic` is a pre-existing Topic object
+                .category(category) // Assuming `category` is a pre-existing Category object
+                .build();
 
-      Course course = Course.builder()
-              .id(1L)
-              .title("Test Course")
-              .slug("java-programming-basics")
-              .headline("Course Headline")
-              .objectives(new String[]{"Objective 1", "Objective 2"})
-              .requirements(new String[]{"Requirement 1"})
-              .targetAudiences(new String[]{"Target Audience 1"})
-              .description(coursePostVM.description())
-              .imageId(coursePostVM.image())
-              .level(ELevel.Beginner)
-              .free(true)
-              .status(CourseStatus.PUBLISHED)
-              .price(100000L)
-              .user(user)  // Assuming `user` is a pre-existing User object
-              .topic(topic)  // Assuming `topic` is a pre-existing Topic object
-              .category(category)  // Assuming `category` is a pre-existing Category object
-              .build();
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        when(authentication.getName()).thenReturn(email);
+        given(courseRepository.countExistByTitle(coursePostVM.title(), null)).willReturn(0L);
+        given(categoryRepository.findById(coursePostVM.categoryId())).willReturn(Optional.of(new Category()));
+        given(topicRepository.findById(coursePostVM.topicId())).willReturn(Optional.of(new Topic()));
+        given(userService.getByEmail(anyString())).willReturn(user);
+        given(courseRepository.save(Mockito.any(Course.class))).willReturn(course);
 
-      when(securityContext.getAuthentication()).thenReturn(authentication);
-      when(authentication.getName()).thenReturn(email);
-      given(courseRepository.countExistByTitle(coursePostVM.title(), null)).willReturn(0L);
-      given(categoryRepository.findById(coursePostVM.categoryId())).willReturn(Optional.of(new Category()));
-      given(topicRepository.findById(coursePostVM.topicId())).willReturn(Optional.of(new Topic()));
-      given(userService.getByEmail(anyString())).willReturn(user);
-      given(courseRepository.save(Mockito.any(Course.class))).willReturn(course);
+        // When
+        CourseVM courseVM = courseService.create(coursePostVM);
 
-      // When
-      CourseVM courseVM = courseService.create(coursePostVM);
+        // Then
+        assertNotNull(courseVM);
+        assertEquals("Test Course", courseVM.title());
+    }
 
-      // Then
-      assertNotNull(courseVM);
-      assertEquals("Test Course", courseVM.title());
-   }
+    @Test
+    void givenCoursePostVMWithExistingTitle_whenCreateCourse_thenThrowDuplicateException() {
+        // Given
+        CoursePostVM coursePostVM = new CoursePostVM(
+                null,
+                "Existing Course",
+                "Course Headline",
+                new String[] {"Objective 1", "Objective 2"},
+                new String[] {"Requirement 1"},
+                new String[] {"Target Audience 1"},
+                "Course Description",
+                ELevel.Beginner,
+                100L,
+                "image.png",
+                false,
+                1,
+                1);
+        String email = "test@example.com";
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        when(authentication.getName()).thenReturn(email);
+        given(courseRepository.countExistByTitle(coursePostVM.title(), null)).willReturn(1L);
 
-   @Test
-   void givenCoursePostVMWithExistingTitle_whenCreateCourse_thenThrowDuplicateException() {
-      // Given
-      CoursePostVM coursePostVM = new CoursePostVM(
-              null, "Existing Course", "Course Headline",
-              new String[]{"Objective 1", "Objective 2"},
-              new String[]{"Requirement 1"},
-              new String[]{"Target Audience 1"},
-              "Course Description", ELevel.Beginner,
-              100L, "image.png", false,
-              1, 1
-      );
-      String email = "test@example.com";
-      when(securityContext.getAuthentication()).thenReturn(authentication);
-      when(authentication.getName()).thenReturn(email);
-      given(courseRepository.countExistByTitle(coursePostVM.title(), null)).willReturn(1L);
-
-      // When/Then
-      assertThrows(ApplicationException.class, () -> courseService.create(coursePostVM));
-   }
+        // When/Then
+        assertThrows(ApplicationException.class, () -> courseService.create(coursePostVM));
+    }
 
     @Test
     void testUpdateCourse_Success() {
@@ -221,17 +232,16 @@ import static org.mockito.Mockito.when;
                 courseId,
                 "New Title",
                 "New Headline",
-                new String[]{"Objective 1", "Objective 2"},
-                new String[]{"Requirement 1"},
-                new String[]{"Target Audience 1"},
+                new String[] {"Objective 1", "Objective 2"},
+                new String[] {"Requirement 1"},
+                new String[] {"Target Audience 1"},
                 "New Description",
                 ELevel.AllLevel,
                 300L,
                 "new-image.png",
                 false,
                 2,
-                3
-        );
+                3);
 
         when(courseRepository.findByIdReturnSections(courseId)).thenReturn(Optional.of(oldCourse));
         when(courseRepository.countExistByTitle(coursePutVM.title(), courseId)).thenReturn(0L);
@@ -258,7 +268,6 @@ import static org.mockito.Mockito.when;
         verify(topicRepository).findById(coursePutVM.topicId());
         verify(courseRepository).save(oldCourse);
     }
-
 
     @Test
     void delete_shouldThrowBadRequestException_whenCourseHasSections() {

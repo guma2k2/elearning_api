@@ -1,17 +1,30 @@
 package com.backend.elearning.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.util.MessageUtil;
+import com.backend.elearning.course.internal.CategoryRepository;
+import com.backend.elearning.course.internal.CourseRepository;
 import com.backend.elearning.course.internal.TopicRepository;
 import com.backend.elearning.course.internal.TopicServiceImpl;
+import com.backend.elearning.course.model.Category;
+import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.Topic;
 import com.backend.elearning.course.model.TopicPostVM;
 import com.backend.elearning.course.model.TopicVM;
 import com.backend.elearning.course.service.TopicService;
-import com.backend.elearning.common.exception.ApplicationException;
-
-import com.backend.elearning.course.model.Category;
-import com.backend.elearning.course.internal.CategoryRepository;
-import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.internal.CourseRepository;
-import com.backend.elearning.common.util.MessageUtil;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,15 +33,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.MessageSourceAccessor;
 import org.springframework.context.support.StaticMessageSource;
-
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.Set;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class TopicServiceTest {
@@ -40,7 +44,7 @@ public class TopicServiceTest {
     private CategoryRepository categoryRepository;
 
     @Mock
-    private CourseRepository courseRepository ;
+    private CourseRepository courseRepository;
 
     private TopicService topicService;
 
@@ -51,24 +55,22 @@ public class TopicServiceTest {
         StaticMessageSource sms = new StaticMessageSource();
         sms.addMessage("TOPIC_NAME_DUPLICATED", Locale.ENGLISH, "Topic with name {0} is duplicated");
 
-        sms.addMessage("TOPIC_NOT_FOUND", Locale.ENGLISH,
-                "Topic {0} is not found");
+        sms.addMessage("TOPIC_NOT_FOUND", Locale.ENGLISH, "Topic {0} is not found");
 
         MessageUtil.setAccessor(new MessageSourceAccessor(sms, Locale.ENGLISH));
         LocaleContextHolder.setLocale(Locale.ENGLISH);
     }
 
-
-    public TopicPostVM mockTopicPostVm () {
+    public TopicPostVM mockTopicPostVm() {
         String categoryName = "NonExistedCategory";
 
-        return new TopicPostVM(null,"NewTopic", "Description", true, List.of(categoryName));
+        return new TopicPostVM(null, "NewTopic", "Description", true, List.of(categoryName));
     }
 
     @Test
     void create_shouldCreateTopic_whenNoDuplicatesAndNoCategories() {
         // given
-        TopicPostVM topicPostVM = new TopicPostVM(null,"NewTopic", "Description", true, List.of());
+        TopicPostVM topicPostVM = new TopicPostVM(null, "NewTopic", "Description", true, List.of());
         when(topicRepository.countByNameAndId(topicPostVM.name(), null)).thenReturn(0L);
 
         // when
@@ -86,7 +88,7 @@ public class TopicServiceTest {
     void create_shouldCreateTopicAndAssociateCategories_whenNoDuplicatesAndCategoriesProvided() {
         // given
         String categoryName = "Category1";
-        TopicPostVM topicPostVM = new TopicPostVM(null,"NewTopic", "Description", true, List.of(categoryName));
+        TopicPostVM topicPostVM = new TopicPostVM(null, "NewTopic", "Description", true, List.of(categoryName));
         when(topicRepository.countByNameAndId(topicPostVM.name(), null)).thenReturn(0L);
 
         Category category = new Category();
@@ -132,18 +134,19 @@ public class TopicServiceTest {
         verify(topicRepository, never()).save(any(Topic.class));
     }
 
-
     @Test
     void update_shouldUpdateTopic_whenNoDuplicateAndValidCategories() {
         // given
         Integer topicId = 1;
-        TopicPostVM topicPostVM = new TopicPostVM(null,"UpdatedTopic", "UpdatedDescription", true, List.of("Category1", "Category2"));
+        TopicPostVM topicPostVM =
+                new TopicPostVM(null, "UpdatedTopic", "UpdatedDescription", true, List.of("Category1", "Category2"));
         Topic existingTopic = new Topic();
         existingTopic.setId(topicId);
 
         when(topicRepository.countByNameAndId(topicPostVM.name(), topicId)).thenReturn(0L);
         when(topicRepository.findById(topicId)).thenReturn(Optional.of(existingTopic));
-        when(categoryRepository.findAllByNameIn(topicPostVM.categories())).thenReturn(Set.of(new Category(), new Category()));
+        when(categoryRepository.findAllByNameIn(topicPostVM.categories()))
+                .thenReturn(Set.of(new Category(), new Category()));
 
         // when
         topicService.update(topicPostVM, topicId);
@@ -160,7 +163,7 @@ public class TopicServiceTest {
     void update_shouldThrowDuplicateException_whenDuplicateTopicNameExists() {
         // given
         Integer topicId = 1;
-        TopicPostVM topicPostVM = new TopicPostVM(null,"ExistingTopic", "Description", true, List.of());
+        TopicPostVM topicPostVM = new TopicPostVM(null, "ExistingTopic", "Description", true, List.of());
 
         when(topicRepository.countByNameAndId(topicPostVM.name(), topicId)).thenReturn(1L);
 
@@ -174,7 +177,7 @@ public class TopicServiceTest {
     void update_shouldThrowNotFoundException_whenTopicDoesNotExist() {
         // given
         Integer topicId = 1;
-        TopicPostVM topicPostVM = new TopicPostVM(null,"NewTopic", "Description", true, List.of());
+        TopicPostVM topicPostVM = new TopicPostVM(null, "NewTopic", "Description", true, List.of());
 
         when(topicRepository.findById(topicId)).thenReturn(Optional.empty());
 
@@ -183,7 +186,6 @@ public class TopicServiceTest {
 
         verify(topicRepository, never()).save(any(Topic.class));
     }
-
 
     @Test
     void delete_shouldDeleteTopic_whenNoCategoriesOrCoursesExist() {

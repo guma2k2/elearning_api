@@ -1,8 +1,11 @@
 package com.backend.elearning.repository;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.model.Student;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,10 +14,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @DataJpaTest
 @Import({TestConfig.class})
@@ -41,7 +40,6 @@ public class StudentRepositoryTest {
                 .firstName("Jane")
                 .lastName("Smith")
                 .password("1234567")
-
                 .build();
 
         Student student3 = Student.builder()
@@ -86,7 +84,7 @@ public class StudentRepositoryTest {
     void testCountByExistedEmail_WithExistingEmailAndNoId() {
         // Given
         String email = "john.doe@example.com";
-        Long id = null;  // Checking for existence without ID constraint
+        Long id = null; // Checking for existence without ID constraint
 
         // When
         Long count = studentRepository.countByExistedEmail(email, id);
@@ -95,13 +93,11 @@ public class StudentRepositoryTest {
         assertEquals(1, count, "There should be 1 student with the email 'john.doe@example.com'");
     }
 
-
-
     @Test
     void testCountByExistedEmail_WithNonExistingEmail() {
         // Given
         String email = "nonexistent@example.com";
-        Long id = null;  // Checking for non-existing email
+        Long id = null; // Checking for non-existing email
 
         // When
         Long count = studentRepository.countByExistedEmail(email, id);

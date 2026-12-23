@@ -1,10 +1,8 @@
 package com.backend.elearning.common.util;
 
-import javax.swing.text.DateFormatter;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 
 public class DateTimeUtils {
 
@@ -14,17 +12,16 @@ public class DateTimeUtils {
     public static final String PATTERN_NORMAL = "yyyy-MM-dd HH:mm:ss";
     public static final String PATTERN_STRING = "dd/MM/yyyy HH:mm:ss";
 
-    public static final String MONTH_YEAR= "tháng %s năm %s";
+    public static final String MONTH_YEAR = "tháng %s năm %s";
 
     public static final String PAYMENT_TYPE = "PAYMENT";
     public static final String NORMAL_TYPE = "NORMAL";
 
-
     public static LocalDateTime convertStringToLocalDateTime(String localDateTimeString, String type) {
         String pattern = "";
-        if (type.equals(PAYMENT_TYPE)){
+        if (type.equals(PAYMENT_TYPE)) {
             pattern = PATTERN_PAYMENT;
-        }else if (type.equals(NORMAL_TYPE)) {
+        } else if (type.equals(NORMAL_TYPE)) {
             pattern = PATTERN_NORMAL;
         }
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern);
@@ -32,7 +29,7 @@ public class DateTimeUtils {
         return localDateTime;
     }
 
-    public static LocalDate convertToLocalDateByString (String date) {
+    public static LocalDate convertToLocalDateByString(String date) {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
         // Convert String to LocalDate
@@ -41,12 +38,11 @@ public class DateTimeUtils {
     }
 
     public static String convertLocalDateTimeToMonthYearText(LocalDateTime localDateTime) {
-        int month = localDateTime.getMonthValue() ;
-        int year = localDateTime.getYear() ;
+        int month = localDateTime.getMonthValue();
+        int year = localDateTime.getYear();
         String formattedDate = String.format(MONTH_YEAR, month, year);
         return formattedDate;
     }
-
 
     public static String convertLocalDateTimeToString(LocalDateTime localDateTime) {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern(PATTERN_STRING);

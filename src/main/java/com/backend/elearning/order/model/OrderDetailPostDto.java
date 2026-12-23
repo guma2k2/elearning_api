@@ -1,4 +1,3 @@
 package com.backend.elearning.order.model;
 
-public record OrderDetailPostDto (Long courseId) {
-}
+public record OrderDetailPostDto(Long courseId) {}

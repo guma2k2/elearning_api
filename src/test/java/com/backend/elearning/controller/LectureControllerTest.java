@@ -1,40 +1,38 @@
 package com.backend.elearning.controller;
-import com.backend.elearning.course.controller.LectureController;
-import com.backend.elearning.course.model.Lecture;
-import com.backend.elearning.course.model.LecturePostVM;
-import com.backend.elearning.course.model.LectureVm;
-import com.backend.elearning.course.service.LectureService;
-
-import com.backend.elearning.course.model.ECurriculumType;
-import com.backend.elearning.course.model.Section;
-import com.backend.elearning.common.security.JWTUtil;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import tools.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
-import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.course.controller.LectureController;
+import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.LecturePostVM;
+import com.backend.elearning.course.model.LectureVm;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.service.LectureService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = LectureController.class,
-        excludeAutoConfiguration = {
-                UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class
-        }
-)
+        excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class LectureControllerTest {
     @MockitoBean
     private JWTUtil jwtUtil;
@@ -56,12 +54,12 @@ public class LectureControllerTest {
         // Given
         Section section = new Section(); // Mock or create a Section instance
         section.setId(1L); // Set section ID
-        LecturePostVM lecturePostVM = new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "video.mp4", section.getId());
+        LecturePostVM lecturePostVM =
+                new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "video.mp4", section.getId());
         Lecture lecture = new Lecture(lecturePostVM, section);
         LectureVm lectureVm = new LectureVm(lecture);
 
         when(lectureService.create(any(LecturePostVM.class))).thenReturn(lectureVm);
-
 
         // When & Then
         mockMvc.perform(post("/api/v1/admin/lectures")
@@ -78,7 +76,14 @@ public class LectureControllerTest {
         Long lectureId = 1L;
         Section section = new Section();
         section.setId(2L); // Set a different section ID
-        LecturePostVM lecturePutVM = new LecturePostVM(lectureId, "Updated Lecture Title", 2.0f, "Updated Lecture Details", 90, "updated_video.mp4", section.getId());
+        LecturePostVM lecturePutVM = new LecturePostVM(
+                lectureId,
+                "Updated Lecture Title",
+                2.0f,
+                "Updated Lecture Details",
+                90,
+                "updated_video.mp4",
+                section.getId());
         Lecture lecture = new Lecture(lecturePutVM, section);
         LectureVm lectureVm = new LectureVm(lecture);
 
@@ -100,8 +105,6 @@ public class LectureControllerTest {
         doNothing().when(lectureService).delete(lectureId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/lectures/{id}", lectureId))
-                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/lectures/{id}", lectureId)).andExpect(status().isOk());
     }
-
 }

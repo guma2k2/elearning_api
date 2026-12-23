@@ -1,10 +1,6 @@
 package com.backend.elearning.course.model;
 
-public record CourseAssignPromotion(
-        Long id,
-        String title,
-        boolean assigned
-) {
+public record CourseAssignPromotion(Long id, String title, boolean assigned) {
 
     public static CourseAssignPromotion fromModel(Course course, boolean assigned) {
         return new CourseAssignPromotion(course.getId(), course.getTitle(), assigned);

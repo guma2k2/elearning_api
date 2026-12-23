@@ -10,6 +10,10 @@ import com.backend.elearning.media.model.Media;
 import com.backend.elearning.media.model.PresignedUploadPostVM;
 import com.backend.elearning.media.model.PresignedUploadVM;
 import com.backend.elearning.media.service.MediaService;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Locale;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -17,11 +21,6 @@ import org.springframework.util.unit.DataSize;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.util.Locale;
-import java.util.UUID;
 
 @Service
 public class MediaServiceImpl implements MediaService {
@@ -31,8 +30,11 @@ public class MediaServiceImpl implements MediaService {
     private final RateLimiter rateLimiter;
     private final DataSize maxFileSize;
 
-    public MediaServiceImpl(MediaStorage mediaStorage, RestClient restClient, RateLimiter rateLimiter,
-                            @Value("${spring.servlet.multipart.max-file-size}") DataSize maxFileSize) {
+    public MediaServiceImpl(
+            MediaStorage mediaStorage,
+            RestClient restClient,
+            RateLimiter rateLimiter,
+            @Value("${spring.servlet.multipart.max-file-size}") DataSize maxFileSize) {
         this.mediaStorage = mediaStorage;
         this.restClient = restClient;
         this.rateLimiter = rateLimiter;
@@ -55,7 +57,8 @@ public class MediaServiceImpl implements MediaService {
         if (request.contentLength() > maxFileSize.toBytes()) {
             throw new ApplicationException(ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED);
         }
-        return mediaStorage.presignUpload(UUID.randomUUID().toString(), mediaType, contentType, request.contentLength());
+        return mediaStorage.presignUpload(
+                UUID.randomUUID().toString(), mediaType, contentType, request.contentLength());
     }
 
     @Override
@@ -72,10 +75,7 @@ public class MediaServiceImpl implements MediaService {
     public byte[] downloadFile(String fileUrl) {
         URI uri = checkDownloadUrl(fileUrl);
         try {
-            return restClient.get()
-                    .uri(uri)
-                    .retrieve()
-                    .body(byte[].class);
+            return restClient.get().uri(uri).retrieve().body(byte[].class);
         } catch (RestClientException e) {
             throw new ApplicationException(ErrorCode.MEDIA_UPLOAD_FAILED, e.getMessage());
         }
@@ -86,12 +86,15 @@ public class MediaServiceImpl implements MediaService {
                 ? declaredContentType.split(";")[0].trim().toLowerCase(Locale.ROOT)
                 : MediaConstant.DEFAULT_CONTENT_TYPE;
         // SVG images can carry scripts.
-        boolean allowed = MediaConstant.CONTENT_TYPE_PATTERN.matcher(contentType).matches() && switch (type) {
-            case IMAGE -> contentType.startsWith(MediaConstant.IMAGE_CONTENT_TYPE_PREFIX)
-                    && !contentType.startsWith(MediaConstant.SVG_CONTENT_TYPE_PREFIX);
-            case VIDEO -> contentType.startsWith(MediaConstant.VIDEO_CONTENT_TYPE_PREFIX);
-            case FILE -> true;
-        };
+        boolean allowed =
+                MediaConstant.CONTENT_TYPE_PATTERN.matcher(contentType).matches()
+                        && switch (type) {
+                            case IMAGE ->
+                                contentType.startsWith(MediaConstant.IMAGE_CONTENT_TYPE_PREFIX)
+                                        && !contentType.startsWith(MediaConstant.SVG_CONTENT_TYPE_PREFIX);
+                            case VIDEO -> contentType.startsWith(MediaConstant.VIDEO_CONTENT_TYPE_PREFIX);
+                            case FILE -> true;
+                        };
         if (!allowed) {
             throw new ApplicationException(ErrorCode.MEDIA_TYPE_NOT_ALLOWED, contentType);
         }

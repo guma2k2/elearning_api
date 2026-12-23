@@ -1,8 +1,9 @@
 package com.backend.elearning.order.internal;
+
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
-
-import com.backend.elearning.course.model.Category;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,11 +11,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
@@ -29,102 +25,95 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Query("""
             select o
-            from Order o 
-            left join fetch o.student s 
+            from Order o
+            left join fetch o.student s
             left join fetch o.coupon c
-            left join fetch o.orderDetails 
+            left join fetch o.orderDetails
             where s.email =:email
-            order by o.createdAt desc 
+            order by o.createdAt desc
         """)
-    List<Order> findAllByStudent(@Param("email")String email);
+    List<Order> findAllByStudent(@Param("email") String email);
 
     @Query("""
             select o
-            from Order o 
-            left join fetch o.student s 
+            from Order o
+            left join fetch o.student s
             left join fetch o.coupon c
-            left join fetch o.orderDetails 
+            left join fetch o.orderDetails
             where s.email =:email and o.status = :status
         """)
-    List<Order> findAllByStudentAndStatus(@Param("email")String email,
-                                          @Param("status") EOrderStatus status);
+    List<Order> findAllByStudentAndStatus(@Param("email") String email, @Param("status") EOrderStatus status);
 
     @Query("""
             select o
-            from Order o 
-            left join fetch o.student s 
+            from Order o
+            left join fetch o.student s
             left join fetch o.coupon c
-            left join fetch o.orderDetails 
+            left join fetch o.orderDetails
             where o.id = :id
         """)
-    Optional<Order> findByIdCustom(@Param("id")Long orderId);
+    Optional<Order> findByIdCustom(@Param("id") Long orderId);
 
     @Query("""
             select o
-            from Order o 
-            left join fetch o.student s 
-            left join fetch o.coupon 
-            left join fetch o.orderDetails 
+            from Order o
+            left join fetch o.student s
+            left join fetch o.coupon
+            left join fetch o.orderDetails
         """)
     Page<Order> findAllCustom(Pageable pageable);
 
     @Query("""
             select o
-            from Order o 
-            left join fetch o.student s 
-            left join fetch o.coupon 
-            left join fetch o.orderDetails 
+            from Order o
+            left join fetch o.student s
+            left join fetch o.coupon
+            left join fetch o.orderDetails
             where o.id = :orderId
             and (:date IS NULL or DATE(o.createdAt) = DATE(:date))
         """)
-    Page<Order> findAllCustomWithId(Pageable pageable, @Param("orderId") Long orderId,
-                                    @Param("date")String date);
-
-
+    Page<Order> findAllCustomWithId(Pageable pageable, @Param("orderId") Long orderId, @Param("date") String date);
 
     @Query("""
             select o
-            from Order o 
-            left join fetch o.student s 
-            left join fetch o.coupon 
-            left join fetch o.orderDetails 
-            where o.status = :status 
+            from Order o
+            left join fetch o.student s
+            left join fetch o.coupon
+            left join fetch o.orderDetails
+            where o.status = :status
             and (:date IS NULL or DATE(o.createdAt) = DATE(:date))
         """)
-    Page<Order> findAllCustomWithStatus(Pageable pageable, @Param("status") EOrderStatus status,
-                                        @Param("date")String date);
-
+    Page<Order> findAllCustomWithStatus(
+            Pageable pageable, @Param("status") EOrderStatus status, @Param("date") String date);
 
     @Query("""
             select o
-            from Order o 
-            left join fetch o.student s 
-            left join fetch o.coupon 
-            left join fetch o.orderDetails 
+            from Order o
+            left join fetch o.student s
+            left join fetch o.coupon
+            left join fetch o.orderDetails
             where o.status = :status and o.id = :orderId
             and (:date IS NULL or DATE(o.createdAt) = DATE(:date))
         """)
-    Page<Order> findAllCustomWithStatusAndId(Pageable pageable,
-                                             @Param("status") EOrderStatus status,
-                                             @Param("orderId") Long orderId,
-                                             @Param("date")String date
-
-    );
-
+    Page<Order> findAllCustomWithStatusAndId(
+            Pageable pageable,
+            @Param("status") EOrderStatus status,
+            @Param("orderId") Long orderId,
+            @Param("date") String date);
 
     @Query("""
         select count(1)
-        from Order 
+        from Order
     """)
     long findTotalOrders();
 
     @Query("""
             select o
-            from Order o 
-            left join fetch o.student s 
-            left join fetch o.coupon 
-            left join fetch o.orderDetails 
+            from Order o
+            left join fetch o.student s
+            left join fetch o.coupon
+            left join fetch o.orderDetails
             where (:date IS NULL or DATE(o.createdAt) = DATE(:date))
         """)
-    Page<Order> findAllCustomAndDate(Pageable pageable, @Param("date")String date);
+    Page<Order> findAllCustomAndDate(Pageable pageable, @Param("date") String date);
 }

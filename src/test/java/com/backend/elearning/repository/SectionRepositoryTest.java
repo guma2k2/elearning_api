@@ -1,24 +1,23 @@
 package com.backend.elearning.repository;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.backend.elearning.TestConfig;
-import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.internal.LectureRepository;
-import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.internal.QuizRepository;
-import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.internal.SectionRepository;
+import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.Quiz;
+import com.backend.elearning.course.model.Section;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
 @Import({TestConfig.class})
@@ -40,33 +39,19 @@ public class SectionRepositoryTest {
         quizRepository.deleteAll();
 
         // Setting up test data
-        Section section1 = Section.builder()
-                .title("Section 1")
-                .build();
+        Section section1 = Section.builder().title("Section 1").build();
 
-        Section section2 = Section.builder()
-                .title("Section 2")
-                .build();
+        Section section2 = Section.builder().title("Section 2").build();
 
-        Lecture lecture1 = Lecture.builder()
-                .title("Lecture 1")
-                .section(section1)
-                .build();
+        Lecture lecture1 =
+                Lecture.builder().title("Lecture 1").section(section1).build();
 
-        Lecture lecture2 = Lecture.builder()
-                .title("Lecture 2")
-                .section(section1)
-                .build();
+        Lecture lecture2 =
+                Lecture.builder().title("Lecture 2").section(section1).build();
 
-        Quiz quiz1 = Quiz.builder()
-                .title("Quiz 1")
-                .section(section2)
-                .build();
+        Quiz quiz1 = Quiz.builder().title("Quiz 1").section(section2).build();
 
-        Quiz quiz2 = Quiz.builder()
-                .title("Quiz 2")
-                .section(section2)
-                .build();
+        Quiz quiz2 = Quiz.builder().title("Quiz 2").section(section2).build();
 
         sectionRepository.saveAll(List.of(section1, section2));
         lectureRepository.saveAll(List.of(lecture1, lecture2));
@@ -96,7 +81,7 @@ public class SectionRepositoryTest {
     @Test
     void testFindByIdLectures_WithNonExistingId() {
         // Given
-        Long id = 999L;  // Non-existing ID
+        Long id = 999L; // Non-existing ID
 
         // When
         Optional<Section> result = sectionRepository.findByIdLectures(id);
@@ -122,7 +107,7 @@ public class SectionRepositoryTest {
     @Test
     void testFindByIdQuizzes_WithNonExistingSection() {
         // Given
-        Section section = Section.builder().id(999L).build();  // Non-existing section
+        Section section = Section.builder().id(999L).build(); // Non-existing section
 
         // When
         Optional<Section> result = sectionRepository.findByIdQuizzes(section);

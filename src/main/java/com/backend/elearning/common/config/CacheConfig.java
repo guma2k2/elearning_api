@@ -27,7 +27,8 @@ public class CacheConfig implements CachingConfigurer {
     // Clearing a cache must finish before the write returns, and SCAN does not block Redis as KEYS does.
     @Bean
     public RedisCacheManagerBuilderCustomizer cacheWriterCustomizer(RedisConnectionFactory connectionFactory) {
-        return builder -> builder.cacheWriter(RedisCacheWriter.create(connectionFactory,
+        return builder -> builder.cacheWriter(RedisCacheWriter.create(
+                connectionFactory,
                 writer -> writer.immediateWrites().batchStrategy(BatchStrategies.scan(SCAN_BATCH_SIZE))));
     }
 }

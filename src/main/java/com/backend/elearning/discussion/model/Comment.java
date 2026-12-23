@@ -1,4 +1,3 @@
 package com.backend.elearning.discussion.model;
 
-public class Comment {
-}
+public class Comment {}

@@ -14,11 +14,13 @@ public enum ErrorCode {
     INVALID_EMAIL("invalid_email", "Invalid email"),
     INVALID_CODE("invalid_code", "Invalid verification code"),
     CODE_EXPIRED("code_expired", "Verification code has expired"),
-    ACCOUNT_NOT_VERIFIED("account_not_verified", "Your account is registered but you have to verify account by checking email"),
+    ACCOUNT_NOT_VERIFIED(
+            "account_not_verified", "Your account is registered but you have to verify account by checking email"),
     ACCOUNT_ALREADY_VERIFIED("account_already_verified", "Account is already verified"),
     ACCOUNT_DISABLED("account_disabled", "This account has been deactivated"),
     INVALID_PROVIDER("invalid_provider", "Login with %s is not available"),
-    INVALID_OAUTH_STATE("invalid_oauth_state", "This login has expired or was started in another browser. Please try again"),
+    INVALID_OAUTH_STATE(
+            "invalid_oauth_state", "This login has expired or was started in another browser. Please try again"),
     SOCIAL_LOGIN_FAILED("social_login_failed", "Login with %s failed. Please try again"),
     OAUTH_EMAIL_NOT_VERIFIED("oauth_email_not_verified", "Your %s account has no verified email"),
     STAFF_PASSWORD_LOGIN_REQUIRED("staff_password_login_required", "Please log in with your email and password"),
@@ -82,7 +84,8 @@ public enum ErrorCode {
     MEDIA_UPLOAD_FAILED("media_upload_failed", "Media operation failed: %s"),
     MEDIA_TYPE_NOT_ALLOWED("media_type_not_allowed", "File type %s is not allowed"),
     MEDIA_URL_NOT_ALLOWED("media_url_not_allowed", "This file address is not allowed"),
-    PRESIGNED_UPLOAD_NOT_SUPPORTED("presigned_upload_not_supported", "Direct upload is not available with the current storage"),
+    PRESIGNED_UPLOAD_NOT_SUPPORTED(
+            "presigned_upload_not_supported", "Direct upload is not available with the current storage"),
     MAIL_SEND_FAILED("mail_send_failed", "Failed to send email: %s"),
     EXPORT_FAILED("export_failed", "Failed to export data: %s"),
     INVALID_MONTH("invalid_month", "Month must be between 1 and 12"),

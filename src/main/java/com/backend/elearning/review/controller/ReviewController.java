@@ -1,21 +1,25 @@
 package com.backend.elearning.review.controller;
+
+import com.backend.elearning.common.constant.Constants;
+import com.backend.elearning.common.response.ApiResponse;
+import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.review.model.PageableDataReview;
-import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewGetListVM;
 import com.backend.elearning.review.model.ReviewPostVM;
 import com.backend.elearning.review.model.ReviewStatus;
 import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
 import com.backend.elearning.review.service.ReviewService;
-import com.backend.elearning.common.response.ApiResponse;
-
-import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.order.model.CouponVM;
-import com.backend.elearning.common.constant.Constants;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -28,51 +32,57 @@ public class ReviewController {
     }
 
     @PostMapping("/reviews")
-    public ResponseEntity<ApiResponse<ReviewVM>> createReview(@Valid @RequestBody ReviewPostVM reviewPostVM){
+    public ResponseEntity<ApiResponse<ReviewVM>> createReview(@Valid @RequestBody ReviewPostVM reviewPostVM) {
         ReviewVM review = reviewService.createReviewForProduct(reviewPostVM);
         return ResponseEntity.ok(ApiResponse.success(review));
     }
 
-
     @PutMapping("/reviews/{id}")
     public ResponseEntity<ApiResponse<ReviewVM>> updateReview(
-            @Valid @RequestBody ReviewPostVM reviewPostVM,
-            @PathVariable("id") Long reviewId
-    ){
+            @Valid @RequestBody ReviewPostVM reviewPostVM, @PathVariable("id") Long reviewId) {
         ReviewVM updatedReview = reviewService.updateReview(reviewPostVM, reviewId);
         return ResponseEntity.ok(ApiResponse.success(updatedReview));
     }
 
     @GetMapping("/admin/reviews/paging")
-    public ResponseEntity<ApiResponse<PageResponse<ReviewGetListVM>>> getPageableCategory (
+    public ResponseEntity<ApiResponse<PageResponse<ReviewGetListVM>>> getPageableCategory(
             @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
             @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
             @RequestParam(value = "keyword", required = false) String keyword,
-            @RequestParam(value = "status", required = false) ReviewStatus status
+            @RequestParam(value = "status", required = false) ReviewStatus status) {
 
-    ) {
-        PageResponse<ReviewGetListVM> pageableReviews = reviewService.getPageableReviews(pageNum, pageSize, keyword, status);
+        PageResponse<ReviewGetListVM> pageableReviews =
+                reviewService.getPageableReviews(pageNum, pageSize, keyword, status);
         return ResponseEntity.ok(ApiResponse.success(pageableReviews));
     }
 
-
     @PutMapping("/admin/reviews/{id}/status")
-    public ResponseEntity<ApiResponse<Void>> updateReview(@RequestBody ReviewStatusPostVM reviewStatusPostVM, @PathVariable("id") Long reviewId){
+    public ResponseEntity<ApiResponse<Void>> updateReview(
+            @RequestBody ReviewStatusPostVM reviewStatusPostVM, @PathVariable("id") Long reviewId) {
         reviewService.updateStatusReview(reviewStatusPostVM, reviewId);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }
 
-
     @GetMapping("/reviews/search/{courseId}")
     public ResponseEntity<ApiResponse<PageableDataReview<ReviewVM>>> getByBaseProductId(
             @PathVariable("courseId") Long courseId,
-            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER, required = false) int pageNum,
-            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE_REVIEW, required = false) int pageSize,
+            @RequestParam(
+                            value = "pageNum",
+                            defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER,
+                            required = false)
+                    int pageNum,
+            @RequestParam(
+                            value = "pageSize",
+                            defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE_REVIEW,
+                            required = false)
+                    int pageSize,
             @RequestParam(value = "ratingStar", required = false) Integer ratingStar,
-            @RequestParam(value = "sortDir", defaultValue = Constants.PageableConstant.DEFAULT_SORT_DIR, required = false) String sortDir
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(reviewService.getByMultiQuery(courseId, pageNum, pageSize, ratingStar,sortDir)));
+            @RequestParam(
+                            value = "sortDir",
+                            defaultValue = Constants.PageableConstant.DEFAULT_SORT_DIR,
+                            required = false)
+                    String sortDir) {
+        return ResponseEntity.ok(
+                ApiResponse.success(reviewService.getByMultiQuery(courseId, pageNum, pageSize, ratingStar, sortDir)));
     }
-
-
 }

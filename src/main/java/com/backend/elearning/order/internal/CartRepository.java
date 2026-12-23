@@ -1,21 +1,19 @@
 package com.backend.elearning.order.internal;
-import com.backend.elearning.order.model.Cart;
 
+import com.backend.elearning.order.model.Cart;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
-import java.util.Optional;
-
 @Repository
 public interface CartRepository extends JpaRepository<Cart, Long> {
 
-
     @Query("""
-            select c 
+            select c
             from Cart c
             left join fetch c.student u
             left join fetch c.course co
@@ -23,9 +21,8 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
             """)
     Optional<Cart> findByEmailAndCourseId(@Param("courseId") Long courseId, @Param("email") String email);
 
-
     @Query("""
-            select c 
+            select c
             from Cart c
             left join fetch c.student u
             left join fetch c.course co
@@ -34,7 +31,7 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
     List<Cart> findByUserEmail(@Param("email") String email);
 
     @Query("""
-            select c 
+            select c
             from Cart c
             left join fetch c.student u
             left join fetch c.course co
@@ -42,23 +39,19 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
             """)
     List<Cart> findByUserEmailWithBuyLater(@Param("email") String email);
 
-
     @Modifying
     @Query("""
         update Cart c
         set c.buyLater = :buyLater
         where c.id = :cartId
     """)
-    void updateCartBuyLater(@Param("buyLater") boolean buyLater,
-                            @Param("cartId") Long cartId);
-
+    void updateCartBuyLater(@Param("buyLater") boolean buyLater, @Param("cartId") Long cartId);
 
     @Query("""
-        select c 
-        from Cart c 
+        select c
+        from Cart c
         join c.course co
         where co.id = :courseId
     """)
     List<Cart> findByCourseId(@Param("courseId") Long courseId);
-
 }

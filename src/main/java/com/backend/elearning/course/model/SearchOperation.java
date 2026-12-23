@@ -1,9 +1,14 @@
 package com.backend.elearning.course.model;
 
 public enum SearchOperation {
-
-    EQUALITY, NEGATION, GREATER_THAN, LESS_THAN, LIKE, STARTS_WITH, ENDS_WITH, CONTAINS;
-
+    EQUALITY,
+    NEGATION,
+    GREATER_THAN,
+    LESS_THAN,
+    LIKE,
+    STARTS_WITH,
+    ENDS_WITH,
+    CONTAINS;
 
     public static final String[] SIMPLE_OPERATION_SET = {":", "!", ">", "<", "~"};
     public static final String OR_PREDICATE_FLAG = "'";
@@ -13,8 +18,8 @@ public enum SearchOperation {
     public static final String LEFT_PARENTHESIS = "(";
     public static final String RIGHT_PARENTHESIS = ")";
 
-    public static SearchOperation getSimpleOperation (char input) {
-        return switch (input){
+    public static SearchOperation getSimpleOperation(char input) {
+        return switch (input) {
             case ':' -> EQUALITY;
             case '!' -> NEGATION;
             case '>' -> GREATER_THAN;

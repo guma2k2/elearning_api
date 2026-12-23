@@ -44,7 +44,6 @@ public class RandomString {
      */
     private final int length;
 
-
     public RandomString() {
         this(DEFAULT_LENGTH);
     }
@@ -61,7 +60,6 @@ public class RandomString {
         this.length = length;
         random = new Random();
     }
-
 
     public static String make() {
         return make(DEFAULT_LENGTH);

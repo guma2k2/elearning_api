@@ -1,48 +1,43 @@
 package com.backend.elearning.controller;
 
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.course.controller.QuizController;
+import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.identity.controller.StudentController;
 import com.backend.elearning.identity.model.StudentListGetVM;
 import com.backend.elearning.identity.model.StudentPutVM;
-import com.backend.elearning.identity.service.StudentService;
-import com.backend.elearning.course.service.TopicService;
 import com.backend.elearning.identity.model.UserVm;
-import com.backend.elearning.common.security.JWTUtil;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import tools.jackson.databind.ObjectMapper;
+import com.backend.elearning.identity.service.StudentService;
+import java.util.Collections;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
-import static org.mockito.Mockito.doNothing;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-
-import java.util.Collections;
-
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
         controllers = StudentController.class,
-        excludeAutoConfiguration = {
-                UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class
-        }
-)
+        excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class StudentControllerTest {
     @MockitoBean
     private JWTUtil jwtUtil;
 
     @MockitoBean
     private UserDetailsService userDetailsService;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -52,7 +47,6 @@ public class StudentControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-
     @Test
     void getStudents_ShouldReturnPagedStudents_WhenValidParams() throws Exception {
         // Given
@@ -61,7 +55,10 @@ public class StudentControllerTest {
         String keyword = "test";
 
         PageResponse<StudentListGetVM> pageResponse = new PageResponse<>(
-                pageNum, pageSize, 1, 1L,
+                pageNum,
+                pageSize,
+                1,
+                1L,
                 Collections.singletonList(new StudentListGetVM(
                         1L, "test@example.com", "Doe", "John", "Male", true, "photoUrl", "1990-01-01")));
 
@@ -104,12 +101,10 @@ public class StudentControllerTest {
     @Test
     void updateProfile_ShouldReturnUpdatedUserVm_WhenProfileUpdated() throws Exception {
         // Given
-        StudentPutVM studentPutVM = new StudentPutVM(
-                1L, "test@example.com", "John", "Doe", "password", "Male", "photoUrl", 1, 1, 1990
-        );
-        UserVm updatedUserVm = new UserVm(
-                1L, "test@example.com", "John", "Doe", "Male", true, "photoUrl", "1990-01-01", "student"
-        );
+        StudentPutVM studentPutVM =
+                new StudentPutVM(1L, "test@example.com", "John", "Doe", "password", "Male", "photoUrl", 1, 1, 1990);
+        UserVm updatedUserVm =
+                new UserVm(1L, "test@example.com", "John", "Doe", "Male", true, "photoUrl", "1990-01-01", "student");
 
         when(studentService.updateProfileStudent(studentPutVM)).thenReturn(updatedUserVm);
 

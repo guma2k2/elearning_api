@@ -1,6 +1,10 @@
 package com.backend.elearning.course.model;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Setter
 @Getter
@@ -16,8 +20,6 @@ public class Curriculum {
     private ECurriculumType type;
 
     private String updatedAt;
-
-
 
     public Curriculum(Long id, String title, float number, ECurriculumType type) {
         this.id = id;

@@ -1,21 +1,26 @@
 package com.backend.elearning.identity.model;
 
 import com.backend.elearning.common.entity.AbstractAuditEntity;
-import com.backend.elearning.identity.model.EGender;
-import com.backend.elearning.identity.model.ERole;
-import jakarta.persistence.*;
-import jakarta.validation.constraints.Min;
-import lombok.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collection;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.List;
 
 @Entity
 @AllArgsConstructor
@@ -44,6 +49,7 @@ public class Student extends AbstractAuditEntity implements UserDetails {
 
     @Enumerated(EnumType.STRING)
     private EGender gender;
+
     private boolean active;
 
     private String photo;
@@ -54,7 +60,6 @@ public class Student extends AbstractAuditEntity implements UserDetails {
 
     @Column(name = "verification_expiration")
     private LocalDateTime verificationCodeExpiresAt;
-
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

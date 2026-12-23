@@ -1,57 +1,60 @@
 package com.backend.elearning.course.internal;
+
+import static com.backend.elearning.common.constant.Constants.Search.SEARCH_SPEC_OPERATOR;
+
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.util.ConvertTitleToSlug;
+import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseAssignPromotion;
 import com.backend.elearning.course.model.CourseLearningVm;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.model.CoursePostVM;
+import com.backend.elearning.course.model.CourseSpecificationBuilder;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.CourseStatusPostVM;
 import com.backend.elearning.course.model.CourseVM;
+import com.backend.elearning.course.model.ECurriculumType;
+import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.Quiz;
+import com.backend.elearning.course.model.SectionVM;
+import com.backend.elearning.course.model.SpecSearchCriteria;
+import com.backend.elearning.course.model.Topic;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserProfileVM;
 import com.backend.elearning.identity.service.UserService;
-import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.exception.ErrorCode;
-
-import com.backend.elearning.course.model.Category;
-import com.backend.elearning.course.internal.CategoryRepository;
-import com.backend.elearning.course.model.ECurriculumType;
-import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.course.model.CourseSpecificationBuilder;
-import com.backend.elearning.course.model.SpecSearchCriteria;
-import com.backend.elearning.course.model.Lecture;
-import com.backend.elearning.course.internal.LectureRepository;
-import com.backend.elearning.course.model.Quiz;
-import com.backend.elearning.course.internal.QuizRepository;
-import com.backend.elearning.course.model.Section;
-import com.backend.elearning.course.service.SectionService;
-import com.backend.elearning.course.model.SectionVM;
-import com.backend.elearning.course.model.Topic;
-import com.backend.elearning.course.internal.TopicRepository;
-import com.backend.elearning.common.constant.Constants;
-import com.backend.elearning.common.util.ConvertTitleToSlug;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.criteria.*;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.data.domain.*;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.*;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import static com.backend.elearning.common.constant.Constants.Search.SEARCH_SPEC_OPERATOR;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
 
 @Service
 @Slf4j
-public class CourseServiceImpl implements CourseService{
+public class CourseServiceImpl implements CourseService {
 
     private final EntityManager entityManager;
 
@@ -66,7 +69,15 @@ public class CourseServiceImpl implements CourseService{
     private static final String QUIZ_TYPE = "quiz";
     private static final String sortBy = "updatedAt";
 
-    public CourseServiceImpl(EntityManager entityManager, CourseRepository courseRepository, CategoryRepository categoryRepository, TopicRepository topicRepository, SectionService sectionService, QuizRepository quizRepository, LectureRepository lectureRepository, UserService userService) {
+    public CourseServiceImpl(
+            EntityManager entityManager,
+            CourseRepository courseRepository,
+            CategoryRepository categoryRepository,
+            TopicRepository topicRepository,
+            SectionService sectionService,
+            QuizRepository quizRepository,
+            LectureRepository lectureRepository,
+            UserService userService) {
         this.entityManager = entityManager;
         this.courseRepository = courseRepository;
         this.categoryRepository = categoryRepository;
@@ -77,7 +88,6 @@ public class CourseServiceImpl implements CourseService{
         this.userService = userService;
     }
 
-
     @Override
     public PageResponse<CourseVM> getPageableCourses(int pageNum, int pageSize, String keyword, CourseStatus status) {
         log.info("received pageNum: {}, pageSize: {}, keyword: {}, status: {}", pageNum, pageSize, keyword, status);
@@ -86,7 +96,9 @@ public class CourseServiceImpl implements CourseService{
         sort.descending();
         if (email != null) {
             log.info("email from token: {}", email);
-            User user = userService.findEntityByEmail(email).orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND));
+            User user = userService
+                    .findEntityByEmail(email)
+                    .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND));
             if (user.getRole().equals(ERole.ROLE_ADMIN)) {
                 email = null;
             }
@@ -96,33 +108,33 @@ public class CourseServiceImpl implements CourseService{
         Page<Course> coursePage = null;
         if (status != null) {
             coursePage = courseRepository.findAllCustomByRoleAndStatus(pageable, email, keyword, status);
-        }else {
+        } else {
             coursePage = courseRepository.findAllCustomByRole(pageable, email, keyword);
         }
         List<Course> courses = coursePage.getContent();
         for (Course course : courses) {
-            courseVMS.add(CourseVM.fromModel(course ,new ArrayList<>(),0, 0.0,0,"" , null, false, 0L));
-
+            courseVMS.add(CourseVM.fromModel(course, new ArrayList<>(), 0, 0.0, 0, "", null, false, 0L));
         }
-        return new PageResponse<>(pageNum, pageSize, coursePage.getTotalPages(), coursePage.getTotalElements(), courseVMS);
+        return new PageResponse<>(
+                pageNum, pageSize, coursePage.getTotalPages(), coursePage.getTotalElements(), courseVMS);
     }
 
-
-
     @Override
-    @CacheEvict(cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
+    @CacheEvict(
+            cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY},
+            allEntries = true)
     public CourseVM create(CoursePostVM coursePostVM) {
         log.info("received coursePostVM: {}", coursePostVM);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         if (courseRepository.countExistByTitle(coursePostVM.title(), null) > 0) {
             throw new ApplicationException(ErrorCode.COURSE_TITLE_DUPLICATED);
         }
-        Category category = categoryRepository.findById(coursePostVM.categoryId()).orElseThrow(
-                () -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND)
-        );
-        Topic topic = topicRepository.findById(coursePostVM.topicId()).orElseThrow(
-                () -> new ApplicationException(ErrorCode.TOPIC_NOT_FOUND)
-        );
+        Category category = categoryRepository
+                .findById(coursePostVM.categoryId())
+                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND));
+        Topic topic = topicRepository
+                .findById(coursePostVM.topicId())
+                .orElseThrow(() -> new ApplicationException(ErrorCode.TOPIC_NOT_FOUND));
         User user = userService.getByEmail(email);
         String slug = ConvertTitleToSlug.convertTitleToSlug(coursePostVM.title());
         Course course = Course.builder()
@@ -137,22 +149,25 @@ public class CourseServiceImpl implements CourseService{
         if (!course.isFree()) {
             course.setPrice(coursePostVM.price());
         }
-        return CourseVM.fromModel(courseRepository.save(course), new ArrayList<>(),0, 0.0,0,"", null, false, 0L);
+        return CourseVM.fromModel(courseRepository.save(course), new ArrayList<>(), 0, 0.0, 0, "", null, false, 0L);
     }
 
     @Override
-    @CacheEvict(cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
+    @CacheEvict(
+            cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY},
+            allEntries = true)
     public CourseVM update(CoursePostVM coursePutVM, Long userId, Long courseId) {
         log.info("received coursePutVM: {}", coursePutVM);
-        Course oldCourse = courseRepository.findByIdReturnSections(courseId).orElseThrow(() -> new ApplicationException(
-                ErrorCode.COURSE_NOT_FOUND, courseId
-        ));
+        Course oldCourse = courseRepository
+                .findByIdReturnSections(courseId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
 
         if (courseRepository.countExistByTitle(coursePutVM.title(), courseId) > 0) {
             throw new ApplicationException(ErrorCode.COURSE_TITLE_DUPLICATED);
         }
         if (!Objects.equals(oldCourse.getCategory().getId(), coursePutVM.categoryId())) {
-            Category category = categoryRepository.findById(coursePutVM.categoryId()).orElseThrow();
+            Category category =
+                    categoryRepository.findById(coursePutVM.categoryId()).orElseThrow();
             oldCourse.setCategory(category);
         }
 
@@ -177,12 +192,14 @@ public class CourseServiceImpl implements CourseService{
         if (coursePutVM.level() != null) {
             oldCourse.setLevel(coursePutVM.level());
         }
-        return CourseVM.fromModel(courseRepository.save(oldCourse), new ArrayList<>(),0, 0.0,0,"", null , false, 0L);
+        return CourseVM.fromModel(courseRepository.save(oldCourse), new ArrayList<>(), 0, 0.0, 0, "", null, false, 0L);
     }
 
     @Override
     public CourseVM getCourseById(Long id) {
-        Course course = courseRepository.findByIdReturnSections(id).orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, id));
+        Course course = courseRepository
+                .findByIdReturnSections(id)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, id));
         Long courseId = course.getId();
         int ratingCount = 0;
         double roundedAverageRating = 0.0;
@@ -192,18 +209,15 @@ public class CourseServiceImpl implements CourseService{
         course.getSections().forEach(section -> {
             Long sectionId = section.getId();
             List<Lecture> lectures = lectureRepository.findBySectionId(sectionId);
-            int totalSeconds = lectures.stream()
-                    .mapToInt(lecture -> lecture.getDuration())
-                    .sum();
+            int totalSeconds =
+                    lectures.stream().mapToInt(lecture -> lecture.getDuration()).sum();
             totalDurationCourse.addAndGet(totalSeconds);
-
         });
         String formattedHours = convertSeconds(totalDurationCourse.get());
 
-
-        List<SectionVM> sections = new ArrayList<>(course.getSections()
-                .stream().map(section -> sectionService.getById(section.getId(), null)).toList());
-
+        List<SectionVM> sections = new ArrayList<>(course.getSections().stream()
+                .map(section -> sectionService.getById(section.getId(), null))
+                .toList());
 
         sections.forEach(sectionVM -> {
             int countCurriculumPerSection = sectionVM.curriculums().size();
@@ -218,82 +232,109 @@ public class CourseServiceImpl implements CourseService{
 
         Long discountedPrice = course.isFree() ? null : course.getPrice();
 
-        return CourseVM.fromModel(course, sections,ratingCount, roundedAverageRating, totalCurriculumCourse.get(),formattedHours, userProfileVM, learning, discountedPrice);
+        return CourseVM.fromModel(
+                course,
+                sections,
+                ratingCount,
+                roundedAverageRating,
+                totalCurriculumCourse.get(),
+                formattedHours,
+                userProfileVM,
+                learning,
+                discountedPrice);
     }
-
-
 
     @Override
     public CourseLearningVm getCourseBySlug(String slug) {
         log.info("Received slug: {}", slug);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        Course course = courseRepository.findBySlugReturnSections(slug).orElseThrow(
-                () -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, slug)
-        );
+        Course course = courseRepository
+                .findBySlugReturnSections(slug)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, slug));
 
         AtomicInteger totalCurriculumCourse = new AtomicInteger();
-        List<SectionVM> sections = new ArrayList<>(course.getSections()
-                .stream().map(section -> sectionService.getById(section.getId(), email)).toList());
+        List<SectionVM> sections = new ArrayList<>(course.getSections().stream()
+                .map(section -> sectionService.getById(section.getId(), email))
+                .toList());
         sections.forEach(sectionVM -> {
             int countCurriculumPerSection = sectionVM.curriculums().size();
             totalCurriculumCourse.addAndGet(countCurriculumPerSection);
         });
         sections.sort(Comparator.comparing(SectionVM::number));
 
-        CourseVM courseVM = CourseVM.fromModel(course, sections ,0, 0.0, totalCurriculumCourse.get(),"", null, true, 0L );
+        CourseVM courseVM =
+                CourseVM.fromModel(course, sections, 0, 0.0, totalCurriculumCourse.get(), "", null, true, 0L);
 
         Long sectionId = sections.get(0).id();
         Long curriculumId = sections.get(0).curriculums().get(0).getId();
-        if (sections.get(0).curriculums().get(0).getType().equals(ECurriculumType.lecture)){
-            return new CourseLearningVm(courseVM, sectionId ,curriculumId, 0, LECTURE_TYPE);
+        if (sections.get(0).curriculums().get(0).getType().equals(ECurriculumType.lecture)) {
+            return new CourseLearningVm(courseVM, sectionId, curriculumId, 0, LECTURE_TYPE);
         }
-        return new CourseLearningVm(courseVM, sectionId ,curriculumId, 0, QUIZ_TYPE);
+        return new CourseLearningVm(courseVM, sectionId, curriculumId, 0, QUIZ_TYPE);
     }
 
     @Override
     public List<CourseListGetVM> getByUserId(Long userId) {
         log.info("received userId: {}", userId);
         List<Course> courses = courseRepository.findByUserIdReturnSections(userId);
-        List<CourseListGetVM> courseListGetVMS = courses.stream().map(course -> getCourseListGetVMById(course.getId())).toList();
+        List<CourseListGetVM> courseListGetVMS = courses.stream()
+                .map(course -> getCourseListGetVMById(course.getId()))
+                .toList();
         return courseListGetVMS;
     }
 
     @Override
     @Cacheable(cacheNames = CourseCacheConfig.COURSE_SEARCH, condition = "#title == null || #title.isBlank()")
-    public PageResponse<CourseListGetVM> getCoursesByMultiQuery(int pageNum,
-                                                         int pageSize,
-                                                         String title,
-                                                         Float rating,
-                                                         List<String> level,
-                                                         List<Boolean> free,
-                                                         String categoryName, Integer topicId
-    ) {
-        log.info("received pageNum: {}, pageSize: {}, title: {}, rating: {}, level: {}, free: {}, categoryName: {}, " +
-                        "topicId: {}", pageNum, pageSize, title, rating, level, free, categoryName, topicId);
+    public PageResponse<CourseListGetVM> getCoursesByMultiQuery(
+            int pageNum,
+            int pageSize,
+            String title,
+            Float rating,
+            List<String> level,
+            List<Boolean> free,
+            String categoryName,
+            Integer topicId) {
+        log.info(
+                "received pageNum: {}, pageSize: {}, title: {}, rating: {}, level: {}, free: {}, categoryName: {}, "
+                        + "topicId: {}",
+                pageNum,
+                pageSize,
+                title,
+                rating,
+                level,
+                free,
+                categoryName,
+                topicId);
         Pageable pageable = PageRequest.of(pageNum, pageSize);
-        Page<Course> coursePage = courseRepository.
-                findByMultiQueryWithKeyword(pageable, title, rating, level, free, categoryName, topicId) ;
+        Page<Course> coursePage = courseRepository.findByMultiQueryWithKeyword(
+                pageable, title, rating, level, free, categoryName, topicId);
         List<Course> courses = coursePage.getContent();
-        List<CourseListGetVM> courseListGetVMS = courses
-                .stream()
+        List<CourseListGetVM> courseListGetVMS = courses.stream()
                 .map(course -> getCourseListGetVMById(course.getId()))
                 .toList();
-        return new PageResponse<>(pageNum, pageSize, coursePage.getTotalPages(), coursePage.getTotalElements(), courseListGetVMS);
+        return new PageResponse<>(
+                pageNum, pageSize, coursePage.getTotalPages(), coursePage.getTotalElements(), courseListGetVMS);
     }
 
     @Override
-    @CacheEvict(cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
+    @CacheEvict(
+            cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY},
+            allEntries = true)
     public void delete(Long id) {
         log.info("received courseId: {}", id);
-        Course course = courseRepository.findByIdReturnSections(id).orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, id));
-        if (course.getSections().size() > 0 ) {
+        Course course = courseRepository
+                .findByIdReturnSections(id)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, id));
+        if (course.getSections().size() > 0) {
             throw new ApplicationException(ErrorCode.COURSE_HAS_SECTIONS, id);
         }
         courseRepository.delete(course);
     }
 
     @Override
-    @CacheEvict(cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
+    @CacheEvict(
+            cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY},
+            allEntries = true)
     public void updateStatusCourse(CourseStatusPostVM courseStatusPostVM, Long courseId) {
         log.info("received status: {}, courseId: {}", courseStatusPostVM, courseId);
         Course course = courseRepository.findById(courseId).orElseThrow();
@@ -316,12 +357,10 @@ public class CourseServiceImpl implements CourseService{
     @Cacheable(CourseCacheConfig.COURSES_BY_CATEGORY)
     public List<CourseListGetVM> getCoursesByCategory(String categoryName, int pageNum, int pageSize) {
         Pageable pageable = PageRequest.of(pageNum, pageSize);
-        Page<Course> coursePage = courseRepository
-                .findByMultiQueryWithKeyword
-                        (pageable, null, null, null, null, categoryName, null);
+        Page<Course> coursePage =
+                courseRepository.findByMultiQueryWithKeyword(pageable, null, null, null, null, categoryName, null);
         List<Course> courses = coursePage.getContent();
-        List<CourseListGetVM> courseListGetVMS = courses
-                .stream()
+        List<CourseListGetVM> courseListGetVMS = courses.stream()
                 .map(course -> getCourseListGetVMById(course.getId()))
                 .toList();
         return courseListGetVMS;
@@ -330,8 +369,7 @@ public class CourseServiceImpl implements CourseService{
     @Override
     public List<String> getSuggestion(String keyword) {
         Pageable pageable = PageRequest.of(0, 6);
-        List<String> suggestions = courseRepository.getSuggestionCourse(keyword, pageable)
-                .stream()
+        List<String> suggestions = courseRepository.getSuggestionCourse(keyword, pageable).stream()
                 .map(course -> course.getTitle())
                 .toList();
         return suggestions;
@@ -340,7 +378,8 @@ public class CourseServiceImpl implements CourseService{
     @Override
     public CourseListGetVM getCourseListGetVMById(Long id) {
         log.info("received id: {}", id);
-        Course course = courseRepository.findByIdReturnSections(id)
+        Course course = courseRepository
+                .findByIdReturnSections(id)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, id));
         Long courseId = course.getId();
         int ratingCount = 0;
@@ -350,26 +389,27 @@ public class CourseServiceImpl implements CourseService{
         AtomicInteger totalCurriculumCourse = new AtomicInteger();
         AtomicInteger totalDurationCourse = new AtomicInteger();
 
-
         course.getSections().forEach(section -> {
             Long sectionId = section.getId();
             List<Lecture> lectures = lectureRepository.findBySectionId(sectionId);
-            List<Quiz> quizzes = quizRepository.findBySectionId(sectionId   );
+            List<Quiz> quizzes = quizRepository.findBySectionId(sectionId);
             totalCurriculumCourse.addAndGet(lectures.size());
             totalCurriculumCourse.addAndGet(quizzes.size());
-            int totalSeconds = lectures.stream()
-                    .mapToInt(lecture -> lecture.getDuration())
-                    .sum();
+            int totalSeconds =
+                    lectures.stream().mapToInt(lecture -> lecture.getDuration()).sum();
             totalDurationCourse.addAndGet(totalSeconds);
         });
         String formattedHours = convertSeconds(totalDurationCourse.get());
 
         Long discountedPrice = course.isFree() ? null : course.getPrice();
 
-        return CourseListGetVM
-                .fromModel
-                        (course, formattedHours, totalCurriculumCourse.get(),
-                                roundedAverageRating, ratingCount, discountedPrice);
+        return CourseListGetVM.fromModel(
+                course,
+                formattedHours,
+                totalCurriculumCourse.get(),
+                roundedAverageRating,
+                ratingCount,
+                discountedPrice);
     }
 
     private String convertSeconds(int seconds) {
@@ -383,8 +423,10 @@ public class CourseServiceImpl implements CourseService{
             return hours + " giờ " + minutes + " phút";
         }
     }
+
     @Override
-    public PageResponse<CourseVM>  advanceSearchWithSpecifications(Pageable pageable, String[] course, String[] category) {
+    public PageResponse<CourseVM> advanceSearchWithSpecifications(
+            Pageable pageable, String[] course, String[] category) {
         log.info(pageable.toString());
         if (course != null && category != null) {
             return searchByCourseWithJoin(pageable, course, category);
@@ -396,7 +438,8 @@ public class CourseServiceImpl implements CourseService{
                 Matcher matcher = pattern.matcher(c);
                 if (matcher.find()) {
                     log.info(matcher.group(3));
-                    builder.with(matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
+                    builder.with(
+                            matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
                 }
             }
 
@@ -404,62 +447,71 @@ public class CourseServiceImpl implements CourseService{
             List<CourseVM> courseVMS = new ArrayList<>();
             List<Course> courses = coursePage.getContent();
             for (Course c : courses) {
-                courseVMS.add(CourseVM.fromModel(c ,new ArrayList<>(),0, 0.0,0,"" , null, false, 0L));
+                courseVMS.add(CourseVM.fromModel(c, new ArrayList<>(), 0, 0.0, 0, "", null, false, 0L));
             }
-            return new PageResponse<>(pageable.getPageNumber(), pageable.getPageSize(), coursePage.getTotalPages(), coursePage.getTotalElements(), courseVMS);
+            return new PageResponse<>(
+                    pageable.getPageNumber(),
+                    pageable.getPageSize(),
+                    coursePage.getTotalPages(),
+                    coursePage.getTotalElements(),
+                    courseVMS);
         }
 
         return null;
     }
 
-     public PageResponse<CourseVM> searchByCourseWithJoin(Pageable pageable, String[] course, String[] category) {
-         CriteriaBuilder builder = entityManager.getCriteriaBuilder();
-         CriteriaQuery<Course> query = builder.createQuery(Course.class);
-         Root<Course> courseRoot = query.from(Course.class);
-         Join<Category, Course> categoryRoot = courseRoot.join("category");
+    public PageResponse<CourseVM> searchByCourseWithJoin(Pageable pageable, String[] course, String[] category) {
+        CriteriaBuilder builder = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Course> query = builder.createQuery(Course.class);
+        Root<Course> courseRoot = query.from(Course.class);
+        Join<Category, Course> categoryRoot = courseRoot.join("category");
 
-         List<Predicate> coursePreList = new ArrayList<>();
-         Pattern pattern = Pattern.compile(SEARCH_SPEC_OPERATOR);
-         for (String c : course) {
-             Matcher matcher = pattern.matcher(c);
-             if (matcher.find()) {
-                 SpecSearchCriteria searchCriteria = new SpecSearchCriteria(matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
-                 coursePreList.add(toCoursePredicate(courseRoot, builder, searchCriteria));
-             }
-         }
+        List<Predicate> coursePreList = new ArrayList<>();
+        Pattern pattern = Pattern.compile(SEARCH_SPEC_OPERATOR);
+        for (String c : course) {
+            Matcher matcher = pattern.matcher(c);
+            if (matcher.find()) {
+                SpecSearchCriteria searchCriteria = new SpecSearchCriteria(
+                        matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
+                coursePreList.add(toCoursePredicate(courseRoot, builder, searchCriteria));
+            }
+        }
 
-         List<Predicate> categoryPreList = new ArrayList<>();
-         for (String c : category) {
-             Matcher matcher = pattern.matcher(c);
-             if (matcher.find()) {
-                 SpecSearchCriteria searchCriteria = new SpecSearchCriteria(matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
-                 categoryPreList.add(toCategoryPredicate(categoryRoot, builder, searchCriteria));
-             }
-         }
+        List<Predicate> categoryPreList = new ArrayList<>();
+        for (String c : category) {
+            Matcher matcher = pattern.matcher(c);
+            if (matcher.find()) {
+                SpecSearchCriteria searchCriteria = new SpecSearchCriteria(
+                        matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
+                categoryPreList.add(toCategoryPredicate(categoryRoot, builder, searchCriteria));
+            }
+        }
 
-         Predicate coursePre = builder.or(coursePreList.toArray(new Predicate[0]));
-         Predicate categoryPre = builder.or(categoryPreList.toArray(new Predicate[0]));
+        Predicate coursePre = builder.or(coursePreList.toArray(new Predicate[0]));
+        Predicate categoryPre = builder.or(categoryPreList.toArray(new Predicate[0]));
 
-         Predicate finalPre = builder.and(coursePre, categoryPre);
+        Predicate finalPre = builder.and(coursePre, categoryPre);
 
-         query.where(finalPre);
+        query.where(finalPre);
 
-         List<Course> courses = entityManager.createQuery(query).setFirstResult(pageable.getPageNumber())
-                 .setMaxResults(pageable.getPageSize()).getResultList();
-         List<CourseVM> courseVMS = new ArrayList<>();
-         for (Course c : courses) {
-             courseVMS.add(CourseVM.fromModel(c ,new ArrayList<>(),0, 0.0,0,"" , null, false, 0L));
-
-         }
-         long count = countCourseJoinCategory(course, category);
-         int totalPages = 0;
-         if (count % pageable.getPageSize() == 0) {
-             totalPages = (int) (count / pageable.getPageSize());
-         } else {
-             totalPages = (int) (count / pageable.getPageSize()) + 1;
-         }
-         return new PageResponse<>(pageable.getPageNumber(), pageable.getPageSize(), totalPages, count, courseVMS);
-     }
+        List<Course> courses = entityManager
+                .createQuery(query)
+                .setFirstResult(pageable.getPageNumber())
+                .setMaxResults(pageable.getPageSize())
+                .getResultList();
+        List<CourseVM> courseVMS = new ArrayList<>();
+        for (Course c : courses) {
+            courseVMS.add(CourseVM.fromModel(c, new ArrayList<>(), 0, 0.0, 0, "", null, false, 0L));
+        }
+        long count = countCourseJoinCategory(course, category);
+        int totalPages = 0;
+        if (count % pageable.getPageSize() == 0) {
+            totalPages = (int) (count / pageable.getPageSize());
+        } else {
+            totalPages = (int) (count / pageable.getPageSize()) + 1;
+        }
+        return new PageResponse<>(pageable.getPageNumber(), pageable.getPageSize(), totalPages, count, courseVMS);
+    }
 
     private long countCourseJoinCategory(String[] course, String[] category) {
         CriteriaBuilder builder = entityManager.getCriteriaBuilder();
@@ -471,7 +523,8 @@ public class CourseServiceImpl implements CourseService{
         for (String c : course) {
             Matcher matcher = pattern.matcher(c);
             if (matcher.find()) {
-                SpecSearchCriteria searchCriteria = new SpecSearchCriteria(matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
+                SpecSearchCriteria searchCriteria = new SpecSearchCriteria(
+                        matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
                 coursePreList.add(toCoursePredicate(courseRoot, builder, searchCriteria));
             }
         }
@@ -480,7 +533,8 @@ public class CourseServiceImpl implements CourseService{
         for (String c : category) {
             Matcher matcher = pattern.matcher(c);
             if (matcher.find()) {
-                SpecSearchCriteria searchCriteria = new SpecSearchCriteria(matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
+                SpecSearchCriteria searchCriteria = new SpecSearchCriteria(
+                        matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), matcher.group(5));
                 categoryPreList.add(toCategoryPredicate(categoryRoot, builder, searchCriteria));
             }
         }
@@ -497,22 +551,35 @@ public class CourseServiceImpl implements CourseService{
         return switch (criteria.getOperation()) {
             case EQUALITY -> builder.equal(root.get(criteria.getKey()), criteria.getValue());
             case NEGATION -> builder.notEqual(root.get(criteria.getKey()), criteria.getValue());
-            case GREATER_THAN -> builder.greaterThan(root.get(criteria.getKey()), criteria.getValue().toString());
-            case LESS_THAN -> builder.lessThan(root.get(criteria.getKey()), criteria.getValue().toString());
-            case LIKE -> builder.like(root.get(criteria.getKey()), "%" + criteria.getValue().toString() + "%");
+            case GREATER_THAN ->
+                builder.greaterThan(
+                        root.get(criteria.getKey()), criteria.getValue().toString());
+            case LESS_THAN ->
+                builder.lessThan(
+                        root.get(criteria.getKey()), criteria.getValue().toString());
+            case LIKE ->
+                builder.like(
+                        root.get(criteria.getKey()), "%" + criteria.getValue().toString() + "%");
             case STARTS_WITH -> builder.like(root.get(criteria.getKey()), criteria.getValue() + "%");
             case ENDS_WITH -> builder.like(root.get(criteria.getKey()), "%" + criteria.getValue());
             case CONTAINS -> builder.like(root.get(criteria.getKey()), "%" + criteria.getValue() + "%");
         };
     }
 
-    private Predicate toCategoryPredicate(Join<Category, Course> root, CriteriaBuilder builder, SpecSearchCriteria criteria) {
+    private Predicate toCategoryPredicate(
+            Join<Category, Course> root, CriteriaBuilder builder, SpecSearchCriteria criteria) {
         return switch (criteria.getOperation()) {
             case EQUALITY -> builder.equal(root.get(criteria.getKey()), criteria.getValue());
             case NEGATION -> builder.notEqual(root.get(criteria.getKey()), criteria.getValue());
-            case GREATER_THAN -> builder.greaterThan(root.get(criteria.getKey()), criteria.getValue().toString());
-            case LESS_THAN -> builder.lessThan(root.get(criteria.getKey()), criteria.getValue().toString());
-            case LIKE -> builder.like(root.get(criteria.getKey()), "%" + criteria.getValue().toString() + "%");
+            case GREATER_THAN ->
+                builder.greaterThan(
+                        root.get(criteria.getKey()), criteria.getValue().toString());
+            case LESS_THAN ->
+                builder.lessThan(
+                        root.get(criteria.getKey()), criteria.getValue().toString());
+            case LIKE ->
+                builder.like(
+                        root.get(criteria.getKey()), "%" + criteria.getValue().toString() + "%");
             case STARTS_WITH -> builder.like(root.get(criteria.getKey()), criteria.getValue() + "%");
             case ENDS_WITH -> builder.like(root.get(criteria.getKey()), "%" + criteria.getValue());
             case CONTAINS -> builder.like(root.get(criteria.getKey()), "%" + criteria.getValue() + "%");
@@ -545,9 +612,10 @@ public class CourseServiceImpl implements CourseService{
     }
 
     @Override
-    @CacheEvict(cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
+    @CacheEvict(
+            cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY},
+            allEntries = true)
     public void deleteEntity(Course course) {
         courseRepository.delete(course);
     }
-
 }
