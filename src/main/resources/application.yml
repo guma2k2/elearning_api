@@ -15,6 +15,9 @@ spring:
           starttls:
             enable: 'true'
           auth: 'true'
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
     host: smtp.gmail.com
     username: ${SPRING_MAIL_USERNAME}
     password: ${SPRING_MAIL_PASSWORD}
@@ -27,6 +30,9 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: 'false'
+  # Used only for emails, not for web pages.
+  thymeleaf:
+    enabled: false
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -81,11 +87,19 @@ ui:
   url: "http://localhost:5173"
   forgot-password:
     url: ${ui.url}/password-confirm
-outbound:
-  identity:
+oauth2:
+  # Turn off only for local use over HTTP with a client that refuses secure cookies.
+  state-cookie-secure: ${OAUTH2_STATE_COOKIE_SECURE:true}
+  google:
     client-id: ${OUTBOUND_IDENTITY_CLIENT_ID}
     client-secret: ${OUTBOUND_IDENTITY_CLIENT_SECRET}
     redirect-uri: "${ui.url}/authenticate"
+    scope: openid,email,profile
+  github:
+    client-id: ${OAUTH2_GITHUB_CLIENT_ID:}
+    client-secret: ${OAUTH2_GITHUB_CLIENT_SECRET:}
+    redirect-uri: ${OAUTH2_GITHUB_REDIRECT_URI:${ui.url}/authenticate/github}
+    scope: read:user,user:email
 
 payment:
   vnPay:

@@ -1,0 +1,75 @@
+package com.backend.elearning.service;
+
+import com.backend.elearning.identity.api.VerificationCodeRequestedEvent;
+import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.internal.VerificationCodeIssuer;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.model.StudentSecret;
+import com.backend.elearning.identity.service.StudentCredentialService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class StudentCredentialServiceTest {
+
+    private static final String EMAIL = "student@example.com";
+
+    @Mock
+    private StudentRepository studentRepository;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+
+    @Test
+    void generatedPasswordIsSavedOnlyInEncryptedForm() {
+        Student student = Student.builder().id(7L).email(EMAIL).build();
+        when(studentRepository.findById(7L)).thenReturn(Optional.of(student));
+
+        StudentSecret secret = service().generatePassword(7L);
+
+        assertThat(secret.value()).hasSize(16);
+        assertThat(student.getPassword()).isNotEqualTo(secret.value());
+        assertThat(passwordEncoder.matches(secret.value(), student.getPassword())).isTrue();
+        assertThat(secret.toString()).doesNotContain(secret.value());
+        verify(studentRepository).save(student);
+    }
+
+    @Test
+    void usedCodeIsNotReturned() {
+        when(studentRepository.findById(7L)).thenReturn(Optional.of(Student.builder().id(7L).email(EMAIL).build()));
+
+        assertThat(service().findVerificationCode(7L)).isEmpty();
+    }
+
+    @Test
+    void issuedCodeIsSavedAndAnnouncedWithoutTheCode() {
+        Student student = Student.builder().id(7L).email(EMAIL).build();
+        when(studentRepository.save(student)).thenReturn(student);
+        when(studentRepository.findById(7L)).thenReturn(Optional.of(student));
+
+        new VerificationCodeIssuer(studentRepository, eventPublisher).issue(student);
+
+        assertThat(student.getVerificationCode()).matches("[1-9][0-9]{5}");
+        assertThat(student.getVerificationCodeExpiresAt()).isAfter(LocalDateTime.now());
+        assertThat(service().findVerificationCode(7L))
+                .contains(new StudentSecret(EMAIL, student.getVerificationCode()));
+        verify(eventPublisher).publishEvent(new VerificationCodeRequestedEvent(7L));
+    }
+
+    private StudentCredentialService service() {
+        return new StudentCredentialService(studentRepository, passwordEncoder);
+    }
+}

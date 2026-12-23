@@ -1,6 +1,5 @@
 package com.backend.elearning.analytics.controller;
 import com.backend.elearning.analytics.model.Dashboard;
-import com.backend.elearning.analytics.model.Statistic;
 import com.backend.elearning.analytics.model.StatisticCourse;
 import com.backend.elearning.analytics.model.StatisticTime;
 import com.backend.elearning.analytics.service.StatisticService;
