@@ -15,8 +15,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.transaction.annotation.Transactional;
 
 @DataJpaTest
 @Import({TestConfig.class})
@@ -29,12 +27,10 @@ public class UserRepositoryTest {
     void testCountByExistedEmail_WithExistingEmail() {
         // Given
         User user1 = new User();
-        user1.setId(1L);
         user1.setEmail("user1@example.com");
         userRepository.saveAndFlush(user1);
 
         User user2 = new User();
-        user2.setId(2L);
         user2.setEmail("user2@example.com");
         userRepository.saveAndFlush(user2);
 
@@ -49,12 +45,14 @@ public class UserRepositoryTest {
     }
 
     @Test
-    void testCountByExistedEmail_WithDifferentId() {
+    void testCountByExistedEmail_WithSameUserId() {
         // Given
-        String email = "user1@example.com";
+        User user = new User();
+        user.setEmail("user1@example.com");
+        userRepository.saveAndFlush(user);
 
         // When
-        Long count = userRepository.countByExistedEmail(email, 1L);
+        Long count = userRepository.countByExistedEmail(user.getEmail(), user.getId());
 
         // Then
         assertEquals(0L, count); // Expect 0 since it's the same user ID
@@ -65,12 +63,10 @@ public class UserRepositoryTest {
         // Given
 
         User user1 = new User();
-        user1.setId(1L);
         user1.setEmail("user1@example.com");
         userRepository.saveAndFlush(user1);
 
         User user2 = new User();
-        user2.setId(2L);
         user2.setEmail("user2@example.com");
         userRepository.saveAndFlush(user2);
 
@@ -88,12 +84,10 @@ public class UserRepositoryTest {
     void testFindAllCustom_WithNoMatchKeyword() {
         // Given
         User user1 = new User();
-        user1.setId(1L);
         user1.setEmail("user1@example.com");
         userRepository.saveAndFlush(user1);
 
         User user2 = new User();
-        user2.setId(2L);
         user2.setEmail("user2@example.com");
         userRepository.saveAndFlush(user2);
         String keyword = "nonexistent";
@@ -107,8 +101,6 @@ public class UserRepositoryTest {
     }
 
     @Test
-    @Transactional
-    @DirtiesContext
     void testFindByIdCustom_WithExistingUser() {
         User user1 = new User();
         user1.setEmail("user1@example.com");

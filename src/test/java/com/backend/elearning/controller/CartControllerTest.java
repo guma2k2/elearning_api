@@ -1,6 +1,6 @@
 package com.backend.elearning.controller;
 
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -132,21 +132,23 @@ public class CartControllerTest {
     void deleteCart_ShouldReturnNoContent_WhenCartIsDeleted() throws Exception {
         // Given
         Long cartId = 1L;
-        doNothing().when(cartService).deleteCourseInCart(cartId);
 
         // When & Then
         mockMvc.perform(delete("/api/v1/carts/{cartId}", cartId).contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(cartService).deleteCourseInCart(cartId);
     }
 
     @Test
     void updateCartStatus_ShouldReturnNoContent_WhenCartStatusIsUpdated() throws Exception {
         // Given
         Long cartId = 1L;
-        doNothing().when(cartService).updateCartBuyLater(cartId);
 
         // When & Then
         mockMvc.perform(put("/api/v1/carts/{cartId}", cartId).contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(cartService).updateCartBuyLater(cartId);
     }
 }

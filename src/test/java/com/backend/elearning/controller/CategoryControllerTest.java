@@ -1,7 +1,7 @@
 package com.backend.elearning.controller;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -19,7 +19,6 @@ import com.backend.elearning.course.model.CategoryVM;
 import com.backend.elearning.course.service.CategoryService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
@@ -139,23 +138,25 @@ public class CategoryControllerTest {
         Integer categoryId = 1;
         CategoryPostVM categoryPostVM =
                 new CategoryPostVM(categoryId, "Updated Category", "Updated Description", false, null);
-        doNothing().when(categoryService).update(any(CategoryPostVM.class), Mockito.eq(categoryId));
 
         // When & Then
         mockMvc.perform(put("/api/v1/admin/category/{id}", categoryId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(categoryPostVM)))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(categoryService).update(categoryPostVM, categoryId);
     }
 
     @Test
     void delete_ShouldReturnNoContent_WhenCategoryIsDeleted() throws Exception {
         // Given
         Integer categoryId = 1;
-        doNothing().when(categoryService).delete(categoryId);
 
         // When & Then
         mockMvc.perform(delete("/api/v1/admin/category/{id}", categoryId).contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(categoryService).delete(categoryId);
     }
 }

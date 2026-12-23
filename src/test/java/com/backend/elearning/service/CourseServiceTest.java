@@ -11,7 +11,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.util.MessageUtil;
 import com.backend.elearning.course.internal.CategoryRepository;
 import com.backend.elearning.course.internal.CourseRepository;
 import com.backend.elearning.course.internal.CourseServiceImpl;
@@ -32,17 +31,14 @@ import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.service.UserService;
 import jakarta.persistence.EntityManager;
 import java.util.Collections;
-import java.util.Locale;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.context.support.MessageSourceAccessor;
-import org.springframework.context.support.StaticMessageSource;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -94,15 +90,11 @@ public class CourseServiceTest {
                 lectureRepository,
                 userService);
         SecurityContextHolder.setContext(securityContext);
+    }
 
-        StaticMessageSource sms = new StaticMessageSource();
-        sms.addMessage("CART_NOT_FOUND", Locale.ENGLISH, "Cart with id {0} not found");
-
-        sms.addMessage("STUDENT_NOT_FOUND", Locale.ENGLISH, "Student with id {0} not found");
-        sms.addMessage("COURSE_TITLE_DUPLICATED", Locale.ENGLISH, "Course {0} is duplicated");
-        sms.addMessage("COURSE_NOT_FOUND", Locale.ENGLISH, "Course with id {0} not found");
-        MessageUtil.setAccessor(new MessageSourceAccessor(sms, Locale.ENGLISH));
-        LocaleContextHolder.setLocale(Locale.ENGLISH);
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test

@@ -2,8 +2,8 @@ package com.backend.elearning.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -14,22 +14,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.JWTUtil;
-import com.backend.elearning.common.util.MessageUtil;
 import com.backend.elearning.course.controller.QuizController;
 import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.QuizPostVM;
 import com.backend.elearning.course.model.QuizVM;
 import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.service.QuizService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.MessageSource;
-import org.springframework.context.support.MessageSourceAccessor;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -56,15 +52,6 @@ public class QuizControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @Autowired
-    MessageSource messageSource;
-
-    @BeforeEach
-    void initMessageUtil() {
-        // add a setter or init method in MessageUtil if you don’t have one
-        MessageUtil.setAccessor(new MessageSourceAccessor(messageSource));
-    }
 
     @Test
     void createCourse_ShouldReturnCreated_WhenQuizIsCreated() throws Exception {
@@ -114,10 +101,12 @@ public class QuizControllerTest {
     void deleteQuizById_ShouldReturnNoContent_WhenQuizIsDeleted() throws Exception {
         // Given
         Long quizId = 1L;
-        doNothing().when(quizService).delete(quizId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/quizzes/{id}", quizId)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/quizzes/{id}", quizId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(quizService).delete(quizId);
     }
 
     @Test

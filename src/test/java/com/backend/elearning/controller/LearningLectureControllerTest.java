@@ -1,6 +1,7 @@
 package com.backend.elearning.controller;
 
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.backend.elearning.common.security.JWTUtil;
@@ -46,9 +47,6 @@ public class LearningLectureControllerTest {
         // Given
         LearningLecturePostVM request = new LearningLecturePostVM(1L, 120, true);
 
-        // Mocking the service call
-        doNothing().when(learningLectureService).create(request);
-
         // When
         String requestBody = objectMapper.writeValueAsString(request);
 
@@ -56,6 +54,8 @@ public class LearningLectureControllerTest {
         mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/learning-lectures")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(learningLectureService).create(request);
     }
 }

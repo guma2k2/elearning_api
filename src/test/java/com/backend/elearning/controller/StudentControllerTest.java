@@ -1,6 +1,6 @@
 package com.backend.elearning.controller;
 
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -91,11 +91,11 @@ public class StudentControllerTest {
         Long studentId = 1L;
         boolean status = true;
 
-        doNothing().when(studentService).updateStatusStudent(status, studentId);
-
         // When & Then
         mockMvc.perform(put("/api/v1/admin/students/{id}/status/{status}", studentId, status))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(studentService).updateStatusStudent(status, studentId);
     }
 
     @Test

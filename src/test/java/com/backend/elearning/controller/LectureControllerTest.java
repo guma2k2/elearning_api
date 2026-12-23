@@ -2,7 +2,7 @@ package com.backend.elearning.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -102,9 +102,11 @@ public class LectureControllerTest {
     void deleteLectureById_ShouldReturnNoContent_WhenLectureIsDeleted() throws Exception {
         // Given
         Long lectureId = 1L;
-        doNothing().when(lectureService).delete(lectureId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/lectures/{id}", lectureId)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/lectures/{id}", lectureId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(lectureService).delete(lectureId);
     }
 }

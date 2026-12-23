@@ -22,6 +22,7 @@ import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
 import com.backend.elearning.review.service.ReviewService;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,6 +59,11 @@ public class ReviewServiceTest {
     void beforeEach() {
         reviewService = new ReviewServiceImpl(reviewRepository, studentService, courseService);
         SecurityContextHolder.setContext(securityContext);
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test

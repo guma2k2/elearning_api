@@ -43,7 +43,6 @@ public class StudentRepositoryTest {
                 .build();
 
         Student student3 = Student.builder()
-                .id(3L)
                 .email("john.smith@example.com")
                 .firstName("John")
                 .lastName("Smith")

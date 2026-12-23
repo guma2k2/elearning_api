@@ -3,7 +3,7 @@ package com.backend.elearning.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -116,10 +116,12 @@ public class CouponControllerTest {
     void deleteCoupon_ShouldReturnNoContent_WhenCouponIsDeleted() throws Exception {
         // Given
         Long couponId = 1L;
-        doNothing().when(couponService).deleteById(couponId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/coupons/{id}", couponId)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/coupons/{id}", couponId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(couponService).deleteById(couponId);
     }
 
     @Test

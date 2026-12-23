@@ -65,6 +65,6 @@ public class TopicController {
     @DeleteMapping("/admin/topics/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable("id") Integer id) {
         topicService.delete(id);
-        return null;
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }
 }

@@ -20,12 +20,10 @@ public class LearningLectureRepoTest {
     @Test
     public void canFindById() {
         // given
-        Long id = 1L;
-
-        LearningLecture learningLecture = LearningLecture.builder().id(id).build();
-        underTest.save(learningLecture);
+        LearningLecture learningLecture =
+                underTest.saveAndFlush(LearningLecture.builder().build());
         // when
-        var result = underTest.findById(id);
+        var result = underTest.findById(learningLecture.getId());
         // then
         assertThat(result).isPresent();
     }

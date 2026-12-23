@@ -9,7 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.util.MessageUtil;
 import com.backend.elearning.order.internal.CouponRepository;
 import com.backend.elearning.order.internal.CouponServiceImpl;
 import com.backend.elearning.order.model.Coupon;
@@ -18,16 +17,12 @@ import com.backend.elearning.order.model.CouponVM;
 import com.backend.elearning.order.model.Order;
 import java.time.LocalDateTime;
 import java.util.Collections;
-import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.context.support.MessageSourceAccessor;
-import org.springframework.context.support.StaticMessageSource;
 
 @ExtendWith(MockitoExtension.class)
 public class CouponServiceTest {
@@ -40,12 +35,6 @@ public class CouponServiceTest {
     @BeforeEach
     void beforeEach() {
         couponService = new CouponServiceImpl(couponRepository);
-
-        StaticMessageSource sms = new StaticMessageSource();
-        sms.addMessage("COUPON_CODE_DUPLICATED", Locale.ENGLISH, "Coupon code {0} already exists");
-
-        MessageUtil.setAccessor(new MessageSourceAccessor(sms, Locale.ENGLISH));
-        LocaleContextHolder.setLocale(Locale.ENGLISH);
     }
 
     @Test

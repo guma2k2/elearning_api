@@ -2,7 +2,7 @@ package com.backend.elearning.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -111,9 +111,10 @@ public class SectionControllerTest {
         // Given
         Long sectionId = 1L;
 
-        doNothing().when(sectionService).delete(sectionId);
-
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/sections/{id}", sectionId)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/sections/{id}", sectionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(sectionService).delete(sectionId);
     }
 }

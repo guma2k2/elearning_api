@@ -14,6 +14,7 @@ import com.backend.elearning.learning.model.LearningLecture;
 import com.backend.elearning.learning.model.LearningLecturePostVM;
 import com.backend.elearning.learning.service.LearningLectureService;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,6 +49,11 @@ public class LearningLectureServiceTest {
     public void beforeEach() {
         learningLectureService = new LearningLectureService(learningLectureRepository, lectureService, studentService);
         SecurityContextHolder.setContext(securityContext);
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test

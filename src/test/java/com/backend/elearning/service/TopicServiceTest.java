@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.util.MessageUtil;
 import com.backend.elearning.course.internal.CategoryRepository;
 import com.backend.elearning.course.internal.CourseRepository;
 import com.backend.elearning.course.internal.TopicRepository;
@@ -22,7 +21,6 @@ import com.backend.elearning.course.model.TopicPostVM;
 import com.backend.elearning.course.model.TopicVM;
 import com.backend.elearning.course.service.TopicService;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,9 +28,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.context.support.MessageSourceAccessor;
-import org.springframework.context.support.StaticMessageSource;
 
 @ExtendWith(MockitoExtension.class)
 public class TopicServiceTest {
@@ -51,14 +46,6 @@ public class TopicServiceTest {
     @BeforeEach
     void beforeEach() {
         topicService = new TopicServiceImpl(topicRepository, categoryRepository, courseRepository);
-
-        StaticMessageSource sms = new StaticMessageSource();
-        sms.addMessage("TOPIC_NAME_DUPLICATED", Locale.ENGLISH, "Topic with name {0} is duplicated");
-
-        sms.addMessage("TOPIC_NOT_FOUND", Locale.ENGLISH, "Topic {0} is not found");
-
-        MessageUtil.setAccessor(new MessageSourceAccessor(sms, Locale.ENGLISH));
-        LocaleContextHolder.setLocale(Locale.ENGLISH);
     }
 
     public TopicPostVM mockTopicPostVm() {

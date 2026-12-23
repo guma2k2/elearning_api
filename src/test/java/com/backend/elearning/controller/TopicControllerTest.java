@@ -1,6 +1,6 @@
 package com.backend.elearning.controller;
 
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -120,23 +120,25 @@ public class TopicControllerTest {
         TopicPostVM topicPostVM =
                 new TopicPostVM(topicId, "Updated Topic", "Updated Description", false, List.of("Category3"));
 
-        doNothing().when(topicService).update(topicPostVM, topicId);
-
         // When & Then
         mockMvc.perform(put("/api/v1/admin/topics/{id}", topicId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(topicPostVM)))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(topicService).update(topicPostVM, topicId);
     }
 
     @Test
     void delete_ShouldReturnNoContent_WhenTopicDeleted() throws Exception {
         // Given
         Integer topicId = 1;
-        doNothing().when(topicService).delete(topicId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/topics/{id}", topicId)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/topics/{id}", topicId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(topicService).delete(topicId);
     }
 
     @Test

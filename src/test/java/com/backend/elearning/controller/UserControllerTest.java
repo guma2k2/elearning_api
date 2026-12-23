@@ -1,6 +1,6 @@
 package com.backend.elearning.controller;
 
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -183,10 +183,12 @@ public class UserControllerTest {
     void delete_ShouldReturnNoContent_WhenUserDeleted() throws Exception {
         // Given
         Long userId = 1L;
-        doNothing().when(userService).delete(userId);
 
         // When & Then
-        mockMvc.perform(delete("/api/v1/admin/users/{id}", userId)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/users/{id}", userId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+        verify(userService).delete(userId);
     }
 
     @Test

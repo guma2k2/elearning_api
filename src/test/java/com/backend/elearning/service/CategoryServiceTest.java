@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.util.MessageUtil;
 import com.backend.elearning.course.internal.CategoryRepository;
 import com.backend.elearning.course.internal.CategoryServiceImpl;
 import com.backend.elearning.course.internal.CourseRepository;
@@ -24,7 +23,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,9 +31,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.context.support.MessageSourceAccessor;
-import org.springframework.context.support.StaticMessageSource;
 
 @ExtendWith(MockitoExtension.class)
 public class CategoryServiceTest {
@@ -51,13 +46,6 @@ public class CategoryServiceTest {
     @BeforeEach
     void beforeEach() {
         categoryService = new CategoryServiceImpl(categoryRepository, courseRepository);
-
-        StaticMessageSource sms = new StaticMessageSource();
-        sms.addMessage("CATEGORY_NOT_FOUND", Locale.ENGLISH, "Category {0} is not found");
-        sms.addMessage("CATEGORY_NAME_DUPLICATED", Locale.ENGLISH, "Category with name {0} is duplicated");
-
-        MessageUtil.setAccessor(new MessageSourceAccessor(sms, Locale.ENGLISH));
-        LocaleContextHolder.setLocale(Locale.ENGLISH);
     }
 
     @Test
@@ -76,7 +64,6 @@ public class CategoryServiceTest {
 
         when(categoryRepository.countExistByName(categoryPostVM.name(), null)).thenReturn(0L);
         when(categoryRepository.saveAndFlush(Mockito.any(Category.class))).thenReturn(category);
-        System.out.println(category.getId());
         // When
         CategoryVM result = categoryService.create(categoryPostVM);
 
