@@ -1,16 +1,21 @@
 package com.backend.elearning.identity.controller;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.ResetPasswordVM;
+import com.backend.elearning.identity.model.SocialLoginStart;
 import com.backend.elearning.identity.model.VerifyStudentVM;
 import com.backend.elearning.identity.service.AuthenticationService;
+import com.backend.elearning.identity.service.SocialLoginService;
+import com.backend.elearning.identity.internal.oauth.OauthStateCookie;
 import com.backend.elearning.common.response.ApiResponse;
 
 
 import com.backend.elearning.identity.model.StudentVm;
 import com.backend.elearning.identity.model.UserVm;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.data.repository.query.Param;
 import org.springframework.http.HttpHeaders;
@@ -24,8 +29,15 @@ import org.springframework.web.bind.annotation.*;
 public class AuthenticationController {
 
     private final AuthenticationService authenticationService;
-    public AuthenticationController(AuthenticationService authenticationService) {
+    private final SocialLoginService socialLoginService;
+    private final OauthStateCookie oauthStateCookie;
+
+    public AuthenticationController(AuthenticationService authenticationService,
+                                    SocialLoginService socialLoginService,
+                                    OauthStateCookie oauthStateCookie) {
         this.authenticationService = authenticationService;
+        this.socialLoginService = socialLoginService;
+        this.oauthStateCookie = oauthStateCookie;
     }
 
     @PostMapping("/forgotpassword")
@@ -46,11 +58,34 @@ public class AuthenticationController {
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }
 
+    @GetMapping("/social-login/{registrationId}")
+    @Operation(method = "GET", summary = "Start social login", description ="Send a request via this API to get the login address of Google or GitHub" )
+    public ResponseEntity<ApiResponse<String>> startSocialLogin (
+            @PathVariable("registrationId") String registrationId
+    ) {
+        SocialLoginStart start = socialLoginService.start(registrationId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, oauthStateCookie.create(start.state()).toString())
+                .body(ApiResponse.success(start.authorizationUrl()));
+    }
+
+    @PostMapping("/outbound")
+    @Operation(method = "POST", summary = "Finish social login", description ="Send a request via this API to sign in with the code from Google or GitHub" )
+    public ResponseEntity<ApiResponse<AuthenticationVm>> socialLogin (
+            @CookieValue(value = OauthStateCookie.NAME, required = false) String savedState,
+            @Valid @RequestBody OutboundAuthenticationVM request,
+            HttpServletResponse response
+    ) {
+        // Set before signing in, so a failed attempt clears the cookie too.
+        response.addHeader(HttpHeaders.SET_COOKIE, oauthStateCookie.clear().toString());
+        return ResponseEntity.ok(ApiResponse.success(socialLoginService.authenticate(request, savedState)));
+    }
+
     @PostMapping("/outbound/authentication")
     ResponseEntity<ApiResponse<AuthenticationVm>> outboundAuthenticate(
             @RequestParam("code") String code
     ){
-        AuthenticationVm result = authenticationService.outboundAuthenticate(code);
+        AuthenticationVm result = socialLoginService.authenticateWithGoogle(code);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 

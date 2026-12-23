@@ -6,7 +6,6 @@ import com.backend.elearning.order.service.CartService;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.common.security.JWTUtil;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
@@ -48,8 +47,6 @@ public class CartControllerTest {
     @MockitoBean
     private CartService cartService;
 
-    @Autowired
-    private ObjectMapper objectMapper;
 
     @Test
     void addToCart_ShouldReturnCartListGetVM_WhenCourseIsAddedToCart() throws Exception {

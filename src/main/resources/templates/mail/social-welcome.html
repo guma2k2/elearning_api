@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body style="font-family: Arial, sans-serif;">
+<div style="background-color: #f5f5f5; padding: 20px;">
+    <h2 style="color: #333;">Welcome to our app!</h2>
+    <p style="font-size: 16px;">
+        You signed up with <span th:text="${provider}">GitHub</span>. You can also log in with this email and password:
+    </p>
+    <div style="background-color: #fff; padding: 20px; border-radius: 5px; box-shadow: 0 0 10px rgba(0,0,0,0.1);">
+        <h3 style="color: #333;">Email:</h3>
+        <p style="font-size: 18px;" th:text="${email}">student@example.com</p>
+        <h3 style="color: #333;">Password:</h3>
+        <p style="font-size: 18px; font-weight: bold; color: #007bff;" th:text="${password}">password</p>
+    </div>
+    <p style="font-size: 16px;">Please change this password in your profile, then delete this email.</p>
+</div>
+</body>
+</html>

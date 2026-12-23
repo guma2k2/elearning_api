@@ -4,7 +4,6 @@ import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.service.AuthenticationService;
 import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.course.internal.CategoryServiceImpl;
-import com.backend.elearning.notification.service.MailService;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.internal.PasswordResetTokenStore;
 import com.backend.elearning.identity.internal.StudentRepository;
@@ -14,6 +13,7 @@ import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.internal.UserRepository;
+import com.backend.elearning.identity.internal.VerificationCodeIssuer;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.ratelimit.RateLimitRule;
@@ -29,7 +29,6 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.client.RestClient;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -57,13 +56,10 @@ public class AuthServiceTest {
     private AuthenticationManager authenticationManager;
 
     @Mock
-    private RestClient restClient;
-
-    @Mock
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private MailService mailService;
+    private VerificationCodeIssuer verificationCodeIssuer;
 
     @Mock
     private RateLimiter rateLimiter;
@@ -75,8 +71,8 @@ public class AuthServiceTest {
 
     @BeforeEach
     void beforeEach() {
-        authenticationService = new AuthenticationService(userRepository, jwtUtil, restClient, studentRepository,
-                 authenticationManager, passwordEncoder, mailService, rateLimiter, passwordResetTokenStore);
+        authenticationService = new AuthenticationService(userRepository, jwtUtil, studentRepository,
+                 authenticationManager, passwordEncoder, verificationCodeIssuer, rateLimiter, passwordResetTokenStore);
     }
 
     @Test
@@ -208,6 +204,18 @@ public class AuthServiceTest {
 
         verify(rateLimiter).consume(RateLimitRule.LOGIN, email);
         verify(rateLimiter, never()).reset(RateLimitRule.LOGIN, email);
+    }
+
+    @Test
+    void forgotPassword_shouldIssueACode() {
+        String email = "student@example.com";
+        Student student = studentWithCode(email, null);
+        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
+
+        authenticationService.forgotPassword(email);
+
+        verify(rateLimiter).consume(RateLimitRule.SEND_CODE, email);
+        verify(verificationCodeIssuer).issue(student);
     }
 
     @Test

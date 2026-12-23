@@ -1,8 +1,6 @@
 package com.backend.elearning.identity.service;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
-import com.backend.elearning.identity.model.ExchangeTokenResponse;
-import com.backend.elearning.identity.model.OutboundUserResponse;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.ResetPasswordVM;
 import com.backend.elearning.identity.model.VerifyStudentVM;
@@ -10,32 +8,25 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 
 
-import com.backend.elearning.notification.service.MailService;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.internal.PasswordResetTokenStore;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.internal.UserRepository;
+import com.backend.elearning.identity.internal.VerificationCodeIssuer;
 import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.common.ratelimit.RateLimitRule;
 import com.backend.elearning.common.ratelimit.RateLimiter;
 import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.common.constant.Constants;
-import jakarta.mail.MessagingException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.util.UriComponentsBuilder;
 
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -48,38 +39,23 @@ public class AuthenticationService {
     private final StudentRepository studentRepository;
     private final JWTUtil jwtUtil;
     private final AuthenticationManager authenticationManager;
-    private final RestClient restClient;
     private final PasswordEncoder passwordEncoder;
-    private final MailService mailService;
+    private final VerificationCodeIssuer verificationCodeIssuer;
     private final RateLimiter rateLimiter;
     private final PasswordResetTokenStore passwordResetTokenStore;
-    private final SecureRandom secureRandom = new SecureRandom();
-
-    private static final  String EXCHANGE_TOKEN_URL = "https://oauth2.googleapis.com/token";
-    private static final String EXCHANGE_USER_INFO_URL = "https://www.googleapis.com/oauth2/v1/userinfo";
-    @Value("${outbound.identity.client-id}")
-    protected String CLIENT_ID;
-
-    @Value("${outbound.identity.client-secret}")
-    protected String CLIENT_SECRET;
-
-    @Value("${outbound.identity.redirect-uri}")
-    protected String REDIRECT_URI;
 
     @Value("${ui.forgot-password.url}")
     protected String FORGOTPASSWORD_LINK;
 
-    private static final String GRANT_TYPE = "authorization_code";
     private static final String FORGOT_PASSWORD_TYPE = "forgot";
 
-    public AuthenticationService(UserRepository userRepository, JWTUtil jwtUtil, RestClient restClient, StudentRepository studentRepository, AuthenticationManager authenticationManager, PasswordEncoder passwordEncoder, MailService mailService, RateLimiter rateLimiter, PasswordResetTokenStore passwordResetTokenStore) {
+    public AuthenticationService(UserRepository userRepository, JWTUtil jwtUtil, StudentRepository studentRepository, AuthenticationManager authenticationManager, PasswordEncoder passwordEncoder, VerificationCodeIssuer verificationCodeIssuer, RateLimiter rateLimiter, PasswordResetTokenStore passwordResetTokenStore) {
         this.userRepository = userRepository;
         this.jwtUtil = jwtUtil;
-        this.restClient = restClient;
         this.studentRepository = studentRepository;
         this.authenticationManager = authenticationManager;
         this.passwordEncoder = passwordEncoder;
-        this.mailService = mailService;
+        this.verificationCodeIssuer = verificationCodeIssuer;
         this.rateLimiter = rateLimiter;
         this.passwordResetTokenStore = passwordResetTokenStore;
     }
@@ -108,51 +84,6 @@ public class AuthenticationService {
         return new AuthenticationVm(token, userVm);
     }
 
-    public AuthenticationVm outboundAuthenticate(String code) {
-        MultiValueMap<String, String> map = new LinkedMultiValueMap<>();
-        map.add("code", code);
-        map.add("client_id", CLIENT_ID);
-        map.add("client_secret", CLIENT_SECRET);
-        map.add("redirect_uri", REDIRECT_URI);
-        map.add("grant_type", GRANT_TYPE);
-
-        ExchangeTokenResponse response = restClient.post()
-                .uri(EXCHANGE_TOKEN_URL)
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(map)
-                .retrieve()
-                .body(ExchangeTokenResponse.class);
-
-        if (response != null) {
-            String userInfoUri = UriComponentsBuilder.fromUriString(EXCHANGE_USER_INFO_URL)
-                    .queryParam("alt", "json")
-                    .queryParam("access_token", response.accessToken())
-                    .toUriString();
-
-            OutboundUserResponse userInfo = restClient.get()
-                    .uri(userInfoUri)
-                    .retrieve()
-                    .body(OutboundUserResponse.class);
-
-            if (userInfo != null) {
-                Student student = studentRepository.findByEmail(userInfo.email()).orElseGet(
-                        () -> studentRepository.saveAndFlush(Student.builder()
-                                        .active(true)
-                                        .firstName(userInfo.familyName())
-                                        .lastName(userInfo.givenName())
-                                        .email(userInfo.email())
-                                        .photo(userInfo.picture())
-                                .build()));
-                String token = jwtUtil.issueToken(student.getEmail(), ERole.ROLE_STUDENT.name());
-                UserVm userVm = UserVm.fromModelStudent(student);
-                AuthenticationVm authenticationVm = new AuthenticationVm(token, userVm);
-                return authenticationVm ;
-            }
-        }
-
-        return null;
-    }
-
     public AuthenticationVm register(RegistrationPostVm request) {
         rateLimiter.consume(RateLimitRule.SEND_CODE, request.email());
         Optional<User> userOptional = userRepository.findByEmail(request.email());
@@ -163,10 +94,7 @@ public class AuthenticationService {
         if (checkExisted > 0) {
             Student student = studentRepository.findByEmail(request.email()).orElseThrow();
             if (student.getVerificationCode() != null) {
-                student.setVerificationCode(generateVerificationCode());
-                student.setVerificationCodeExpiresAt(LocalDateTime.now().plusMinutes(15));
-                sendVerificationEmail(student);
-                studentRepository.saveAndFlush(student);
+                verificationCodeIssuer.issue(student);
                 throw new ApplicationException(ErrorCode.ACCOUNT_NOT_VERIFIED);
             }
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, request.email());
@@ -180,40 +108,12 @@ public class AuthenticationService {
                 .photo("")
                 .active(false)
                 .build();
-        student.setVerificationCode(generateVerificationCode());
-        student.setVerificationCodeExpiresAt(LocalDateTime.now().plusMinutes(15));
-        studentRepository.saveAndFlush(student);
-        sendVerificationEmail(student);
+        verificationCodeIssuer.issue(student);
         String token = jwtUtil.issueToken(student.getEmail(), ERole.ROLE_STUDENT.name());
         UserVm userVm = UserVm.fromModelStudent(student);
         AuthenticationVm authenticationVm = new AuthenticationVm(token, userVm);
         return authenticationVm ;
     }
-
-    private void sendVerificationEmail(Student student) {
-        String subject = "Account Verification";
-        String verificationCode = student.getVerificationCode();
-        String htmlMessage = "<html>"
-                + "<body style=\"font-family: Arial, sans-serif;\">"
-                + "<div style=\"background-color: #f5f5f5; padding: 20px;\">"
-                + "<h2 style=\"color: #333;\">Welcome to our app!</h2>"
-                + "<p style=\"font-size: 16px;\">Please enter the verification code below to continue:</p>"
-                + "<div style=\"background-color: #fff; padding: 20px; border-radius: 5px; box-shadow: 0 0 10px rgba(0,0,0,0.1);\">"
-                + "<h3 style=\"color: #333;\">Verification Code:</h3>"
-                + "<p style=\"font-size: 18px; font-weight: bold; color: #007bff;\">" + verificationCode + "</p>"
-                + "</div>"
-                + "</div>"
-                + "</body>"
-                + "</html>";
-
-        try {
-            mailService.sendEmail(student.getEmail(), subject, htmlMessage);
-        } catch (MessagingException e) {
-            // Handle email sending exception
-            e.printStackTrace();
-        }
-    }
-
 
     public String verify(VerifyStudentVM request) {
         rateLimiter.consume(RateLimitRule.VERIFY_CODE, request.email());
@@ -243,12 +143,7 @@ public class AuthenticationService {
         if (!studentOptional.isPresent()) {
             throw new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email);
         }
-        Student student = studentOptional.get();
-        student.setVerificationCode(generateVerificationCode());
-        student.setVerificationCodeExpiresAt(LocalDateTime.now().plusMinutes(15));
-
-        sendVerificationEmail(studentOptional.get());
-        studentRepository.save(student);
+        verificationCodeIssuer.issue(studentOptional.get());
     }
 
     public void updatePassword(ResetPasswordVM request) {
@@ -260,11 +155,6 @@ public class AuthenticationService {
         studentRepository.save(student);
     }
 
-    private String generateVerificationCode() {
-        int code = secureRandom.nextInt(900000) + 100000;
-        return String.valueOf(code);
-    }
-
     public void resendVerificationCode(String email) {
         rateLimiter.consume(RateLimitRule.SEND_CODE, email);
         Optional<Student> studentOptional = studentRepository.findByEmail(email);
@@ -273,10 +163,7 @@ public class AuthenticationService {
             if (student.isActive()) {
                 throw new ApplicationException(ErrorCode.ACCOUNT_ALREADY_VERIFIED);
             }
-            student.setVerificationCode(generateVerificationCode());
-            student.setVerificationCodeExpiresAt(LocalDateTime.now().plusMinutes(15));
-            sendVerificationEmail(student);
-            studentRepository.save(student);
+            verificationCodeIssuer.issue(student);
         } else {
             throw new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, "");
         }
