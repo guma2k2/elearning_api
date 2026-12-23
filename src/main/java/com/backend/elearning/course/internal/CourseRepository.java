@@ -112,7 +112,7 @@ public interface CourseRepository extends JpaRepository<Course, Long>, JpaSpecif
             join fetch c.topic t
             join fetch c.user u
             where (:email is null or u.email = :email)
-            and COALESCE(:keyword, '') = '' OR LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            and (COALESCE(:keyword, '') = '' OR LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%')))
             """)
     Page<Course> findAllCustomByRole(Pageable pageable, @Param("email") String email, @Param("keyword") String keyword);
 
@@ -125,7 +125,7 @@ public interface CourseRepository extends JpaRepository<Course, Long>, JpaSpecif
             join fetch c.user u
             where (:email is null or u.email = :email)
             and c.status = :status
-            and COALESCE(:keyword, '') = '' OR LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+            and (COALESCE(:keyword, '') = '' OR LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%')))
             """)
     Page<Course> findAllCustomByRoleAndStatus(
             Pageable pageable,

@@ -1,0 +1,29 @@
+package com.backend.elearning.learning.internal;
+
+import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+
+import com.backend.elearning.TestConfig;
+import com.backend.elearning.learning.model.LearningLecture;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.annotation.Import;
+
+@DataJpaTest
+@Import({TestConfig.class})
+public class LearningLectureRepoTest {
+
+    @Autowired
+    private LearningLectureRepository underTest;
+
+    @Test
+    public void canFindById() {
+        // given
+        LearningLecture learningLecture =
+                underTest.saveAndFlush(LearningLecture.builder().build());
+        // when
+        var result = underTest.findById(learningLecture.getId());
+        // then
+        assertThat(result).isPresent();
+    }
+}
