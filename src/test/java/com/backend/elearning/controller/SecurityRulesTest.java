@@ -119,6 +119,18 @@ class SecurityRulesTest {
     }
 
     @Test
+    void mediaDeletionIsAdminOnly() throws Exception {
+        mockMvc.perform(delete("/api/v1/medias/1").with(user("teacher").roles("INSTRUCTOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("403"));
+        verifyNoInteractions(mediaService);
+
+        mockMvc.perform(delete("/api/v1/medias/1").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+    }
+
+    @Test
     void ipnIsPublicAndUsesVnPayResponseFormat() throws Exception {
         when(paymentService.confirmPayment(any())).thenReturn(PaymentConfirmation.INVALID_SIGNATURE);
 

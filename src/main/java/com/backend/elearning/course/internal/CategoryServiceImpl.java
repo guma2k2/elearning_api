@@ -14,6 +14,8 @@ import com.backend.elearning.course.internal.CourseRepository;
 import com.backend.elearning.course.internal.TopicRepository;
 import com.backend.elearning.common.constant.Constants;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -53,6 +55,9 @@ public class CategoryServiceImpl implements CategoryService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.CATEGORY_PARENTS, CourseCacheConfig.CATEGORY_BY_NAME,
+            CourseCacheConfig.TOPICS_BY_CATEGORY, CourseCacheConfig.COURSE_SEARCH,
+            CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public CategoryVM create(CategoryPostVM categoryPostVM) {
         log.info("received request: {}", categoryPostVM);
         if (categoryRepository.countExistByName(categoryPostVM.name(), null) > 0L) {
@@ -81,6 +86,7 @@ public class CategoryServiceImpl implements CategoryService{
     }
 
     @Override
+    @Cacheable(CourseCacheConfig.CATEGORY_PARENTS)
     public List<CategoryListGetVM> getCategoryParents() {
         List<Category> categoryParentList = categoryRepository.findAllParents();
         List<CategoryListGetVM> categoryListGetVMs = categoryParentList.stream()
@@ -90,6 +96,9 @@ public class CategoryServiceImpl implements CategoryService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.CATEGORY_PARENTS, CourseCacheConfig.CATEGORY_BY_NAME,
+            CourseCacheConfig.TOPICS_BY_CATEGORY, CourseCacheConfig.COURSE_SEARCH,
+            CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public void update(CategoryPostVM categoryPutVM, Integer categoryId) {
         log.info("received categoryPutVM: {}", categoryPutVM);
         if (categoryRepository.countExistByName(categoryPutVM.name(), categoryId) > 0l) {
@@ -116,6 +125,9 @@ public class CategoryServiceImpl implements CategoryService{
     }
 
     @Override
+    @CacheEvict(cacheNames = {CourseCacheConfig.CATEGORY_PARENTS, CourseCacheConfig.CATEGORY_BY_NAME,
+            CourseCacheConfig.TOPICS_BY_CATEGORY, CourseCacheConfig.COURSE_SEARCH,
+            CourseCacheConfig.COURSES_BY_CATEGORY}, allEntries = true)
     public void delete(Integer categoryId) {
         log.info("received categoryId: {}", categoryId);
         Category category = categoryRepository.findByIdWithParent(categoryId).orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
@@ -134,6 +146,7 @@ public class CategoryServiceImpl implements CategoryService{
     }
 
     @Override
+    @Cacheable(CourseCacheConfig.CATEGORY_BY_NAME)
     public CategoryGetVM getByName(String name) {
         log.info("received categoryName: {}", name);
         Category category = categoryRepository.findByNameCustom(name).orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, name)); ;

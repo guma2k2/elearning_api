@@ -4,6 +4,7 @@ import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.identity.model.ExchangeTokenResponse;
 import com.backend.elearning.identity.model.OutboundUserResponse;
 import com.backend.elearning.identity.model.RegistrationPostVm;
+import com.backend.elearning.identity.model.ResetPasswordVM;
 import com.backend.elearning.identity.model.VerifyStudentVM;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
@@ -11,14 +12,16 @@ import com.backend.elearning.common.exception.ErrorCode;
 
 import com.backend.elearning.notification.service.MailService;
 import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.internal.PasswordResetTokenStore;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.common.ratelimit.RateLimitRule;
+import com.backend.elearning.common.ratelimit.RateLimiter;
 import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.common.constant.Constants;
-import com.backend.elearning.common.util.EmailEncryptionUtil;
 import jakarta.mail.MessagingException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,9 +35,9 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Optional;
-import java.util.Random;
 
 @Service
 @Slf4j
@@ -48,6 +51,9 @@ public class AuthenticationService {
     private final RestClient restClient;
     private final PasswordEncoder passwordEncoder;
     private final MailService mailService;
+    private final RateLimiter rateLimiter;
+    private final PasswordResetTokenStore passwordResetTokenStore;
+    private final SecureRandom secureRandom = new SecureRandom();
 
     private static final  String EXCHANGE_TOKEN_URL = "https://oauth2.googleapis.com/token";
     private static final String EXCHANGE_USER_INFO_URL = "https://www.googleapis.com/oauth2/v1/userinfo";
@@ -64,8 +70,9 @@ public class AuthenticationService {
     protected String FORGOTPASSWORD_LINK;
 
     private static final String GRANT_TYPE = "authorization_code";
+    private static final String FORGOT_PASSWORD_TYPE = "forgot";
 
-    public AuthenticationService(UserRepository userRepository, JWTUtil jwtUtil, RestClient restClient, StudentRepository studentRepository, AuthenticationManager authenticationManager, PasswordEncoder passwordEncoder, MailService mailService) {
+    public AuthenticationService(UserRepository userRepository, JWTUtil jwtUtil, RestClient restClient, StudentRepository studentRepository, AuthenticationManager authenticationManager, PasswordEncoder passwordEncoder, MailService mailService, RateLimiter rateLimiter, PasswordResetTokenStore passwordResetTokenStore) {
         this.userRepository = userRepository;
         this.jwtUtil = jwtUtil;
         this.restClient = restClient;
@@ -73,10 +80,12 @@ public class AuthenticationService {
         this.authenticationManager = authenticationManager;
         this.passwordEncoder = passwordEncoder;
         this.mailService = mailService;
+        this.rateLimiter = rateLimiter;
+        this.passwordResetTokenStore = passwordResetTokenStore;
     }
 
     public AuthenticationVm login(AuthenticationPostVm request) {
-        log.info("received authenticationPostVM: {}", request);
+        rateLimiter.consume(RateLimitRule.LOGIN, request.email());
         Optional<User> user = userRepository.findByEmail(request.email());
         Optional<Student> student = studentRepository.findByEmail(request.email());
         if (!user.isPresent() && !student.isPresent()) {
@@ -88,6 +97,7 @@ public class AuthenticationService {
                         request.password()
                 )
         );
+        rateLimiter.reset(RateLimitRule.LOGIN, request.email());
         if (user.isPresent()) {
             String token = jwtUtil.issueToken(request.email(), user.get().getRole().name());
             UserVm userVm = UserVm.fromModel(user.get());
@@ -99,7 +109,6 @@ public class AuthenticationService {
     }
 
     public AuthenticationVm outboundAuthenticate(String code) {
-        log.info("received code: {}", code);
         MultiValueMap<String, String> map = new LinkedMultiValueMap<>();
         map.add("code", code);
         map.add("client_id", CLIENT_ID);
@@ -145,7 +154,7 @@ public class AuthenticationService {
     }
 
     public AuthenticationVm register(RegistrationPostVm request) {
-        log.info("received registrationPostVm: {}", request);
+        rateLimiter.consume(RateLimitRule.SEND_CODE, request.email());
         Optional<User> userOptional = userRepository.findByEmail(request.email());
         if (userOptional.isPresent()) {
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, request.email());
@@ -207,35 +216,29 @@ public class AuthenticationService {
 
 
     public String verify(VerifyStudentVM request) {
-        log.info("received verifyStudentVM: {}", request);
-        Optional<Student> studentOptional = studentRepository.findByEmail(request.email());
-        if (studentOptional.isPresent()) {
-            Student student = studentOptional.get();
-            if (student.getVerificationCodeExpiresAt().isBefore(LocalDateTime.now())) {
-                throw new ApplicationException(ErrorCode.CODE_EXPIRED);
-            }
-            if (student.getVerificationCode().equals(student.getVerificationCode())) {
-                student.setActive(true);
-                student.setVerificationCode(null);
-                student.setVerificationCodeExpiresAt(null);
-                studentRepository.save(student);
-                if (request.type().equals("forgot")) {
-                    try {
-                        return EmailEncryptionUtil.encrypt(student.getEmail());
-                    } catch (Exception e) {
-                        throw new ApplicationException(ErrorCode.INVALID_INPUT, e.getMessage());
-                    }
-                }
-            } else {
-                throw new ApplicationException(ErrorCode.INVALID_CODE);
-            }
-        } else {
-            throw new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, "");
+        rateLimiter.consume(RateLimitRule.VERIFY_CODE, request.email());
+        Student student = studentRepository.findByEmail(request.email())
+                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, ""));
+        if (student.getVerificationCode() == null
+                || !student.getVerificationCode().equals(request.verificationCode())) {
+            throw new ApplicationException(ErrorCode.INVALID_CODE);
         }
-        return "Success";
+        if (student.getVerificationCodeExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new ApplicationException(ErrorCode.CODE_EXPIRED);
+        }
+        // Issued before the code is cleared, so the code still works if Redis is unavailable.
+        String result = FORGOT_PASSWORD_TYPE.equals(request.type())
+                ? passwordResetTokenStore.issue(student.getEmail())
+                : "Success";
+        student.setActive(true);
+        student.setVerificationCode(null);
+        student.setVerificationCodeExpiresAt(null);
+        studentRepository.save(student);
+        return result;
     }
 
     public void forgotPassword(String email) {
+        rateLimiter.consume(RateLimitRule.SEND_CODE, email);
         Optional<Student> studentOptional = studentRepository.findByEmail(email);
         if (!studentOptional.isPresent()) {
             throw new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email);
@@ -248,26 +251,22 @@ public class AuthenticationService {
         studentRepository.save(student);
     }
 
-    public void updatePassword(AuthenticationPostVm request) {
-        try {
-            String email = EmailEncryptionUtil.decrypt(request.email());
-            Student student = studentRepository
-                    .findByEmail(email)
-                    .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, request.email()));
-            student.setPassword(passwordEncoder.encode(request.password()));
-            studentRepository.save(student);
-        } catch (Exception e) {
-            throw new ApplicationException(ErrorCode.INVALID_INPUT, e.getMessage());
-        }
+    public void updatePassword(ResetPasswordVM request) {
+        String email = passwordResetTokenStore.redeem(request.email())
+                .orElseThrow(() -> new ApplicationException(ErrorCode.INVALID_CODE));
+        Student student = studentRepository.findByEmail(email)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
+        student.setPassword(passwordEncoder.encode(request.password()));
+        studentRepository.save(student);
     }
 
     private String generateVerificationCode() {
-        Random random = new Random();
-        int code = random.nextInt(900000) + 100000;
+        int code = secureRandom.nextInt(900000) + 100000;
         return String.valueOf(code);
     }
 
     public void resendVerificationCode(String email) {
+        rateLimiter.consume(RateLimitRule.SEND_CODE, email);
         Optional<Student> studentOptional = studentRepository.findByEmail(email);
         if (studentOptional.isPresent()) {
             Student student = studentOptional.get();

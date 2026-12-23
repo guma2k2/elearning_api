@@ -2,6 +2,7 @@ package com.backend.elearning.media.internal;
 
 import com.cloudinary.Cloudinary;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -10,6 +11,7 @@ import java.util.Map;
 
 
 @Configuration
+@ConditionalOnProperty(name = MediaConstant.STORAGE_PROPERTY, havingValue = MediaConstant.Cloudinary.STORAGE, matchIfMissing = true)
 public class CloudinaryConfig {
     @Value("${spring.cloudinary.name}")
     private String CLOUD_NAME;

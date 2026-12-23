@@ -2,6 +2,7 @@ package com.backend.elearning.identity.controller;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.identity.model.RegistrationPostVm;
+import com.backend.elearning.identity.model.ResetPasswordVM;
 import com.backend.elearning.identity.model.VerifyStudentVM;
 import com.backend.elearning.identity.service.AuthenticationService;
 import com.backend.elearning.common.response.ApiResponse;
@@ -39,7 +40,7 @@ public class AuthenticationController {
     @PutMapping("/password")
     @Operation(method = "PUT", summary = "Update password", description ="Send a request via this API to update password" )
     public ResponseEntity<ApiResponse<Void>> forgotPassword (
-            @Valid @RequestBody AuthenticationPostVm request
+            @Valid @RequestBody ResetPasswordVM request
     ) {
         authenticationService.updatePassword(request);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
