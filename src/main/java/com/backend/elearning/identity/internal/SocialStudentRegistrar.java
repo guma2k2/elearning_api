@@ -29,6 +29,7 @@ public class SocialStudentRegistrar {
     public Student register(OauthUserInfo userInfo, OauthProvider provider) {
         Student student = studentRepository.save(Student.builder()
                 .active(true)
+                .emailVerified(true)
                 .firstName(toColumnLength(userInfo.firstName()))
                 .lastName(toColumnLength(userInfo.lastName()))
                 .email(userInfo.email())

@@ -3,6 +3,7 @@ package com.backend.elearning.identity.service;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentSecret;
 import java.security.SecureRandom;
@@ -26,14 +27,14 @@ public class StudentCredentialService {
 
     SecureRandom secureRandom = new SecureRandom();
     StudentRepository studentRepository;
+    VerificationCodeStore verificationCodeStore;
     PasswordEncoder passwordEncoder;
 
-    /** Empty when the code has already been used. */
+    /** Empty when the code has been used or has expired. */
     @Transactional(readOnly = true)
     public Optional<StudentSecret> findVerificationCode(Long studentId) {
         Student student = findStudent(studentId);
-        return Optional.ofNullable(student.getVerificationCode())
-                .map(code -> new StudentSecret(student.getEmail(), code));
+        return verificationCodeStore.find(studentId).map(code -> new StudentSecret(student.getEmail(), code));
     }
 
     @Transactional

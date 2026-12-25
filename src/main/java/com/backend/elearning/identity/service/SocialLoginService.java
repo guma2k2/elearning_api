@@ -78,7 +78,7 @@ public class SocialLoginService {
         }
         // Whoever registered this email never proved they own it, but may know its password.
         throw new ApplicationException(
-                student.getVerificationCode() != null ? ErrorCode.ACCOUNT_NOT_VERIFIED : ErrorCode.ACCOUNT_DISABLED);
+                student.isEmailVerified() ? ErrorCode.ACCOUNT_DISABLED : ErrorCode.ACCOUNT_NOT_VERIFIED);
     }
 
     private OauthClient findClient(String registrationId) {

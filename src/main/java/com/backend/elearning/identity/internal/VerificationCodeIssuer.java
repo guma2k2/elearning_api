@@ -4,7 +4,6 @@ import com.backend.elearning.identity.api.VerificationCodeRequestedEvent;
 import com.backend.elearning.identity.model.Student;
 import java.security.SecureRandom;
 import java.time.Duration;
-import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -23,20 +22,16 @@ public class VerificationCodeIssuer {
 
     SecureRandom secureRandom = new SecureRandom();
     StudentRepository studentRepository;
+    VerificationCodeStore verificationCodeStore;
     ApplicationEventPublisher eventPublisher;
 
-    /** Saves the student with a new code. The code is emailed once this transaction has committed. */
+    /** Saves a new student and stores a new code. The code is emailed once this transaction has committed. */
     @Transactional
     public void issue(Student student) {
-        String code = newCode();
-        LocalDateTime expiresAt = LocalDateTime.now().plus(TIME_TO_LIVE);
         if (student.getId() == null) {
-            student.setVerificationCode(code);
-            student.setVerificationCodeExpiresAt(expiresAt);
             studentRepository.save(student);
-        } else {
-            studentRepository.updateVerificationCode(student.getId(), code, expiresAt);
         }
+        verificationCodeStore.save(student.getId(), newCode());
         eventPublisher.publishEvent(new VerificationCodeRequestedEvent(student.getId()));
     }
 

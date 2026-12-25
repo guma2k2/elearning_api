@@ -117,13 +117,14 @@ class SocialLoginServiceTest {
         assertThat(saved.getValue().getPassword()).isEqualTo("encoded");
         assertThat(saved.getValue().getFirstName()).hasSize(20);
         assertThat(saved.getValue().getLastName()).isEmpty();
+        assertThat(saved.getValue().isEmailVerified()).isTrue();
         verify(eventPublisher).publishEvent(new SocialStudentRegisteredEvent(7L, OauthProvider.GITHUB));
     }
 
     @Test
     void existingStudentIsSignedInWithoutAnotherEmail() {
         givenGithubUser(verifiedUser());
-        givenStudent(true, null);
+        givenStudent(true, true);
 
         assertThat(socialLoginService.authenticate(request(), STATE).user().email())
                 .isEqualTo(EMAIL);
@@ -155,14 +156,14 @@ class SocialLoginServiceTest {
     @Test
     void studentWhoNeverVerifiedIsRejected() {
         givenGithubUser(verifiedUser());
-        givenStudent(false, "123456");
+        givenStudent(false, false);
         assertFails(() -> socialLoginService.authenticate(request(), STATE), ErrorCode.ACCOUNT_NOT_VERIFIED);
     }
 
     @Test
     void deactivatedStudentIsRejected() {
         givenGithubUser(verifiedUser());
-        givenStudent(false, null);
+        givenStudent(false, true);
         assertFails(() -> socialLoginService.authenticate(request(), STATE), ErrorCode.ACCOUNT_DISABLED);
     }
 
@@ -178,12 +179,12 @@ class SocialLoginServiceTest {
         when(githubClient.fetchUser("code-1")).thenReturn(userInfo);
     }
 
-    private void givenStudent(boolean active, String verificationCode) {
+    private void givenStudent(boolean active, boolean emailVerified) {
         when(studentRepository.findByEmail(EMAIL))
                 .thenReturn(Optional.of(Student.builder()
                         .email(EMAIL)
                         .active(active)
-                        .verificationCode(verificationCode)
+                        .emailVerified(emailVerified)
                         .build()));
     }
 

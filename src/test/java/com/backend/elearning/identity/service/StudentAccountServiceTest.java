@@ -9,6 +9,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.backend.elearning.RedisTestConfig;
 import com.backend.elearning.TestConfig;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
@@ -17,12 +18,12 @@ import com.backend.elearning.common.ratelimit.RateLimiter;
 import com.backend.elearning.common.security.JWTAuthenticationFilter;
 import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.identity.api.EmailChangeRequestedEvent;
-import com.backend.elearning.identity.internal.EmailChangeRepository;
+import com.backend.elearning.identity.internal.EmailChangeStore;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserDetailsServiceImpl;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.VerificationCodeIssuer;
-import com.backend.elearning.identity.model.EmailChange;
+import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.EmailChangeCodes;
 import com.backend.elearning.identity.model.EmailChangeConfirmVM;
 import com.backend.elearning.identity.model.EmailChangeRequestVM;
@@ -30,7 +31,6 @@ import com.backend.elearning.identity.model.PasswordChangeVM;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -40,7 +40,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockFilterChain;
@@ -61,12 +63,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @DataJpaTest
+@ImportAutoConfiguration(DataRedisAutoConfiguration.class)
 @Import({
     TestConfig.class,
+    RedisTestConfig.class,
     StudentAccountService.class,
     StudentCredentialService.class,
     EmailChangeService.class,
     VerificationCodeIssuer.class,
+    VerificationCodeStore.class,
+    EmailChangeStore.class,
     UserDetailsServiceImpl.class,
     JWTUtil.class
 })
@@ -105,7 +111,10 @@ class StudentAccountServiceTest {
     private UserRepository userRepository;
 
     @Autowired
-    private EmailChangeRepository emailChangeRepository;
+    private EmailChangeStore emailChangeStore;
+
+    @Autowired
+    private VerificationCodeStore verificationCodeStore;
 
     @Autowired
     private UserDetailsService userDetailsService;
@@ -141,7 +150,6 @@ class StudentAccountServiceTest {
     void cleanUp() {
         executor.shutdownNow();
         SecurityContextHolder.clearContext();
-        emailChangeRepository.deleteAll();
         studentRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -222,7 +230,7 @@ class StudentAccountServiceTest {
         assertThat(events.stream(EmailChangeRequestedEvent.class))
                 .containsExactly(new EmailChangeRequestedEvent(student.getId()));
         assertThat(stored().getEmail()).isEqualTo(EMAIL);
-        assertThat(stored().getVerificationCode()).isNull();
+        assertThat(verificationCodeStore.find(student.getId())).isEmpty();
         assertThat(isAccepted(oldToken)).isTrue();
         verify(rateLimiter).consume(RateLimitRule.SEND_CODE, "email-change:" + EMAIL);
     }
@@ -278,15 +286,12 @@ class StudentAccountServiceTest {
     @Test
     void expiredCodesAreRejected() {
         requestEmailChange(NEW_EMAIL);
-        EmailChange change =
-                emailChangeRepository.findByStudentId(student.getId()).orElseThrow();
-        assertThat(change.getExpiresAt())
-                .isBetween(
-                        LocalDateTime.now().plusMinutes(14), LocalDateTime.now().plusMinutes(15));
-        jdbcTemplate.update(
-                "update email_change set expires_at = ?", LocalDateTime.now().minusSeconds(1));
+        EmailChangeCodes codes = codes();
+        // Redis removes the codes once they expire.
+        emailChangeStore.delete(student.getId());
 
-        assertConfirmFails(codes(), ErrorCode.CODE_EXPIRED);
+        assertConfirmFails(codes, ErrorCode.INVALID_CODE);
+        assertThat(stored().getEmail()).isEqualTo(EMAIL);
     }
 
     @Test
@@ -310,10 +315,10 @@ class StudentAccountServiceTest {
     @Test
     void accountVerificationCodeCannotConfirmAnEmailChange() {
         verificationCodeIssuer.issue(student);
-        String accountCode = stored().getVerificationCode();
+        String accountCode = verificationCodeStore.find(student.getId()).orElseThrow();
         requestEmailChange(NEW_EMAIL);
 
-        assertThat(stored().getVerificationCode()).isEqualTo(accountCode);
+        assertThat(verificationCodeStore.find(student.getId())).contains(accountCode);
         assertConfirmFails(accountCode, accountCode, ErrorCode.INVALID_CODE);
     }
 
@@ -332,6 +337,7 @@ class StudentAccountServiceTest {
         saveStaff(NEW_EMAIL);
 
         assertConfirmFails(codes(), ErrorCode.USER_EMAIL_DUPLICATED);
+        assertThat(emailChangeService.findCodes(student.getId())).isPresent();
         assertThat(stored().getEmail()).isEqualTo(EMAIL);
         assertThat(isAccepted(oldToken)).isTrue();
     }
@@ -357,15 +363,34 @@ class StudentAccountServiceTest {
     }
 
     @Test
-    void sendingACodeKeepsAnEmailAndPasswordSavedAtTheSameTime() throws Exception {
-        assertKeepsOverlappingChange(() -> verificationCodeIssuer.issue(student));
+    void sendingACodeDoesNotWriteAnExistingStudent() {
+        jdbcTemplate.update("update student set email = ?, token_version = 5", NEW_EMAIL);
 
-        assertThat(stored().getVerificationCode()).isNotNull();
+        verificationCodeIssuer.issue(student);
+
+        assertThat(verificationCodeStore.find(student.getId())).isPresent();
+        assertThat(stored().getEmail()).isEqualTo(NEW_EMAIL);
+        assertThat(stored().getTokenVersion()).isEqualTo(5);
     }
 
     @Test
     void verifyingACodeKeepsAnEmailAndPasswordSavedAtTheSameTime() throws Exception {
+        jdbcTemplate.update("update student set active = false, email_verified = false");
+
         assertKeepsOverlappingChange(() -> studentRepository.activate(student.getId()));
+
+        assertThat(stored().isActive()).isTrue();
+        assertThat(stored().isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void verifyingACodeKeepsADeactivationSavedAtTheSameTime() throws Exception {
+        jdbcTemplate.update("update student set active = false, email_verified = false");
+
+        runDuring("update student set email_verified = true", () -> studentRepository.activate(student.getId()))
+                .get(10, TimeUnit.SECONDS);
+
+        assertThat(stored().isActive()).isFalse();
     }
 
     @Test
@@ -470,6 +495,7 @@ class StudentAccountServiceTest {
                 .email(email)
                 .password(passwordEncoder.encode(PASSWORD))
                 .active(true)
+                .emailVerified(true)
                 .build());
     }
 

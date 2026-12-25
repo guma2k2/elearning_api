@@ -13,7 +13,6 @@ public enum ErrorCode {
     INVALID_TOKEN("invalid_token", "Invalid token", HttpStatus.UNAUTHORIZED),
     INVALID_EMAIL("invalid_email", "Invalid email"),
     INVALID_CODE("invalid_code", "Invalid verification code"),
-    CODE_EXPIRED("code_expired", "Verification code has expired"),
     ACCOUNT_NOT_VERIFIED(
             "account_not_verified", "Your account is registered but you have to verify account by checking email"),
     ACCOUNT_ALREADY_VERIFIED("account_already_verified", "Account is already verified"),

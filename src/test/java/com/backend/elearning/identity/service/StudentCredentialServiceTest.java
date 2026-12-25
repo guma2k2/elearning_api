@@ -1,18 +1,20 @@
 package com.backend.elearning.identity.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.identity.api.VerificationCodeRequestedEvent;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.VerificationCodeIssuer;
+import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentSecret;
-import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -26,6 +28,9 @@ class StudentCredentialServiceTest {
 
     @Mock
     private StudentRepository studentRepository;
+
+    @Mock
+    private VerificationCodeStore verificationCodeStore;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -50,9 +55,10 @@ class StudentCredentialServiceTest {
     }
 
     @Test
-    void usedCodeIsNotReturned() {
+    void usedOrExpiredCodeIsNotReturned() {
         when(studentRepository.findById(7L))
                 .thenReturn(Optional.of(Student.builder().id(7L).email(EMAIL).build()));
+        when(verificationCodeStore.find(7L)).thenReturn(Optional.empty());
 
         assertThat(service().findVerificationCode(7L)).isEmpty();
     }
@@ -66,16 +72,17 @@ class StudentCredentialServiceTest {
         });
         when(studentRepository.findById(7L)).thenReturn(Optional.of(student));
 
-        new VerificationCodeIssuer(studentRepository, eventPublisher).issue(student);
+        new VerificationCodeIssuer(studentRepository, verificationCodeStore, eventPublisher).issue(student);
 
-        assertThat(student.getVerificationCode()).matches("[1-9][0-9]{5}");
-        assertThat(student.getVerificationCodeExpiresAt()).isAfter(LocalDateTime.now());
-        assertThat(service().findVerificationCode(7L))
-                .contains(new StudentSecret(EMAIL, student.getVerificationCode()));
+        ArgumentCaptor<String> code = ArgumentCaptor.captor();
+        verify(verificationCodeStore).save(eq(7L), code.capture());
+        assertThat(code.getValue()).matches("[1-9][0-9]{5}");
+        when(verificationCodeStore.find(7L)).thenReturn(Optional.of(code.getValue()));
+        assertThat(service().findVerificationCode(7L)).contains(new StudentSecret(EMAIL, code.getValue()));
         verify(eventPublisher).publishEvent(new VerificationCodeRequestedEvent(7L));
     }
 
     private StudentCredentialService service() {
-        return new StudentCredentialService(studentRepository, passwordEncoder);
+        return new StudentCredentialService(studentRepository, verificationCodeStore, passwordEncoder);
     }
 }

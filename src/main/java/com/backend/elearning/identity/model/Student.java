@@ -11,7 +11,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import lombok.AllArgsConstructor;
@@ -57,10 +56,10 @@ public class Student extends AbstractAuditEntity implements TokenStampedUser {
 
     private LocalDate dateOfBirth;
 
-    private String verificationCode;
-
-    @Column(name = "verification_expiration")
-    private LocalDateTime verificationCodeExpiresAt;
+    // Tells an account that was never verified from one an admin deactivated.
+    @Column(nullable = false)
+    @ColumnDefault("true")
+    private boolean emailVerified;
 
     @Column(nullable = false)
     @ColumnDefault("0")

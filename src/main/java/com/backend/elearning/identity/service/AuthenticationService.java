@@ -9,6 +9,7 @@ import com.backend.elearning.identity.internal.PasswordResetTokenStore;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.VerificationCodeIssuer;
+import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.identity.model.RegistrationPostVm;
@@ -17,7 +18,6 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.model.VerifyStudentVM;
-import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +36,7 @@ public class AuthenticationService {
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
     private final VerificationCodeIssuer verificationCodeIssuer;
+    private final VerificationCodeStore verificationCodeStore;
     private final RateLimiter rateLimiter;
     private final PasswordResetTokenStore passwordResetTokenStore;
     private final StudentCredentialService studentCredentialService;
@@ -52,6 +53,7 @@ public class AuthenticationService {
             AuthenticationManager authenticationManager,
             PasswordEncoder passwordEncoder,
             VerificationCodeIssuer verificationCodeIssuer,
+            VerificationCodeStore verificationCodeStore,
             RateLimiter rateLimiter,
             PasswordResetTokenStore passwordResetTokenStore,
             StudentCredentialService studentCredentialService) {
@@ -61,6 +63,7 @@ public class AuthenticationService {
         this.authenticationManager = authenticationManager;
         this.passwordEncoder = passwordEncoder;
         this.verificationCodeIssuer = verificationCodeIssuer;
+        this.verificationCodeStore = verificationCodeStore;
         this.rateLimiter = rateLimiter;
         this.passwordResetTokenStore = passwordResetTokenStore;
         this.studentCredentialService = studentCredentialService;
@@ -96,7 +99,7 @@ public class AuthenticationService {
         Long checkExisted = studentRepository.countByExistedEmail(request.email(), null);
         if (checkExisted > 0) {
             Student student = studentRepository.findByEmail(request.email()).orElseThrow();
-            if (student.getVerificationCode() != null) {
+            if (!student.isEmailVerified()) {
                 verificationCodeIssuer.issue(student);
                 throw new ApplicationException(ErrorCode.ACCOUNT_NOT_VERIFIED);
             }
@@ -123,17 +126,16 @@ public class AuthenticationService {
         Student student = studentRepository
                 .findByEmail(request.email())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, ""));
-        if (student.getVerificationCode() == null
-                || !student.getVerificationCode().equals(request.verificationCode())) {
-            throw new ApplicationException(ErrorCode.INVALID_CODE);
-        }
-        if (student.getVerificationCodeExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new ApplicationException(ErrorCode.CODE_EXPIRED);
-        }
-        // Issued before the code is cleared, so the code still works if Redis is unavailable.
+        requireNotDeactivated(student);
+        verificationCodeStore
+                .find(student.getId())
+                .filter(code -> code.equals(request.verificationCode()))
+                .orElseThrow(() -> new ApplicationException(ErrorCode.INVALID_CODE));
+        // Issued before the code is deleted, so the code still works if this fails.
         String result = FORGOT_PASSWORD_TYPE.equals(request.type())
                 ? passwordResetTokenStore.issue(student.getEmail())
                 : "Success";
+        verificationCodeStore.delete(student.getId());
         studentRepository.activate(student.getId());
         return result;
     }
@@ -144,6 +146,7 @@ public class AuthenticationService {
         if (!studentOptional.isPresent()) {
             throw new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email);
         }
+        requireNotDeactivated(studentOptional.get());
         verificationCodeIssuer.issue(studentOptional.get());
     }
 
@@ -162,9 +165,16 @@ public class AuthenticationService {
             if (student.isActive()) {
                 throw new ApplicationException(ErrorCode.ACCOUNT_ALREADY_VERIFIED);
             }
+            requireNotDeactivated(student);
             verificationCodeIssuer.issue(student);
         } else {
             throw new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, "");
+        }
+    }
+
+    private void requireNotDeactivated(Student student) {
+        if (!student.isActive() && student.isEmailVerified()) {
+            throw new ApplicationException(ErrorCode.ACCOUNT_DISABLED);
         }
     }
 }

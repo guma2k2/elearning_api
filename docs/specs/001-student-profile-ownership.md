@@ -34,7 +34,7 @@ Email changes have an extra problem. Tokens identify an account by email and las
 - Don't change the profile response. It still includes `email`.
 - Don't change the admin student endpoints.
 - Don't change the forgot-password flow, except that a reset ends old logins.
-- Don't reuse the student's existing verification code for email changes. Registration and forgot-password use it, and social login uses it to tell unverified accounts from deactivated ones.
+- Don't reuse the student's existing verification code for email changes. Registration and forgot-password use it.
 - Don't add a version column or conflict error.
 - Don't fix the race between a profile save and an admin deactivation yet (see Known risks). If the fix for rule 6 also covers it, that is fine.
 
@@ -56,7 +56,7 @@ Email changes have an extra problem. Tokens identify an account by email and las
 7. Neither request has an `id`. They always apply to the logged-in student.
 8. The change request takes the new email and sends one code to the current address and a different one to the new address. The email does not change yet.
 9. Confirming takes both codes in one request. The email changes only if both are correct.
-10. Codes follow the limits of the existing verification codes: they expire after 15 minutes, and sending and checking them is rate limited.
+10. Codes follow the limits of the existing verification codes: they are stored in Redis, expire after 15 minutes, and sending and checking them is rate limited. An expired code counts as a wrong one.
 11. A new change request cancels the previous one. Codes work for one change only, and only for the student and new email they were sent for.
 12. Emails are compared exactly. One that differs only in upper or lower case counts as changed, so `An@example.com` to `an@example.com` is a real change.
 13. An email used by another student or by a staff account returns `user_email_duplicated`, as in registration. This is checked on request and again on confirm. A new email identical to the current one returns `bad_request`.
@@ -97,7 +97,7 @@ Errors keep the project format: HTTP 200, with the error status in `status` and 
 - [ ] A change request sends a different code to each address and leaves the email unchanged.
 - [ ] Confirming with both correct codes changes the email, and only the student's own record changes.
 - [ ] If either code is wrong, the response is `invalid_code` and the email does not change.
-- [ ] After 15 minutes, the response is `code_expired` and the email does not change.
+- [ ] After 15 minutes, the response is `invalid_code` and the email does not change.
 - [ ] Codes that were already used, replaced by a newer request or sent to another student return `invalid_code`.
 - [ ] Too many change requests or wrong codes return `too_many_requests`.
 - [ ] An email change code cannot be used for registration or forgot-password, and their codes cannot confirm an email change.

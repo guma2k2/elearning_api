@@ -2,7 +2,6 @@ package com.backend.elearning.identity.internal;
 
 import com.backend.elearning.identity.model.Student;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,27 +26,16 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("select s from Student s where s.email = :email")
     Optional<Student> findByEmailForUpdate(@Param("email") String email);
 
-    // These two write only their own columns, so they cannot undo an email or password change saved at the same time.
+    // Writes only its own columns, so it cannot undo an email or password change saved at the same time.
+    // Does nothing to a verified account, so a code cannot undo a deactivation by an admin.
     @Modifying
     @Transactional
     @Query("""
         update Student s
-        set s.verificationCode = :code, s.verificationCodeExpiresAt = :expiresAt
-        where s.id = :id
-    """)
-    void updateVerificationCode(
-            @Param("id") Long id, @Param("code") String code, @Param("expiresAt") LocalDateTime expiresAt);
-
-    @Modifying
-    @Transactional
-    @Query("""
-        update Student s
-        set s.active = true, s.verificationCode = null, s.verificationCodeExpiresAt = null
-        where s.id = :id
+        set s.active = true, s.emailVerified = true
+        where s.id = :id and s.emailVerified = false
     """)
     void activate(@Param("id") Long id);
-
-    Optional<Student> findByVerificationCode(String verificationCode);
 
     @Query("""
         select count(1)
@@ -55,11 +43,12 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     """)
     long findTotalStudents();
 
+    // Once an admin has decided the status, a verification code must no longer change it.
     @Modifying
     @Query("""
         update
         Student s
-        set s.active = :status
+        set s.active = :status, s.emailVerified = true
         where s.id = :id
     """)
     void updateStatusStudent(@Param("status") boolean status, @Param("id") Long studentId);
