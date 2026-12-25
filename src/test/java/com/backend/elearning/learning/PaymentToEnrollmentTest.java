@@ -3,6 +3,7 @@ package com.backend.elearning.learning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.backend.elearning.PostgresTestConfig;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.learning.service.LearningCourseService;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.modulith.events.core.EventPublicationRegistry;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
@@ -44,14 +46,13 @@ import org.springframework.transaction.support.TransactionOperations;
 @ApplicationModuleTest(
         mode = BootstrapMode.ALL_DEPENDENCIES,
         extraIncludes = {"order", "payment"})
+@Import(PostgresTestConfig.class)
 @ActiveProfiles("test")
 // Every value that application.yml reads from the environment is fixed, so no real service can be reached.
 @TestPropertySource(properties = """
-        spring.datasource.url=jdbc:h2:mem:payment-to-enrollment;DB_CLOSE_DELAY=-1
-        spring.datasource.username=sa
-        spring.datasource.password=
+        spring.datasource.username=test
+        spring.datasource.password=test
         spring.jpa.hibernate.ddl-auto=create-drop
-        spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect
         spring.cache.type=none
         spring.data.redis.host=localhost
         spring.data.redis.port=1
