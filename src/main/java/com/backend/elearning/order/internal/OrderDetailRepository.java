@@ -4,6 +4,7 @@ import com.backend.elearning.order.api.OrderCourseStatisticDto;
 import com.backend.elearning.order.api.OrderStatisticDto;
 import com.backend.elearning.order.model.OrderDetail;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -41,6 +42,15 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
         where o.id = :orderId
     """)
     List<OrderDetail> findByOrderId(@Param("orderId") Long orderId);
+
+    @Query("""
+        select od
+        from OrderDetail od
+        join fetch od.order o
+        where o.student.id = :studentId and od.course.id in :courseIds
+    """)
+    List<OrderDetail> findByStudentIdAndCourseIds(
+            @Param("studentId") Long studentId, @Param("courseIds") Collection<Long> courseIds);
 
     @Query("""
         SELECT new com.backend.elearning.order.api.OrderStatisticDto(

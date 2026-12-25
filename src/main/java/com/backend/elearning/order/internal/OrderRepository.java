@@ -15,6 +15,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
+    @Query("select o.student.id from Order o where o.id = :orderId")
+    Optional<Long> findStudentId(@Param("orderId") Long orderId);
+
     @Query("""
         update Order o
         set o.status =:status

@@ -3,8 +3,11 @@ package com.backend.elearning.payment.internal;
 import com.backend.elearning.payment.api.PaymentStatisticDto;
 import com.backend.elearning.payment.model.Payment;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -19,6 +22,15 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     // Locked because VNPay's IPN and the student's callback can confirm the same payment at once.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Payment> findByTxnRef(String txnRef);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Payment> findByOrderIdInOrderById(Collection<Long> orderIds);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Payment p where p.id = :id")
+    Optional<Payment> findByIdForUpdate(@Param("id") Long id);
+
+    Page<Payment> findByRefundAmountNotNullAndRefundedAtNullOrderByPayDateAscIdAsc(Pageable pageable);
 
     @Query("""
         SELECT new com.backend.elearning.payment.api.PaymentStatisticDto(

@@ -48,7 +48,7 @@ class LearningCourseServiceTest {
                 .setAuthentication(new TestingAuthenticationToken(EMAIL, null, "ROLE_STUDENT"));
         when(learningCourseRepository.existsByStudentEmailAndCourseId(EMAIL, 1L))
                 .thenReturn(false);
-        when(studentService.findEntityByEmail(EMAIL)).thenReturn(Optional.of(new Student()));
+        when(studentService.findEntityByEmailForUpdate(EMAIL)).thenReturn(Optional.of(new Student()));
     }
 
     @AfterEach

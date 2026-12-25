@@ -20,6 +20,7 @@ import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Slf4j
@@ -87,11 +88,13 @@ public class LearningCourseServiceImpl implements LearningCourseService {
     }
 
     @Override
+    @Transactional
     public void createLearningCourseForStudent(Long courseId) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         log.info(email);
+        // Locked before the check, so a payment that arrives now cannot enroll the student a second time.
+        Student student = studentService.findEntityByEmailForUpdate(email).orElseThrow();
         if (!learningCourseRepository.existsByStudentEmailAndCourseId(email, courseId)) {
-            Student student = studentService.findEntityByEmail(email).orElseThrow();
             Course course = courseService
                     .findEntityById(courseId)
                     .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));

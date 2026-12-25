@@ -43,4 +43,9 @@ public class Payment {
 
     @Column(unique = true)
     private String txnRef;
+
+    /** The part paid for courses the student already owned. Null when there is nothing to refund. */
+    private Long refundAmount;
+
+    private LocalDateTime refundedAt;
 }

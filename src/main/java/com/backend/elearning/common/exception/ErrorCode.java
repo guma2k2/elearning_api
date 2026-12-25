@@ -81,6 +81,7 @@ public enum ErrorCode {
     ORDER_NOT_FOUND("order_not_found", "Order %s not found"),
     PAYMENT_NOT_FOUND("payment_not_found", "Payment %s not found"),
     PAYMENT_ALREADY_PROCESSED("payment_already_processed", "Payment for order %s has already been processed"),
+    PAYMENT_NOT_REFUNDABLE("payment_not_refundable", "Payment %s has nothing to refund"),
     PAYMENT_INVALID("payment_invalid", "Payment could not be verified: %s"),
     PAYMENT_FAILED("payment_failed", "Transaction unsuccessful"),
     MEDIA_UPLOAD_FAILED("media_upload_failed", "Media operation failed: %s"),

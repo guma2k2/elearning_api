@@ -83,6 +83,18 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
+    @Transactional
+    public Optional<Student> findEntityByEmailForUpdate(String email) {
+        return studentRepository.findByEmailForUpdate(email);
+    }
+
+    @Override
+    @Transactional
+    public Optional<Student> findEntityByIdForUpdate(Long id) {
+        return studentRepository.findByIdForUpdate(id);
+    }
+
+    @Override
     public Optional<Student> findEntityById(Long id) {
         return studentRepository.findById(id);
     }

@@ -81,7 +81,8 @@ public class OrderServiceTest {
                 cartRepository,
                 couponService,
                 paymentService,
-                enrollmentLookup);
+                enrollmentLookup,
+                new EarlierOrders(paymentService));
         Authentication authentication = mock(Authentication.class);
         when(authentication.getName()).thenReturn("student@example.com");
         SecurityContext securityContext = mock(SecurityContext.class);
@@ -112,7 +113,7 @@ public class OrderServiceTest {
         orderDetail.setId(1L);
 
         when(couponRepository.findByCode(couponCode)).thenReturn(Optional.of(coupon));
-        when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(Mockito.any(Order.class))).thenReturn(order);
         when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(paidCourse()));
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
@@ -139,7 +140,7 @@ public class OrderServiceTest {
         Order order = new Order();
         order.setId(1L);
 
-        when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
         when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(paidCourse()));
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
@@ -159,7 +160,7 @@ public class OrderServiceTest {
         // Given
         OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L)));
 
-        when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.empty());
+        when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.empty());
 
         // When / Then
         assertThrows(RuntimeException.class, () -> orderService.createOrder(orderPostDto));
@@ -173,7 +174,7 @@ public class OrderServiceTest {
         Student student = new Student();
         student.setEmail("student@example.com");
 
-        when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(courseService.findEntityById(1L)).thenReturn(Optional.empty());
 
         // When / Then
@@ -192,7 +193,7 @@ public class OrderServiceTest {
         order.setId(1L);
 
         Cart cart = new Cart();
-        when(studentService.findEntityByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
         when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(paidCourse()));
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(List.of(cart));

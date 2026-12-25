@@ -16,6 +16,12 @@ public interface StudentService {
 
     Optional<Student> findEntityByEmail(String email);
 
+    /** Other callers of this method wait until the current transaction ends. */
+    Optional<Student> findEntityByEmailForUpdate(String email);
+
+    /** Other callers of this method wait until the current transaction ends. */
+    Optional<Student> findEntityByIdForUpdate(Long id);
+
     Optional<Student> findEntityById(Long id);
 
     long findTotalStudents();

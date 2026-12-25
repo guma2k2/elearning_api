@@ -24,7 +24,7 @@ public class OrderCompletedEventListener {
     public void on(OrderCompletedEvent event) {
         Long studentId = event.studentId();
         Student student = studentService
-                .findEntityById(studentId)
+                .findEntityByIdForUpdate(studentId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, studentId));
 
         for (Long courseId : event.courseIds()) {
