@@ -113,3 +113,8 @@ payment:
 
 jwt:
   secret: ${JWT_SECRET}
+
+logging:
+  file:
+    # Empty means console only. Set LOG_FILE in .env to also write a file.
+    name: ${LOG_FILE:}

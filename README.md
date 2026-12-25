@@ -178,6 +178,7 @@ docker exec -i elearning-db psql -U root -d elearning < elearning_data.sql
 | `SPRING_CLOUDINARY_NAME`, `SPRING_CLOUDINARY_API_KEY`, `SPRING_CLOUDINARY_API_SECRET` | Cloudinary account for media uploads |
 | `OUTBOUND_IDENTITY_CLIENT_ID`, `OUTBOUND_IDENTITY_CLIENT_SECRET` | Google OAuth2 client |
 | `PAYMENT_VNPAY_TMN_CODE`, `PAYMENT_VNPAY_SECRET_KEY` | VNPay merchant code and signing key |
+| `LOG_FILE` | Optional. Also writes logs to this file, for example `logs/elearning.log` |
 
 > **Security Note:** Never commit `.env`. Only `.env.example`, which holds placeholders, belongs in Git.
 
