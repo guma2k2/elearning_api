@@ -1,7 +1,9 @@
 package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -117,6 +119,32 @@ class NoteAndReviewChangeTest extends CourseApiTest {
                     .andExpect(jsonPath("$.status").value("204"));
             assertThat(reviews(otherStudent)).containsExactly("Before 5 " + status);
         }
+    }
+
+    @Test
+    void adminCanListReviewsToApprove() throws Exception {
+        // Also covers a course without a level, which a new course does not have yet.
+        updateCourse(course -> course.setLevel(null));
+        Long reviewId = saveReview(enrolledStudent);
+        transaction.executeWithoutResult(
+                _ -> entityManager.find(Review.class, reviewId).setContent("By " + enrolledStudent));
+
+        mockMvc.perform(get(REVIEW_LIST).with(as("admin", "ADMIN")))
+                .andExpect(jsonPath("$.status").value("200"));
+        mockMvc.perform(get(REVIEW_LIST)
+                        .param("keyword", enrolledStudent)
+                        .param("status", "UNPUBLISHED")
+                        .with(as("admin", "ADMIN")))
+                .andExpect(jsonPath("$.status").value("200"))
+                .andExpect(jsonPath("$.data..rating_star").value(contains(5)))
+                .andExpect(jsonPath("$.data..student.email").value(contains(enrolledStudent)))
+                .andExpect(jsonPath("$.data..course.id").value(contains(courseId.intValue())))
+                .andExpect(jsonPath("$.data..course.level").value(contains("")));
+        mockMvc.perform(get(REVIEW_LIST)
+                        .param("keyword", enrolledStudent)
+                        .param("status", "PUBLISHED")
+                        .with(as("admin", "ADMIN")))
+                .andExpect(jsonPath("$.data..rating_star").isEmpty());
     }
 
     @Test

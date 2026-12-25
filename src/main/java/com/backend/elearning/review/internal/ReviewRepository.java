@@ -53,7 +53,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long>, JpaSpecif
     Page<Review> findByCourseId(@Param("courseId") Long courseId, Pageable pageable);
 
     @Override
-    @EntityGraph(attributePaths = {"user", "course"})
+    @EntityGraph(attributePaths = {"student", "course"})
     Page<Review> findAll(Specification<Review> spec, Pageable pageable);
 
     @Query("""
