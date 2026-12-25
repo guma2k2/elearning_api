@@ -114,8 +114,7 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setPayDate(DateTimeUtils.convertStringToLocalDateTime(
                 vnpParams.get(VNPayParam.PAY_DATE), DateTimeUtils.PAYMENT_TYPE));
         paymentRepository.save(payment);
-        eventPublisher.publishEvent(
-                new PaymentCompletedEvent(payment.getOrderId(), payment.getStudentEmail(), payment.getAmount()));
+        eventPublisher.publishEvent(new PaymentCompletedEvent(payment.getOrderId(), payment.getAmount()));
         return PaymentConfirmation.COMPLETED;
     }
 

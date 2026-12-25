@@ -39,6 +39,8 @@ public interface LearningCourseRepository extends JpaRepository<LearningCourse, 
     """)
     Optional<LearningCourse> findByStudentAndCourse(@Param("email") String email, @Param("courseId") Long courseId);
 
+    boolean existsByStudentIdAndCourseId(Long studentId, Long courseId);
+
     @Query("""
         select count(1)
         from LearningCourse lc

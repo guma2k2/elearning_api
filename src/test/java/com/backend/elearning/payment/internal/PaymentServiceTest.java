@@ -59,7 +59,7 @@ class PaymentServiceTest {
     }
 
     @Test
-    void confirmPayment_completesPaymentAndPublishesStoredEmail_whenSignedAndPaid() {
+    void confirmPayment_completesPaymentAndPublishesIt_whenSignedAndPaid() {
         when(paymentRepository.findByTxnRef(TXN_REF)).thenReturn(Optional.of(payment));
 
         PaymentConfirmation result = paymentService.confirmPayment(signedParams("20000000", "00"));
@@ -67,7 +67,7 @@ class PaymentServiceTest {
         assertThat(result).isEqualTo(PaymentConfirmation.COMPLETED);
         assertThat(payment.getStatus()).isEqualTo(EPaymentStatus.COMPLETED);
         assertThat(payment.getPayDate()).isNotNull();
-        verify(eventPublisher).publishEvent(new PaymentCompletedEvent(42L, STUDENT_EMAIL, 200_000L));
+        verify(eventPublisher).publishEvent(new PaymentCompletedEvent(42L, 200_000L));
     }
 
     @Test

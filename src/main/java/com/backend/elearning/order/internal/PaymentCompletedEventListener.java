@@ -34,6 +34,7 @@ public class PaymentCompletedEventListener {
                 .map(course -> course.getId())
                 .toList();
 
-        eventPublisher.publishEvent(new OrderCompletedEvent(order.getId(), event.studentEmail(), courseIds));
+        eventPublisher.publishEvent(
+                new OrderCompletedEvent(order.getId(), order.getStudent().getId(), courseIds));
     }
 }
