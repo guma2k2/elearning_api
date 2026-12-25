@@ -17,6 +17,7 @@ import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.StudentServiceImpl;
 import com.backend.elearning.identity.internal.VerificationCodeIssuer;
 import com.backend.elearning.identity.internal.VerificationCodeStore;
+import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.VerifyStudentVM;
@@ -87,6 +88,17 @@ class AccountCodesTest {
     @AfterEach
     void cleanUp() {
         studentRepository.deleteAll();
+    }
+
+    @Test
+    void registrationReturnsNoToken() {
+        String email = "other@example.com";
+
+        AuthenticationVm registered =
+                authenticationService.register(new RegistrationPostVm("An", "Tran", email, "secret-1"));
+
+        assertThat(registered.token()).isNull();
+        assertThat(registered.user().email()).isEqualTo(email);
     }
 
     @Test

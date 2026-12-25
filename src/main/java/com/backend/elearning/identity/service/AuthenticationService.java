@@ -22,6 +22,7 @@ import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -76,8 +77,13 @@ public class AuthenticationService {
         if (!user.isPresent() && !student.isPresent()) {
             throw new ApplicationException(ErrorCode.AUTH_ERROR);
         }
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.email(), request.password()));
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.email(), request.password()));
+        } catch (DisabledException _) {
+            boolean unverified = user.isEmpty() && !student.get().isEmailVerified();
+            throw new ApplicationException(unverified ? ErrorCode.ACCOUNT_NOT_VERIFIED : ErrorCode.ACCOUNT_DISABLED);
+        }
         rateLimiter.reset(RateLimitRule.LOGIN, request.email());
         if (user.isPresent()) {
             String token =
@@ -115,10 +121,7 @@ public class AuthenticationService {
                 .active(false)
                 .build();
         verificationCodeIssuer.issue(student);
-        String token = jwtUtil.issueToken(student);
-        UserVm userVm = UserVm.fromModelStudent(student);
-        AuthenticationVm authenticationVm = new AuthenticationVm(token, userVm);
-        return authenticationVm;
+        return new AuthenticationVm(null, UserVm.fromModelStudent(student));
     }
 
     public String verify(VerifyStudentVM request) {
