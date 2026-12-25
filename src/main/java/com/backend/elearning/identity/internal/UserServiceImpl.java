@@ -71,7 +71,6 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserVm create(UserPostVm userPostVm) {
-        log.info("received user request: {}", userPostVm);
         if (userRepository.countByExistedEmail(userPostVm.email(), null) > 0L) {
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPostVm.email());
         }
@@ -93,7 +92,6 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserVm update(UserPutVm userPutVm, Long userId) {
-        log.info("received user request: {}", userPutVm);
         log.info("received userId: {}", userId);
         if (userRepository.countByExistedEmail(userPutVm.email(), userId) > 0) {
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPutVm.email());
