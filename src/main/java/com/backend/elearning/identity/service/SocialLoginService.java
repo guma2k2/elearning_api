@@ -9,7 +9,6 @@ import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.oauth.OauthClient;
 import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
 import com.backend.elearning.identity.model.AuthenticationVm;
-import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.OauthProvider;
 import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
@@ -69,7 +68,7 @@ public class SocialLoginService {
                 .findByEmail(userInfo.email())
                 .orElseGet(() -> socialStudentRegistrar.register(userInfo, client.provider()));
         requireActive(student);
-        String token = jwtUtil.issueToken(student.getEmail(), ERole.ROLE_STUDENT.name());
+        String token = jwtUtil.issueToken(student);
         return new AuthenticationVm(token, UserVm.fromModelStudent(student));
     }
 

@@ -1,6 +1,7 @@
 package com.backend.elearning.identity.model;
 
 import com.backend.elearning.common.entity.AbstractAuditEntity;
+import com.backend.elearning.common.security.TokenStampedUser;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,9 +19,9 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
 
 @Entity
 @AllArgsConstructor
@@ -29,7 +30,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 @Setter
 @Builder
 @Table(name = "student")
-public class Student extends AbstractAuditEntity implements UserDetails {
+public class Student extends AbstractAuditEntity implements TokenStampedUser {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -60,6 +61,21 @@ public class Student extends AbstractAuditEntity implements UserDetails {
 
     @Column(name = "verification_expiration")
     private LocalDateTime verificationCodeExpiresAt;
+
+    @Column(nullable = false)
+    @ColumnDefault("0")
+    private int tokenVersion;
+
+    /** Tokens issued before this call stop working once the change is saved. */
+    public void endLogins() {
+        tokenVersion++;
+    }
+
+    // The id keeps an old token from matching another student who later registers the same email.
+    @Override
+    public String getTokenStamp() {
+        return id + ":" + tokenVersion;
+    }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

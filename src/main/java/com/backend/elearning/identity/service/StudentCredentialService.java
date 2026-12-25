@@ -38,7 +38,9 @@ public class StudentCredentialService {
 
     @Transactional
     public StudentSecret generatePassword(Long studentId) {
-        Student student = findStudent(studentId);
+        Student student = studentRepository
+                .findByIdForUpdate(studentId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, studentId));
         String password = secureRandom
                 .ints(PASSWORD_LENGTH, 0, PASSWORD_CHARACTERS.length())
                 .mapToObj(index -> String.valueOf(PASSWORD_CHARACTERS.charAt(index)))
@@ -46,6 +48,31 @@ public class StudentCredentialService {
         student.setPassword(passwordEncoder.encode(password));
         studentRepository.save(student);
         return new StudentSecret(student.getEmail(), password);
+    }
+
+    @Transactional
+    public Student changePassword(String email, String currentPassword, String newPassword) {
+        Student student = studentRepository
+                .findByEmailForUpdate(email)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.UNAUTHORIZED));
+        if (!passwordEncoder.matches(currentPassword, student.getPassword())) {
+            throw new ApplicationException(ErrorCode.CURRENT_PASSWORD_INCORRECT);
+        }
+        return replacePassword(student, newPassword);
+    }
+
+    @Transactional
+    public void resetPassword(String email, String newPassword) {
+        Student student = studentRepository
+                .findByEmailForUpdate(email)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
+        replacePassword(student, newPassword);
+    }
+
+    private Student replacePassword(Student student, String newPassword) {
+        student.setPassword(passwordEncoder.encode(newPassword));
+        student.endLogins();
+        return studentRepository.save(student);
     }
 
     private Student findStudent(Long studentId) {

@@ -2,107 +2,129 @@ package com.backend.elearning.identity.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.identity.model.EGender;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentPutVM;
 import com.backend.elearning.identity.service.StudentService;
+import java.time.LocalDate;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @ExtendWith(MockitoExtension.class)
 public class StudentServiceTest {
 
-    @Mock
-    private StudentRepository studentRepository;
+    private static final String CURRENT_EMAIL = "current@example.com";
 
     @Mock
-    private PasswordEncoder passwordEncoder;
+    private StudentRepository studentRepository;
 
     private StudentService studentService;
 
     @BeforeEach
     void beforeEach() {
-        studentService = new StudentServiceImpl(studentRepository, passwordEncoder);
+        studentService = new StudentServiceImpl(studentRepository);
+        SecurityContextHolder.getContext()
+                .setAuthentication(new TestingAuthenticationToken(CURRENT_EMAIL, null, ERole.ROLE_STUDENT.name()));
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
-    void shouldThrowDuplicateException_whenUpdatingStudentWithDuplicateEmail() {
-        StudentPutVM studentPutVM = new StudentPutVM(
-                1L, "duplicate@example.com", "John", "Doe", "password", "Male", "photo.png", 1, 1, 1990);
-        when(studentRepository.countByExistedEmail(studentPutVM.email(), studentPutVM.id()))
-                .thenReturn(1L);
+    void shouldRejectUpdate_whenProfileBelongsToAnotherStudent() {
+        Student victim = Student.builder()
+                .id(2L)
+                .email("victim@example.com")
+                .firstName("Victim")
+                .build();
+        when(studentRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(victim));
 
-        assertThrows(ApplicationException.class, () -> studentService.updateProfileStudent(studentPutVM));
+        ApplicationException ex = assertThrows(
+                ApplicationException.class, () -> studentService.updateProfileStudent(profile(2L, "photo.png")));
+
+        assertEquals(ErrorCode.UNAUTHORIZED, ex.getErrorCode());
+        assertEquals("Victim", victim.getFirstName());
+        verify(studentRepository, never()).saveAndFlush(any());
     }
 
     @Test
-    void shouldThrowNotFoundException_whenUpdatingNonExistentStudent() {
-        StudentPutVM studentPutVM = new StudentPutVM(
-                999L, "newemail@example.com", "John", "Doe", "password", "Male", "photo.png", 1, 1, 1990);
-        when(studentRepository.countByExistedEmail(studentPutVM.email(), studentPutVM.id()))
-                .thenReturn(0L);
-        when(studentRepository.findById(studentPutVM.id())).thenReturn(Optional.empty());
+    void shouldRejectUpdateLikeAnotherStudentsProfile_whenIdIsUnknown() {
+        when(studentRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
 
-        assertThrows(ApplicationException.class, () -> studentService.updateProfileStudent(studentPutVM));
+        ApplicationException ex = assertThrows(
+                ApplicationException.class, () -> studentService.updateProfileStudent(profile(999L, "photo.png")));
+
+        assertEquals(ErrorCode.UNAUTHORIZED, ex.getErrorCode());
+        assertEquals(ErrorCode.UNAUTHORIZED.getMessage(), ex.getMessage());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"current@example.com,", "new@example.com,", "'',", ",password", ",''"})
+    void shouldRejectUpdate_whenEmailOrPasswordIsSent(String email, String password) {
+        StudentPutVM request = new StudentPutVM(1L, email, "John", "Doe", password, "MALE", "photo.png", 1, 1, 1990);
+
+        ApplicationException ex =
+                assertThrows(ApplicationException.class, () -> studentService.updateProfileStudent(request));
+
+        assertEquals(ErrorCode.BAD_REQUEST, ex.getErrorCode());
+        verifyNoInteractions(studentRepository);
     }
 
     @Test
-    void shouldUpdateStudentDetailsSuccessfully_whenValidStudentPutVMProvided() {
-        StudentPutVM studentPutVM = new StudentPutVM(
-                1L, "newemail@example.com", "John", "Doe", "password", "MALE", "photo.png", 1, 1, 1990);
-        Student student = new Student();
-        when(studentRepository.countByExistedEmail(studentPutVM.email(), studentPutVM.id()))
-                .thenReturn(0L);
-        when(studentRepository.findById(studentPutVM.id())).thenReturn(Optional.of(student));
-        when(passwordEncoder.encode(studentPutVM.password())).thenReturn("encodedPassword");
+    void shouldUpdateOwnProfileOnly_whenValidStudentPutVMProvided() {
+        Student student = Student.builder()
+                .email(CURRENT_EMAIL)
+                .password("existing_password")
+                .build();
+        when(studentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(student));
 
-        studentService.updateProfileStudent(studentPutVM);
+        studentService.updateProfileStudent(profile(1L, "photo.png"));
 
-        assertEquals(studentPutVM.email(), student.getEmail());
-        assertEquals(studentPutVM.firstName(), student.getFirstName());
-        assertEquals(studentPutVM.lastName(), student.getLastName());
+        assertEquals("John", student.getFirstName());
+        assertEquals("Doe", student.getLastName());
+        assertEquals(EGender.MALE, student.getGender());
+        assertEquals(LocalDate.of(1990, 1, 1), student.getDateOfBirth());
         assertEquals("photo.png", student.getPhoto());
-        assertEquals("encodedPassword", student.getPassword());
+        assertEquals(CURRENT_EMAIL, student.getEmail());
+        assertEquals("existing_password", student.getPassword());
         verify(studentRepository).saveAndFlush(student);
     }
 
     @Test
     void shouldNotUpdatePhoto_whenPhotoIsEmptyOrNull() {
-        StudentPutVM studentPutVM =
-                new StudentPutVM(1L, "newemail@example.com", "John", "Doe", "password", "MALE", "", 1, 1, 1990);
-        Student student = new Student();
-        student.setPhoto("existing_photo.png");
-        when(studentRepository.countByExistedEmail(studentPutVM.email(), studentPutVM.id()))
-                .thenReturn(0L);
-        when(studentRepository.findById(studentPutVM.id())).thenReturn(Optional.of(student));
+        Student student = Student.builder()
+                .email(CURRENT_EMAIL)
+                .photo("existing_photo.png")
+                .build();
+        when(studentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(student));
 
-        studentService.updateProfileStudent(studentPutVM);
+        studentService.updateProfileStudent(profile(1L, ""));
 
         assertEquals("existing_photo.png", student.getPhoto());
         verify(studentRepository).saveAndFlush(student);
     }
 
-    @Test
-    void shouldNotUpdatePassword_whenPasswordIsEmptyOrNull() {
-        StudentPutVM studentPutVM =
-                new StudentPutVM(1L, "newemail@example.com", "John", "Doe", "", "MALE", "photo.png", 1, 1, 1990);
-        Student student = new Student();
-        student.setPassword("existing_password");
-        when(studentRepository.countByExistedEmail(studentPutVM.email(), studentPutVM.id()))
-                .thenReturn(0L);
-        when(studentRepository.findById(studentPutVM.id())).thenReturn(Optional.of(student));
-
-        studentService.updateProfileStudent(studentPutVM);
-
-        assertEquals("existing_password", student.getPassword());
-        verify(studentRepository).saveAndFlush(student);
+    private StudentPutVM profile(Long id, String photo) {
+        return new StudentPutVM(id, null, "John", "Doe", null, "MALE", photo, 1, 1, 1990);
     }
 }

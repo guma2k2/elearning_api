@@ -2,11 +2,11 @@ package com.backend.elearning.identity.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
@@ -67,6 +67,9 @@ public class AuthServiceTest {
     @Mock
     private PasswordResetTokenStore passwordResetTokenStore;
 
+    @Mock
+    private StudentCredentialService studentCredentialService;
+
     private AuthenticationService authenticationService;
 
     @BeforeEach
@@ -79,7 +82,8 @@ public class AuthServiceTest {
                 passwordEncoder,
                 verificationCodeIssuer,
                 rateLimiter,
-                passwordResetTokenStore);
+                passwordResetTokenStore,
+                studentCredentialService);
     }
 
     @Test
@@ -130,7 +134,7 @@ public class AuthServiceTest {
                 .thenReturn(null);
         when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
         when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
-        when(jwtUtil.issueToken(email, ERole.ROLE_STUDENT.name())).thenReturn("mocked-token");
+        when(jwtUtil.issueToken(student)).thenReturn("mocked-token");
 
         // When
         AuthenticationVm result = authenticationService.login(request);
@@ -204,7 +208,7 @@ public class AuthServiceTest {
         when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
 
         // When the JWT utility is called to issue a token, it returns a mocked token
-        when(jwtUtil.issueToken(email, ERole.ROLE_STUDENT.name())).thenReturn("mocked-token");
+        when(jwtUtil.issueToken(student)).thenReturn("mocked-token");
 
         // When
         AuthenticationVm result = authenticationService.login(request);
@@ -257,7 +261,7 @@ public class AuthServiceTest {
         }
 
         verifyNoInteractions(passwordResetTokenStore);
-        verify(studentRepository, never()).save(Mockito.any());
+        verify(studentRepository, never()).activate(Mockito.any());
     }
 
     @Test
@@ -268,28 +272,27 @@ public class AuthServiceTest {
         when(passwordResetTokenStore.issue(email)).thenReturn("reset-token");
 
         assertEquals("reset-token", authenticationService.verify(new VerifyStudentVM(email, "123456", "forgot")));
-        assertNull(student.getVerificationCode());
+        verify(studentRepository).activate(7L);
     }
 
     @Test
     void updatePassword_shouldRequireAValidToken() {
         String email = "student@example.com";
-        Student student = studentWithCode(email, null);
         when(passwordResetTokenStore.redeem("reset-token")).thenReturn(Optional.of(email), Optional.empty());
-        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
-        when(passwordEncoder.encode("new-password")).thenReturn("encoded");
         ResetPasswordVM request = new ResetPasswordVM("reset-token", "new-password");
 
         authenticationService.updatePassword(request);
-        assertEquals("encoded", student.getPassword());
+        verify(studentCredentialService).resetPassword(email, "new-password");
 
         ApplicationException ex =
                 assertThrows(ApplicationException.class, () -> authenticationService.updatePassword(request));
         assertEquals(ErrorCode.INVALID_CODE, ex.getErrorCode());
+        verifyNoMoreInteractions(studentCredentialService);
     }
 
     private Student studentWithCode(String email, String code) {
         return Student.builder()
+                .id(7L)
                 .email(email)
                 .verificationCode(code)
                 .verificationCodeExpiresAt(LocalDateTime.now().plusMinutes(5))

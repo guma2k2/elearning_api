@@ -1,0 +1,483 @@
+package com.backend.elearning.identity.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import com.backend.elearning.TestConfig;
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.ratelimit.RateLimitRule;
+import com.backend.elearning.common.ratelimit.RateLimiter;
+import com.backend.elearning.common.security.JWTAuthenticationFilter;
+import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.identity.api.EmailChangeRequestedEvent;
+import com.backend.elearning.identity.internal.EmailChangeRepository;
+import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.internal.UserDetailsServiceImpl;
+import com.backend.elearning.identity.internal.UserRepository;
+import com.backend.elearning.identity.internal.VerificationCodeIssuer;
+import com.backend.elearning.identity.model.EmailChange;
+import com.backend.elearning.identity.model.EmailChangeCodes;
+import com.backend.elearning.identity.model.EmailChangeConfirmVM;
+import com.backend.elearning.identity.model.EmailChangeRequestVM;
+import com.backend.elearning.identity.model.PasswordChangeVM;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.model.User;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+
+@DataJpaTest
+@Import({
+    TestConfig.class,
+    StudentAccountService.class,
+    StudentCredentialService.class,
+    EmailChangeService.class,
+    VerificationCodeIssuer.class,
+    UserDetailsServiceImpl.class,
+    JWTUtil.class
+})
+@TestPropertySource(properties = "jwt.secret=test-secret-test-secret-test-secret-test-secret")
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+@RecordApplicationEvents
+class StudentAccountServiceTest {
+
+    private static final String EMAIL = "current@example.com";
+    private static final String NEW_EMAIL = "new@example.com";
+    private static final String PASSWORD = "secret-1";
+    private static final String NEW_PASSWORD = "secret-2";
+
+    @MockitoBean
+    private RateLimiter rateLimiter;
+
+    @MockitoBean
+    private HandlerExceptionResolver handlerExceptionResolver;
+
+    @Autowired
+    private StudentAccountService studentAccountService;
+
+    @Autowired
+    private StudentCredentialService studentCredentialService;
+
+    @Autowired
+    private EmailChangeService emailChangeService;
+
+    @Autowired
+    private VerificationCodeIssuer verificationCodeIssuer;
+
+    @Autowired
+    private StudentRepository studentRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private EmailChangeRepository emailChangeRepository;
+
+    @Autowired
+    private UserDetailsService userDetailsService;
+
+    @Autowired
+    private JWTUtil jwtUtil;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private ApplicationEvents events;
+
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+
+    private Student student;
+    private String oldToken;
+
+    @BeforeEach
+    void logIn() {
+        student = saveStudent(EMAIL);
+        oldToken = jwtUtil.issueToken(student);
+        logInAs(EMAIL);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        executor.shutdownNow();
+        SecurityContextHolder.clearContext();
+        emailChangeRepository.deleteAll();
+        studentRepository.deleteAll();
+        userRepository.deleteAll();
+    }
+
+    @Test
+    void passwordChangeEndsOldLoginsAndReturnsANewToken() throws Exception {
+        Student other = saveStudent("other@example.com");
+        String otherToken = jwtUtil.issueToken(other);
+
+        String newToken = studentAccountService
+                .changePassword(new PasswordChangeVM(PASSWORD, NEW_PASSWORD))
+                .token();
+
+        assertThat(passwordEncoder.matches(NEW_PASSWORD, stored().getPassword()))
+                .isTrue();
+        assertThat(isAccepted(oldToken)).isFalse();
+        assertThat(isAccepted(newToken)).isTrue();
+        assertThat(isAccepted(otherToken)).isTrue();
+        assertThat(studentRepository.findById(other.getId()).orElseThrow().getPassword())
+                .isEqualTo(other.getPassword());
+        verify(rateLimiter).consume(RateLimitRule.LOGIN, "password-change:" + EMAIL);
+        verify(rateLimiter).reset(RateLimitRule.LOGIN, "password-change:" + EMAIL);
+    }
+
+    @Test
+    void wrongCurrentPasswordChangesNothing() throws Exception {
+        assertFails(
+                () -> studentAccountService.changePassword(new PasswordChangeVM("wrong", NEW_PASSWORD)),
+                ErrorCode.CURRENT_PASSWORD_INCORRECT);
+
+        assertThat(stored().getPassword()).isEqualTo(student.getPassword());
+        assertThat(isAccepted(oldToken)).isTrue();
+        verify(rateLimiter, never()).reset(any(), anyString());
+    }
+
+    @Test
+    void tooManyAttemptsAreRejectedEvenWithTheRightPassword() {
+        doThrow(new ApplicationException(ErrorCode.TOO_MANY_REQUESTS, 60))
+                .when(rateLimiter)
+                .consume(RateLimitRule.LOGIN, "password-change:" + EMAIL);
+
+        assertFails(
+                () -> studentAccountService.changePassword(new PasswordChangeVM(PASSWORD, NEW_PASSWORD)),
+                ErrorCode.TOO_MANY_REQUESTS);
+
+        assertThat(stored().getPassword()).isEqualTo(student.getPassword());
+    }
+
+    @Test
+    void passwordResetEndsOldLogins() throws Exception {
+        studentCredentialService.resetPassword(EMAIL, NEW_PASSWORD);
+
+        assertThat(passwordEncoder.matches(NEW_PASSWORD, stored().getPassword()))
+                .isTrue();
+        assertThat(isAccepted(oldToken)).isFalse();
+    }
+
+    @Test
+    void generatedPasswordKeepsTheStudentLoggedInAndCanBeChanged() throws Exception {
+        String generated =
+                studentCredentialService.generatePassword(student.getId()).value();
+
+        assertThat(isAccepted(oldToken)).isTrue();
+        studentAccountService.changePassword(new PasswordChangeVM(generated, NEW_PASSWORD));
+        assertThat(passwordEncoder.matches(NEW_PASSWORD, stored().getPassword()))
+                .isTrue();
+    }
+
+    @Test
+    void emailChangeRequestOnlySendsTwoDifferentCodes() throws Exception {
+        requestEmailChange(NEW_EMAIL);
+
+        EmailChangeCodes codes = codes();
+        assertThat(codes.currentAddress().email()).isEqualTo(EMAIL);
+        assertThat(codes.newAddress().email()).isEqualTo(NEW_EMAIL);
+        assertThat(codes.currentAddress().value())
+                .isNotEqualTo(codes.newAddress().value());
+        assertThat(events.stream(EmailChangeRequestedEvent.class))
+                .containsExactly(new EmailChangeRequestedEvent(student.getId()));
+        assertThat(stored().getEmail()).isEqualTo(EMAIL);
+        assertThat(stored().getVerificationCode()).isNull();
+        assertThat(isAccepted(oldToken)).isTrue();
+        verify(rateLimiter).consume(RateLimitRule.SEND_CODE, "email-change:" + EMAIL);
+    }
+
+    @Test
+    void bothCodesChangeTheEmailAndEndOldLogins() throws Exception {
+        requestEmailChange(NEW_EMAIL);
+
+        String newToken = confirm(codes());
+
+        assertThat(stored().getEmail()).isEqualTo(NEW_EMAIL);
+        assertThat(isAccepted(oldToken)).isFalse();
+        assertThat(isAccepted(newToken)).isTrue();
+        verify(rateLimiter).consume(RateLimitRule.VERIFY_CODE, "email-change:" + EMAIL);
+    }
+
+    @Test
+    void oldTokenStaysInvalid_whenSomeoneElseRegistersTheOldEmail() throws Exception {
+        requestEmailChange(NEW_EMAIL);
+        confirm(codes());
+        saveStudent(EMAIL);
+
+        assertThat(isAccepted(oldToken)).isFalse();
+    }
+
+    @Test
+    void changeOfLetterCaseIsANewEmail() {
+        requestEmailChange("Current@example.com");
+        confirm(codes());
+
+        assertThat(stored().getEmail()).isEqualTo("Current@example.com");
+    }
+
+    @Test
+    void unchangedEmailIsRejected() {
+        assertFails(() -> requestEmailChange(EMAIL), ErrorCode.BAD_REQUEST);
+    }
+
+    @Test
+    void eitherWrongCodeIsRejected() throws Exception {
+        requestEmailChange(NEW_EMAIL);
+        String currentCode = codes().currentAddress().value();
+        String newCode = codes().newAddress().value();
+
+        assertConfirmFails("000000", newCode, ErrorCode.INVALID_CODE);
+        assertConfirmFails(currentCode, "000000", ErrorCode.INVALID_CODE);
+        assertConfirmFails(newCode, currentCode, ErrorCode.INVALID_CODE);
+
+        assertThat(stored().getEmail()).isEqualTo(EMAIL);
+        assertThat(isAccepted(oldToken)).isTrue();
+    }
+
+    @Test
+    void expiredCodesAreRejected() {
+        requestEmailChange(NEW_EMAIL);
+        EmailChange change =
+                emailChangeRepository.findByStudentId(student.getId()).orElseThrow();
+        assertThat(change.getExpiresAt())
+                .isBetween(
+                        LocalDateTime.now().plusMinutes(14), LocalDateTime.now().plusMinutes(15));
+        jdbcTemplate.update(
+                "update email_change set expires_at = ?", LocalDateTime.now().minusSeconds(1));
+
+        assertConfirmFails(codes(), ErrorCode.CODE_EXPIRED);
+    }
+
+    @Test
+    void usedReplacedAndForeignCodesAreRejected() {
+        requestEmailChange("first@example.com");
+        EmailChangeCodes replaced = codes();
+        requestEmailChange(NEW_EMAIL);
+        EmailChangeCodes current = codes();
+        assertConfirmFails(replaced, ErrorCode.INVALID_CODE);
+
+        saveStudent("other@example.com");
+        logInAs("other@example.com");
+        assertConfirmFails(current, ErrorCode.INVALID_CODE);
+
+        logInAs(EMAIL);
+        confirm(current);
+        logInAs(NEW_EMAIL);
+        assertConfirmFails(current, ErrorCode.INVALID_CODE);
+    }
+
+    @Test
+    void accountVerificationCodeCannotConfirmAnEmailChange() {
+        verificationCodeIssuer.issue(student);
+        String accountCode = stored().getVerificationCode();
+        requestEmailChange(NEW_EMAIL);
+
+        assertThat(stored().getVerificationCode()).isEqualTo(accountCode);
+        assertConfirmFails(accountCode, accountCode, ErrorCode.INVALID_CODE);
+    }
+
+    @Test
+    void emailOfAnotherAccountIsRejectedOnRequest() {
+        saveStudent("student@example.com");
+        saveStaff("staff@example.com");
+
+        assertFails(() -> requestEmailChange("student@example.com"), ErrorCode.USER_EMAIL_DUPLICATED);
+        assertFails(() -> requestEmailChange("staff@example.com"), ErrorCode.USER_EMAIL_DUPLICATED);
+    }
+
+    @Test
+    void emailTakenSinceTheRequestIsRejectedOnConfirm() throws Exception {
+        requestEmailChange(NEW_EMAIL);
+        saveStaff(NEW_EMAIL);
+
+        assertConfirmFails(codes(), ErrorCode.USER_EMAIL_DUPLICATED);
+        assertThat(stored().getEmail()).isEqualTo(EMAIL);
+        assertThat(isAccepted(oldToken)).isTrue();
+    }
+
+    @Test
+    void onlyOneStudentGetsAnEmailConfirmedTwiceAtOnce() {
+        Student other = saveStudent("other@example.com");
+        requestEmailChange(NEW_EMAIL);
+        EmailChangeCodes codes = codes();
+
+        Future<?> confirmation =
+                runDuring("update student set email = '" + NEW_EMAIL + "' where id = " + other.getId(), () -> {
+                    logInAs(EMAIL);
+                    confirm(codes);
+                });
+
+        assertThatThrownBy(() -> confirmation.get(10, TimeUnit.SECONDS))
+                .cause()
+                .isInstanceOfSatisfying(
+                        ApplicationException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.USER_EMAIL_DUPLICATED));
+        assertThat(stored().getEmail()).isEqualTo(EMAIL);
+    }
+
+    @Test
+    void sendingACodeKeepsAnEmailAndPasswordSavedAtTheSameTime() throws Exception {
+        assertKeepsOverlappingChange(() -> verificationCodeIssuer.issue(student));
+
+        assertThat(stored().getVerificationCode()).isNotNull();
+    }
+
+    @Test
+    void verifyingACodeKeepsAnEmailAndPasswordSavedAtTheSameTime() throws Exception {
+        assertKeepsOverlappingChange(() -> studentRepository.activate(student.getId()));
+    }
+
+    @Test
+    void changingThePasswordKeepsAnEmailSavedAtTheSameTime() {
+        Future<?> change = runDuring(
+                "update student set email = '" + NEW_EMAIL + "' where id = " + student.getId(),
+                () -> studentCredentialService.changePassword(EMAIL, PASSWORD, NEW_PASSWORD));
+
+        assertThatThrownBy(() -> change.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(ApplicationException.class);
+        assertThat(stored().getEmail()).isEqualTo(NEW_EMAIL);
+        assertThat(stored().getPassword()).isEqualTo(student.getPassword());
+    }
+
+    @Test
+    void generatingAPasswordKeepsAnEmailSavedAtTheSameTime() throws Exception {
+        runDuring(
+                        "update student set email = '" + NEW_EMAIL + "', token_version = 5 where id = "
+                                + student.getId(),
+                        () -> studentCredentialService.generatePassword(student.getId()))
+                .get(10, TimeUnit.SECONDS);
+
+        assertThat(stored().getEmail()).isEqualTo(NEW_EMAIL);
+        assertThat(stored().getTokenVersion()).isEqualTo(5);
+    }
+
+    private void assertKeepsOverlappingChange(Runnable action) throws Exception {
+        runDuring(
+                        "update student set email = '" + NEW_EMAIL
+                                + "', password = 'changed', token_version = 5 where id = " + student.getId(),
+                        action)
+                .get(10, TimeUnit.SECONDS);
+
+        assertThat(stored().getEmail()).isEqualTo(NEW_EMAIL);
+        assertThat(stored().getPassword()).isEqualTo("changed");
+        assertThat(stored().getTokenVersion()).isEqualTo(5);
+    }
+
+    /** Starts the action while the other change is written but not committed yet. */
+    private Future<?> runDuring(String otherChange, Runnable action) {
+        return new TransactionTemplate(transactionManager).execute(_ -> {
+            jdbcTemplate.update(otherChange);
+            Future<?> result = executor.submit(action);
+            await().atMost(Duration.ofSeconds(10))
+                    .until(() -> jdbcTemplate.queryForObject(
+                                    "select count(*) from pg_stat_activity where wait_event_type = 'Lock'",
+                                    Integer.class)
+                            == 1);
+            return result;
+        });
+    }
+
+    private void requestEmailChange(String newEmail) {
+        studentAccountService.requestEmailChange(new EmailChangeRequestVM(newEmail));
+    }
+
+    private EmailChangeCodes codes() {
+        return emailChangeService.findCodes(student.getId()).orElseThrow();
+    }
+
+    private String confirm(EmailChangeCodes codes) {
+        return studentAccountService
+                .confirmEmailChange(new EmailChangeConfirmVM(
+                        codes.currentAddress().value(), codes.newAddress().value()))
+                .token();
+    }
+
+    private void assertConfirmFails(EmailChangeCodes codes, ErrorCode expected) {
+        assertFails(() -> confirm(codes), expected);
+    }
+
+    private void assertConfirmFails(String currentEmailCode, String newEmailCode, ErrorCode expected) {
+        assertFails(
+                () -> studentAccountService.confirmEmailChange(
+                        new EmailChangeConfirmVM(currentEmailCode, newEmailCode)),
+                expected);
+    }
+
+    private void assertFails(ThrowingCallable action, ErrorCode expected) {
+        assertThatThrownBy(action)
+                .isInstanceOfSatisfying(
+                        ApplicationException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(expected));
+    }
+
+    private boolean isAccepted(String token) throws Exception {
+        SecurityContextHolder.clearContext();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer " + token);
+        new JWTAuthenticationFilter(jwtUtil, userDetailsService, handlerExceptionResolver)
+                .doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        boolean accepted = SecurityContextHolder.getContext().getAuthentication() != null;
+        logInAs(EMAIL);
+        return accepted;
+    }
+
+    private void logInAs(String email) {
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(email, null));
+    }
+
+    private Student saveStudent(String email) {
+        return studentRepository.save(Student.builder()
+                .email(email)
+                .password(passwordEncoder.encode(PASSWORD))
+                .active(true)
+                .build());
+    }
+
+    private void saveStaff(String email) {
+        userRepository.save(User.builder().email(email).build());
+    }
+
+    private Student stored() {
+        return studentRepository.findById(student.getId()).orElseThrow();
+    }
+}

@@ -1,6 +1,7 @@
 package com.backend.elearning.common.security;
 
 import static com.backend.elearning.common.constant.Constants.AUTH.SCOPES;
+import static com.backend.elearning.common.constant.Constants.AUTH.TOKEN_STAMP;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -12,7 +13,9 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import javax.crypto.SecretKey;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -33,6 +36,13 @@ public class JWTUtil {
         return issueToken(subject, Map.of(SCOPES, scopes));
     }
 
+    public String issueToken(TokenStampedUser user) {
+        List<String> scopes = user.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .toList();
+        return issueToken(user.getUsername(), Map.of(SCOPES, scopes, TOKEN_STAMP, user.getTokenStamp()));
+    }
+
     public String issueToken(String subject, Map<String, Object> claims) {
         Calendar calendar = Calendar.getInstance();
         calendar.add(Calendar.DAY_OF_WEEK, 15);
@@ -48,6 +58,11 @@ public class JWTUtil {
 
     public String getSubject(String token) {
         return getClaims(token).getSubject();
+    }
+
+    /** Null for staff tokens, and for student tokens issued before stamps existed. */
+    public @Nullable String getTokenStamp(String token) {
+        return getClaims(token).get(TOKEN_STAMP, String.class);
     }
 
     private Claims getClaims(String token) {

@@ -3,6 +3,7 @@ package com.backend.elearning.identity.internal;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentListGetVM;
@@ -15,7 +16,6 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,11 +24,8 @@ public class StudentServiceImpl implements StudentService {
 
     private final StudentRepository studentRepository;
 
-    private final PasswordEncoder passwordEncoder;
-
-    public StudentServiceImpl(StudentRepository studentRepository, PasswordEncoder passwordEncoder) {
+    public StudentServiceImpl(StudentRepository studentRepository) {
         this.studentRepository = studentRepository;
-        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -52,14 +49,16 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
+    @Transactional
     public UserVm updateProfileStudent(StudentPutVM studentPutVM) {
-        if (studentRepository.countByExistedEmail(studentPutVM.email(), studentPutVM.id()) > 0) {
-            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, studentPutVM.email());
+        if (studentPutVM.email() != null || studentPutVM.password() != null) {
+            throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
+        // The same error as for another student's profile, so callers cannot find out which ids exist.
         Student student = studentRepository
-                .findById(studentPutVM.id())
-                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, studentPutVM.id()));
-        student.setEmail(studentPutVM.email());
+                .findByIdForUpdate(studentPutVM.id())
+                .orElseThrow(() -> new ApplicationException(ErrorCode.UNAUTHORIZED));
+        SecurityUtils.requireCurrentUser(student.getEmail());
         student.setFirstName(studentPutVM.firstName());
         student.setLastName(studentPutVM.lastName());
         if (studentPutVM.gender() != null) {
@@ -72,11 +71,6 @@ public class StudentServiceImpl implements StudentService {
                 && !studentPutVM.photo().isEmpty()
                 && !studentPutVM.photo().isBlank()) {
             student.setPhoto(studentPutVM.photo());
-        }
-        if (studentPutVM.password() != null
-                && !studentPutVM.password().isEmpty()
-                && !studentPutVM.password().isBlank()) {
-            student.setPassword(passwordEncoder.encode(studentPutVM.password()));
         }
         // update
         studentRepository.saveAndFlush(student);

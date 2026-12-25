@@ -91,6 +91,7 @@ public class SecurityFilterChainConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/medias/*")
                         .hasRole(ROLE_ADMIN)
                         .requestMatchers(
+                                "/api/v1/students/**",
                                 "/api/v1/payments/**",
                                 "/api/v1/orders/**",
                                 "/api/v1/notes/**",

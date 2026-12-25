@@ -11,11 +11,15 @@ import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.identity.api.EmailChangeRequestedEvent;
 import com.backend.elearning.identity.api.SocialStudentRegisteredEvent;
 import com.backend.elearning.identity.api.VerificationCodeRequestedEvent;
+import com.backend.elearning.identity.model.EmailChangeCodes;
 import com.backend.elearning.identity.model.OauthProvider;
 import com.backend.elearning.identity.model.StudentSecret;
+import com.backend.elearning.identity.service.EmailChangeService;
 import com.backend.elearning.identity.service.StudentCredentialService;
+import com.backend.elearning.notification.internal.EmailChangeRequestedEventListener;
 import com.backend.elearning.notification.internal.SocialStudentRegisteredEventListener;
 import com.backend.elearning.notification.internal.VerificationCodeRequestedEventListener;
 import jakarta.mail.Session;
@@ -45,6 +49,9 @@ class MailServiceTest {
 
     @Mock
     private StudentCredentialService studentCredentialService;
+
+    @Mock
+    private EmailChangeService emailChangeService;
 
     private final MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
     private MailService mailService;
@@ -82,6 +89,33 @@ class MailServiceTest {
     }
 
     @Test
+    void eachAddressGetsItsOwnEmailChangeCode() throws Exception {
+        MimeMessage toNewAddress = new MimeMessage(Session.getInstance(new Properties()));
+        when(mailSender.createMimeMessage()).thenReturn(message, toNewAddress);
+        when(emailChangeService.findCodes(7L))
+                .thenReturn(Optional.of(new EmailChangeCodes(
+                        new StudentSecret(EMAIL, "111111"), new StudentSecret("new@example.com", "222222"))));
+
+        emailChangeListener().on(new EmailChangeRequestedEvent(7L));
+
+        verify(mailSender).send(message);
+        verify(mailSender).send(toNewAddress);
+        assertThat(message.getAllRecipients()).extracting(Object::toString).containsExactly(EMAIL);
+        assertThat(toNewAddress.getAllRecipients()).extracting(Object::toString).containsExactly("new@example.com");
+        assertThat(content(message)).contains("111111", "new@example.com").doesNotContain("222222");
+        assertThat(content(toNewAddress)).contains("222222").doesNotContain("111111", EMAIL);
+    }
+
+    @Test
+    void nothingIsEmailedForAConfirmedEmailChange() {
+        when(emailChangeService.findCodes(7L)).thenReturn(Optional.empty());
+
+        emailChangeListener().on(new EmailChangeRequestedEvent(7L));
+
+        verifyNoInteractions(mailSender);
+    }
+
+    @Test
     void generatedPasswordIsEmailedAndEscaped() throws Exception {
         when(studentCredentialService.generatePassword(7L)).thenReturn(new StudentSecret(EMAIL, "pass<b>word"));
 
@@ -110,7 +144,15 @@ class MailServiceTest {
         return new VerificationCodeRequestedEventListener(studentCredentialService, mailService);
     }
 
+    private EmailChangeRequestedEventListener emailChangeListener() {
+        return new EmailChangeRequestedEventListener(emailChangeService, mailService);
+    }
+
     private String content() throws Exception {
+        return content(message);
+    }
+
+    private String content(MimeMessage message) throws Exception {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         message.writeTo(output);
         return output.toString(StandardCharsets.UTF_8);

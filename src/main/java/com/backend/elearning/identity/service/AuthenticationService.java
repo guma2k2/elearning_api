@@ -11,7 +11,6 @@ import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.VerificationCodeIssuer;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
-import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.ResetPasswordVM;
 import com.backend.elearning.identity.model.Student;
@@ -39,6 +38,7 @@ public class AuthenticationService {
     private final VerificationCodeIssuer verificationCodeIssuer;
     private final RateLimiter rateLimiter;
     private final PasswordResetTokenStore passwordResetTokenStore;
+    private final StudentCredentialService studentCredentialService;
 
     @Value("${ui.forgot-password.url}")
     protected String FORGOTPASSWORD_LINK;
@@ -53,7 +53,8 @@ public class AuthenticationService {
             PasswordEncoder passwordEncoder,
             VerificationCodeIssuer verificationCodeIssuer,
             RateLimiter rateLimiter,
-            PasswordResetTokenStore passwordResetTokenStore) {
+            PasswordResetTokenStore passwordResetTokenStore,
+            StudentCredentialService studentCredentialService) {
         this.userRepository = userRepository;
         this.jwtUtil = jwtUtil;
         this.studentRepository = studentRepository;
@@ -62,6 +63,7 @@ public class AuthenticationService {
         this.verificationCodeIssuer = verificationCodeIssuer;
         this.rateLimiter = rateLimiter;
         this.passwordResetTokenStore = passwordResetTokenStore;
+        this.studentCredentialService = studentCredentialService;
     }
 
     public AuthenticationVm login(AuthenticationPostVm request) {
@@ -80,7 +82,7 @@ public class AuthenticationService {
             UserVm userVm = UserVm.fromModel(user.get());
             return new AuthenticationVm(token, userVm);
         }
-        String token = jwtUtil.issueToken(request.email(), ERole.ROLE_STUDENT.name());
+        String token = jwtUtil.issueToken(student.get());
         UserVm userVm = UserVm.fromModelStudent(student.get());
         return new AuthenticationVm(token, userVm);
     }
@@ -110,7 +112,7 @@ public class AuthenticationService {
                 .active(false)
                 .build();
         verificationCodeIssuer.issue(student);
-        String token = jwtUtil.issueToken(student.getEmail(), ERole.ROLE_STUDENT.name());
+        String token = jwtUtil.issueToken(student);
         UserVm userVm = UserVm.fromModelStudent(student);
         AuthenticationVm authenticationVm = new AuthenticationVm(token, userVm);
         return authenticationVm;
@@ -132,10 +134,7 @@ public class AuthenticationService {
         String result = FORGOT_PASSWORD_TYPE.equals(request.type())
                 ? passwordResetTokenStore.issue(student.getEmail())
                 : "Success";
-        student.setActive(true);
-        student.setVerificationCode(null);
-        student.setVerificationCodeExpiresAt(null);
-        studentRepository.save(student);
+        studentRepository.activate(student.getId());
         return result;
     }
 
@@ -152,11 +151,7 @@ public class AuthenticationService {
         String email = passwordResetTokenStore
                 .redeem(request.email())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.INVALID_CODE));
-        Student student = studentRepository
-                .findByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
-        student.setPassword(passwordEncoder.encode(request.password()));
-        studentRepository.save(student);
+        studentCredentialService.resetPassword(email, request.password());
     }
 
     public void resendVerificationCode(String email) {

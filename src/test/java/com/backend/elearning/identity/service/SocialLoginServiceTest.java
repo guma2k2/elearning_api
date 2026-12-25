@@ -19,7 +19,6 @@ import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.oauth.OauthClient;
 import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
-import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.OauthProvider;
 import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
@@ -68,7 +67,7 @@ class SocialLoginServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(githubClient.provider()).thenReturn(OauthProvider.GITHUB);
-        lenient().when(jwtUtil.issueToken(EMAIL, ERole.ROLE_STUDENT.name())).thenReturn("token");
+        lenient().when(jwtUtil.issueToken(any(Student.class))).thenReturn("token");
         SocialStudentRegistrar registrar =
                 new SocialStudentRegistrar(studentRepository, passwordEncoder, eventPublisher);
         socialLoginService =

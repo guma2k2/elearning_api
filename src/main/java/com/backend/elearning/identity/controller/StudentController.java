@@ -3,13 +3,20 @@ package com.backend.elearning.identity.controller;
 import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.EmailChangeConfirmVM;
+import com.backend.elearning.identity.model.EmailChangeRequestVM;
+import com.backend.elearning.identity.model.PasswordChangeVM;
 import com.backend.elearning.identity.model.StudentListGetVM;
 import com.backend.elearning.identity.model.StudentPutVM;
 import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.StudentAccountService;
 import com.backend.elearning.identity.service.StudentService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,8 +29,11 @@ public class StudentController {
 
     private final StudentService studentService;
 
-    public StudentController(StudentService studentService) {
+    private final StudentAccountService studentAccountService;
+
+    public StudentController(StudentService studentService, StudentAccountService studentAccountService) {
         this.studentService = studentService;
+        this.studentAccountService = studentAccountService;
     }
 
     @GetMapping("/admin/students/paging")
@@ -45,5 +55,22 @@ public class StudentController {
     public ResponseEntity<ApiResponse<UserVm>> updateProfile(@RequestBody StudentPutVM studentPutVM) {
         UserVm userVm = studentService.updateProfileStudent(studentPutVM);
         return ResponseEntity.ok(ApiResponse.success(userVm));
+    }
+
+    @PostMapping("/students/email/change-request")
+    public ResponseEntity<ApiResponse<Void>> requestEmailChange(@Valid @RequestBody EmailChangeRequestVM request) {
+        studentAccountService.requestEmailChange(request);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    }
+
+    @PutMapping("/students/email")
+    public ResponseEntity<ApiResponse<AuthenticationVm>> confirmEmailChange(
+            @Valid @RequestBody EmailChangeConfirmVM request) {
+        return ResponseEntity.ok(ApiResponse.success(studentAccountService.confirmEmailChange(request)));
+    }
+
+    @PutMapping("/students/password")
+    public ResponseEntity<ApiResponse<AuthenticationVm>> changePassword(@Valid @RequestBody PasswordChangeVM request) {
+        return ResponseEntity.ok(ApiResponse.success(studentAccountService.changePassword(request)));
     }
 }

@@ -35,7 +35,8 @@ class StudentCredentialServiceTest {
     @Test
     void generatedPasswordIsSavedOnlyInEncryptedForm() {
         Student student = Student.builder().id(7L).email(EMAIL).build();
-        when(studentRepository.findById(7L)).thenReturn(Optional.of(student));
+        when(studentRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(student));
+        String stamp = student.getTokenStamp();
 
         StudentSecret secret = service().generatePassword(7L);
 
@@ -44,6 +45,7 @@ class StudentCredentialServiceTest {
         assertThat(passwordEncoder.matches(secret.value(), student.getPassword()))
                 .isTrue();
         assertThat(secret.toString()).doesNotContain(secret.value());
+        assertThat(student.getTokenStamp()).isEqualTo(stamp);
         verify(studentRepository).save(student);
     }
 
@@ -57,8 +59,11 @@ class StudentCredentialServiceTest {
 
     @Test
     void issuedCodeIsSavedAndAnnouncedWithoutTheCode() {
-        Student student = Student.builder().id(7L).email(EMAIL).build();
-        when(studentRepository.save(student)).thenReturn(student);
+        Student student = Student.builder().email(EMAIL).build();
+        when(studentRepository.save(student)).thenAnswer(call -> {
+            student.setId(7L);
+            return student;
+        });
         when(studentRepository.findById(7L)).thenReturn(Optional.of(student));
 
         new VerificationCodeIssuer(studentRepository, eventPublisher).issue(student);

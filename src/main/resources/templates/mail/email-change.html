@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body style="font-family: Arial, sans-serif;">
+<div style="background-color: #f5f5f5; padding: 20px;">
+    <h2 style="color: #333;">Confirm your email change</h2>
+    <p style="font-size: 16px;">
+        We received a request to change an account's email to <strong th:text="${email}">new@example.com</strong>.
+        We sent one code to the current address and another to the new one. Enter both to confirm.
+    </p>
+    <div style="background-color: #fff; padding: 20px; border-radius: 5px; box-shadow: 0 0 10px rgba(0,0,0,0.1);">
+        <h3 style="color: #333;">Code for this address:</h3>
+        <p style="font-size: 18px; font-weight: bold; color: #007bff;" th:text="${code}">123456</p>
+    </div>
+    <p style="font-size: 16px;">
+        If you did not ask for this, do not share the code. If you have an account with us, change your password.
+    </p>
+</div>
+</body>
+</html>
