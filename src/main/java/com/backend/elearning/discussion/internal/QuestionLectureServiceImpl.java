@@ -2,6 +2,7 @@ package com.backend.elearning.discussion.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.service.LectureService;
 import com.backend.elearning.discussion.model.AnswerLecture;
@@ -15,6 +16,7 @@ import com.backend.elearning.discussion.model.StudentAnswerRepo;
 import com.backend.elearning.discussion.model.UserAnswer;
 import com.backend.elearning.discussion.model.UserAnswerRepo;
 import com.backend.elearning.discussion.service.QuestionLectureService;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import java.util.ArrayList;
@@ -23,6 +25,7 @@ import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Slf4j
@@ -67,10 +70,12 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
     }
 
     @Override
+    @Transactional
     public QuestionLectureVM update(QuestionLecturePostVM questionLecturePostVM, Long questionLectureId) {
         log.info("update questionLecturePostVM: {} with id: {}", questionLecturePostVM, questionLectureId);
         QuestionLecture questionLecture =
                 questionLectureRepo.findById(questionLectureId).orElseThrow();
+        SecurityUtils.requireCurrentUser(questionLecture.getStudent().getEmail());
         questionLecture.setTitle(questionLecturePostVM.title());
         questionLecture.setDescription(questionLecturePostVM.description());
         QuestionLecture savedQuestionLecture = questionLectureRepo.saveAndFlush(questionLecture);
@@ -79,10 +84,14 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
     }
 
     @Override
+    @Transactional
     public void delete(Long questionLectureId) {
         log.info("deleting question with id: {}", questionLectureId);
         QuestionLecture questionLecture =
                 questionLectureRepo.findById(questionLectureId).orElseThrow();
+        if (!SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name())) {
+            SecurityUtils.requireCurrentUser(questionLecture.getStudent().getEmail());
+        }
         if (questionLecture.getStudentAnswers().size() > 0
                 || questionLecture.getUserAnswers().size() > 0) {
             throw new ApplicationException(ErrorCode.QUESTION_ALREADY_ANSWERED);

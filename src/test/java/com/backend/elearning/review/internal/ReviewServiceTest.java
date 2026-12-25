@@ -3,6 +3,7 @@ package com.backend.elearning.review.internal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -140,6 +141,7 @@ public class ReviewServiceTest {
                 .ratingStar(reviewPostVM.ratingStar())
                 .build();
 
+        authenticateAs("email", ERole.ROLE_STUDENT);
         when(reviewRepository.findById(reviewId)).thenReturn(Optional.of(existingReview));
         when(reviewRepository.save(any(Review.class))).thenReturn(updatedReview);
 
@@ -151,6 +153,16 @@ public class ReviewServiceTest {
         assertEquals(updatedReview.getContent(), result.content());
         assertEquals(updatedReview.getRatingStar(), result.ratingStar());
         verify(reviewRepository, times(1)).save(any(Review.class));
+    }
+
+    @Test
+    void updateReview_shouldRejectAnotherStudentsReview() {
+        unpublishedReview();
+        authenticateAs("other@example.com", ERole.ROLE_STUDENT);
+
+        assertThrows(
+                ApplicationException.class, () -> reviewService.updateReview(new ReviewPostVM(1L, "Changed", 1), 1L));
+        verify(reviewRepository, never()).save(any(Review.class));
     }
 
     @Test

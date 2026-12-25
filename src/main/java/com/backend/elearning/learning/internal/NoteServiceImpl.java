@@ -2,6 +2,7 @@ package com.backend.elearning.learning.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.service.LectureService;
 import com.backend.elearning.identity.model.Student;
@@ -13,6 +14,7 @@ import com.backend.elearning.learning.service.NoteService;
 import java.util.List;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NoteServiceImpl implements NoteService {
@@ -49,18 +51,24 @@ public class NoteServiceImpl implements NoteService {
     }
 
     @Override
+    @Transactional
     public NoteVM update(NotePostVM notePostVM) {
         Note note = noteRepository
                 .findByIdCustom(notePostVM.id())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.NOTE_NOT_FOUND, notePostVM.id()));
+        SecurityUtils.requireCurrentUser(note.getStudent().getEmail());
         note.setContent(notePostVM.content());
         note.setTime(notePostVM.second());
         return NoteVM.fromModel(noteRepository.saveAndFlush(note), null);
     }
 
     @Override
+    @Transactional
     public void delete(Long noteId) {
-        noteRepository.deleteById(noteId);
+        noteRepository.findById(noteId).ifPresent(note -> {
+            SecurityUtils.requireCurrentUser(note.getStudent().getEmail());
+            noteRepository.delete(note);
+        });
     }
 
     @Override

@@ -41,6 +41,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -170,6 +171,38 @@ class SecurityRulesTest {
                 .andExpect(jsonPath("$.data").value(ErrorCode.INVALID_TOKEN.getCode()));
 
         verifyNoInteractions(userService);
+    }
+
+    @Test
+    void deactivatedAccountCannotUseItsToken() throws Exception {
+        authenticateTokenAs("admin@example.com", true);
+
+        mockMvc.perform(delete("/api/v1/admin/users/1").header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("401"))
+                .andExpect(jsonPath("$.data").value(ErrorCode.INVALID_TOKEN.getCode()));
+
+        verifyNoInteractions(userService);
+    }
+
+    @Test
+    void activeAccountCanUseItsToken() throws Exception {
+        authenticateTokenAs("admin@example.com", false);
+
+        mockMvc.perform(delete("/api/v1/admin/users/1").header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+    }
+
+    private void authenticateTokenAs(String email, boolean disabled) {
+        when(jwtUtil.getSubject("token")).thenReturn(email);
+        when(jwtUtil.isTokenValid("token", email)).thenReturn(true);
+        when(userDetailsService.loadUserByUsername(email))
+                .thenReturn(User.withUsername(email)
+                        .password("")
+                        .roles("ADMIN")
+                        .disabled(disabled)
+                        .build());
     }
 
     @Test

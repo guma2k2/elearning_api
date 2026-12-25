@@ -123,8 +123,10 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
+    @Transactional
     public ReviewVM updateReview(ReviewPostVM reviewPostVM, Long reviewId) {
         Review review = reviewRepository.findById(reviewId).orElseThrow();
+        SecurityUtils.requireCurrentUser(review.getStudent().getEmail());
         review.setRatingStar(reviewPostVM.ratingStar());
         review.setContent(reviewPostVM.content());
         review.setUpdatedAt(LocalDateTime.now());

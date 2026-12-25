@@ -51,7 +51,7 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
         try {
             authenticate(request, authHeader.substring(BEARER_TOKEN.length()));
         } catch (JwtException | IllegalArgumentException | ApplicationException ex) {
-            // Raised for a malformed, expired or empty token, or a user that no longer exists.
+            // Raised for a malformed, expired or empty token, or a user that no longer exists or is deactivated.
             log.warn("Rejected token: {}", ex.getMessage());
             handlerExceptionResolver.resolveException(
                     request, response, null, new ApplicationException(ErrorCode.INVALID_TOKEN));
@@ -66,6 +66,9 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
         if (subject != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             UserDetails userDetails = userDetailsService.loadUserByUsername(subject);
             //            log.info(userDetails.getUsername());
+            if (!userDetails.isEnabled()) {
+                throw new ApplicationException(ErrorCode.ACCOUNT_DISABLED);
+            }
             if (jwtUtil.isTokenValid(jwt, userDetails.getUsername())) {
                 UsernamePasswordAuthenticationToken authenticationToken =
                         new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());

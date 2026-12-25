@@ -2,6 +2,7 @@ package com.backend.elearning.order.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.service.CourseService;
@@ -61,6 +62,7 @@ public class CartServiceImpl implements CartService {
         Cart cart = cartRepository
                 .findById(cartId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.CART_NOT_FOUND, cartId));
+        SecurityUtils.requireCurrentUser(cart.getStudent().getEmail());
         cartRepository.delete(cart);
     }
 
@@ -70,6 +72,7 @@ public class CartServiceImpl implements CartService {
         Cart cart = cartRepository
                 .findById(cartId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.CART_NOT_FOUND, cartId));
+        SecurityUtils.requireCurrentUser(cart.getStudent().getEmail());
         boolean newStatus = !cart.isBuyLater();
         cartRepository.updateCartBuyLater(newStatus, cartId);
     }
