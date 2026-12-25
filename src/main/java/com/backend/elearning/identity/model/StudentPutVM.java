@@ -1,11 +1,11 @@
 package com.backend.elearning.identity.model;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
+/** Email and password are here only so that a request that still sends them can be rejected. */
 public record StudentPutVM(
         Long id,
-        @Email(message = "email invalid format") String email,
+        String email,
         @NotBlank(message = "first name must not be blank") String firstName,
         @NotBlank(message = "last name must not be blank") String lastName,
         String password,

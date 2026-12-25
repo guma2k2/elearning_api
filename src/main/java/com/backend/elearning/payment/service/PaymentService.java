@@ -1,15 +1,31 @@
 package com.backend.elearning.payment.service;
 
+import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.payment.api.PaymentStatisticDto;
 import com.backend.elearning.payment.model.PaymentConfirmation;
 import com.backend.elearning.payment.model.PaymentRequestVM;
 import com.backend.elearning.payment.model.PaymentVM;
+import com.backend.elearning.payment.model.RefundVM;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public interface PaymentService {
     void createPendingPayment(Long orderId, String studentEmail, long amount);
+
+    /** Until the current transaction ends, none of these payments can be confirmed. */
+    Set<Long> findPaidOrderIdsForUpdate(Collection<Long> orderIds);
+
+    void cancelPendingPayments(Collection<Long> orderIds);
+
+    /** Marks this part of the payment as money that an admin has to pay back. */
+    void recordRefund(Long orderId, long amount);
+
+    PageResponse<RefundVM> getWaitingRefunds(int pageNum, int pageSize);
+
+    void markRefunded(Long paymentId);
 
     PaymentVM.VNPayResponse createVNPayPayment(PaymentRequestVM request, HttpServletRequest httpServletRequest);
 

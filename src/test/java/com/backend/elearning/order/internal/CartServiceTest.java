@@ -14,9 +14,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.order.model.Cart;
@@ -47,6 +49,9 @@ public class CartServiceTest {
     private CourseService courseService;
 
     @Mock
+    private EnrollmentLookup enrollmentLookup;
+
+    @Mock
     private SecurityContext securityContext;
 
     @Mock
@@ -56,7 +61,7 @@ public class CartServiceTest {
 
     @BeforeEach
     public void beforeEach() {
-        cartService = new CartServiceImpl(cartRepository, studentService, courseService);
+        cartService = new CartServiceImpl(cartRepository, studentService, courseService, enrollmentLookup);
         SecurityContextHolder.setContext(securityContext);
     }
 
@@ -176,7 +181,8 @@ public class CartServiceTest {
     void deleteCourseInCart_shouldDeleteCart_whenCartExists() {
         // Given
         Long cartId = 1L;
-        Cart cart = new Cart();
+        Cart cart = cartOf("student@example.com");
+        authenticateAs("student@example.com");
 
         when(cartRepository.findById(cartId)).thenReturn(Optional.of(cart));
 
@@ -204,8 +210,9 @@ public class CartServiceTest {
     void updateCartBuyLater_shouldUpdateBuyLaterStatus_whenCartExists() {
         // Given
         Long cartId = 1L;
-        Cart cart = new Cart();
+        Cart cart = cartOf("student@example.com");
         cart.setBuyLater(false);
+        authenticateAs("student@example.com");
 
         when(cartRepository.findById(cartId)).thenReturn(Optional.of(cart));
 
@@ -227,6 +234,31 @@ public class CartServiceTest {
         assertThrows(ApplicationException.class, () -> cartService.updateCartBuyLater(cartId));
 
         verify(cartRepository, never()).updateCartBuyLater(anyBoolean(), anyLong());
+    }
+
+    @Test
+    void shouldRejectChange_whenCartBelongsToAnotherStudent() {
+        when(cartRepository.findById(1L)).thenReturn(Optional.of(cartOf("victim@example.com")));
+        authenticateAs("other@example.com");
+
+        ApplicationException onDelete =
+                assertThrows(ApplicationException.class, () -> cartService.deleteCourseInCart(1L));
+        ApplicationException onUpdate =
+                assertThrows(ApplicationException.class, () -> cartService.updateCartBuyLater(1L));
+
+        assertEquals(ErrorCode.UNAUTHORIZED, onDelete.getErrorCode());
+        assertEquals(ErrorCode.UNAUTHORIZED, onUpdate.getErrorCode());
+        verify(cartRepository, never()).delete(any(Cart.class));
+        verify(cartRepository, never()).updateCartBuyLater(anyBoolean(), anyLong());
+    }
+
+    private static Cart cartOf(String email) {
+        return Cart.builder().student(Student.builder().email(email).build()).build();
+    }
+
+    private void authenticateAs(String email) {
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        when(authentication.getName()).thenReturn(email);
     }
 
     @Test

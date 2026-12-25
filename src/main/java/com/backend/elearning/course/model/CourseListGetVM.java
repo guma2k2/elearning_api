@@ -33,7 +33,7 @@ public record CourseListGetVM(
                 course.getId(),
                 course.getTitle(),
                 course.getHeadline(),
-                course.getLevel().toString(),
+                course.getLevel() != null ? course.getLevel().toString() : "",
                 course.getSlug(),
                 totalDurationCourse,
                 totalLectures,

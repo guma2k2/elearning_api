@@ -16,12 +16,14 @@ import com.backend.elearning.course.model.CourseSpecificationBuilder;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.CourseStatusPostVM;
 import com.backend.elearning.course.model.CourseVM;
+import com.backend.elearning.course.model.Curriculum;
 import com.backend.elearning.course.model.ECurriculumType;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.SectionVM;
 import com.backend.elearning.course.model.SpecSearchCriteria;
 import com.backend.elearning.course.model.Topic;
+import com.backend.elearning.course.service.CourseAccess;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.identity.model.ERole;
@@ -40,6 +42,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
@@ -161,6 +164,7 @@ public class CourseServiceImpl implements CourseService {
         Course oldCourse = courseRepository
                 .findByIdReturnSections(courseId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
+        CourseAccess.requireOwnerOrAdmin(oldCourse);
 
         if (courseRepository.countExistByTitle(coursePutVM.title(), courseId) > 0) {
             throw new ApplicationException(ErrorCode.COURSE_TITLE_DUPLICATED);
@@ -197,9 +201,23 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public CourseVM getCourseById(Long id) {
-        Course course = courseRepository
+        return toDetail(findCourse(id), sectionService::getOutlineById);
+    }
+
+    @Override
+    public CourseVM getCourseByIdForStaff(Long id) {
+        Course course = findCourse(id);
+        CourseAccess.requireOwnerOrAdmin(course);
+        return toDetail(course, sectionId -> sectionService.getById(sectionId, null));
+    }
+
+    private Course findCourse(Long id) {
+        return courseRepository
                 .findByIdReturnSections(id)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, id));
+    }
+
+    private CourseVM toDetail(Course course, Function<Long, SectionVM> loadSection) {
         Long courseId = course.getId();
         int ratingCount = 0;
         double roundedAverageRating = 0.0;
@@ -216,7 +234,7 @@ public class CourseServiceImpl implements CourseService {
         String formattedHours = convertSeconds(totalDurationCourse.get());
 
         List<SectionVM> sections = new ArrayList<>(course.getSections().stream()
-                .map(section -> sectionService.getById(section.getId(), null))
+                .map(section -> loadSection.apply(section.getId()))
                 .toList());
 
         sections.forEach(sectionVM -> {
@@ -265,12 +283,15 @@ public class CourseServiceImpl implements CourseService {
         CourseVM courseVM =
                 CourseVM.fromModel(course, sections, 0, 0.0, totalCurriculumCourse.get(), "", null, true, 0L);
 
-        Long sectionId = sections.get(0).id();
-        Long curriculumId = sections.get(0).curriculums().get(0).getId();
-        if (sections.get(0).curriculums().get(0).getType().equals(ECurriculumType.lecture)) {
-            return new CourseLearningVm(courseVM, sectionId, curriculumId, 0, LECTURE_TYPE);
-        }
-        return new CourseLearningVm(courseVM, sectionId, curriculumId, 0, QUIZ_TYPE);
+        return sections.stream()
+                .filter(section -> !section.curriculums().isEmpty())
+                .findFirst()
+                .map(section -> {
+                    Curriculum first = section.curriculums().getFirst();
+                    String type = first.getType() == ECurriculumType.lecture ? LECTURE_TYPE : QUIZ_TYPE;
+                    return new CourseLearningVm(courseVM, section.id(), first.getId(), 0, type);
+                })
+                .orElseGet(() -> new CourseLearningVm(courseVM, null, null, 0, null));
     }
 
     @Override
@@ -325,6 +346,7 @@ public class CourseServiceImpl implements CourseService {
         Course course = courseRepository
                 .findByIdReturnSections(id)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, id));
+        CourseAccess.requireOwnerOrAdmin(course);
         if (course.getSections().size() > 0) {
             throw new ApplicationException(ErrorCode.COURSE_HAS_SECTIONS, id);
         }
@@ -337,7 +359,9 @@ public class CourseServiceImpl implements CourseService {
             allEntries = true)
     public void updateStatusCourse(CourseStatusPostVM courseStatusPostVM, Long courseId) {
         log.info("received status: {}, courseId: {}", courseStatusPostVM, courseId);
-        Course course = courseRepository.findById(courseId).orElseThrow();
+        Course course = courseRepository
+                .findById(courseId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
         if (courseStatusPostVM.status().equals(CourseStatus.UNPUBLISHED) && courseStatusPostVM.reason() != null) {
             course.setReasonRefused(courseStatusPostVM.reason());
         }

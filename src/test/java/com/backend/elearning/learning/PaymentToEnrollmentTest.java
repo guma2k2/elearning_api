@@ -3,6 +3,7 @@ package com.backend.elearning.learning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.backend.elearning.PostgresTestConfig;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.learning.service.LearningCourseService;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.modulith.events.core.EventPublicationRegistry;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
@@ -44,14 +46,13 @@ import org.springframework.transaction.support.TransactionOperations;
 @ApplicationModuleTest(
         mode = BootstrapMode.ALL_DEPENDENCIES,
         extraIncludes = {"order", "payment"})
+@Import(PostgresTestConfig.class)
 @ActiveProfiles("test")
 // Every value that application.yml reads from the environment is fixed, so no real service can be reached.
 @TestPropertySource(properties = """
-        spring.datasource.url=jdbc:h2:mem:payment-to-enrollment;DB_CLOSE_DELAY=-1
-        spring.datasource.username=sa
-        spring.datasource.password=
+        spring.datasource.username=test
+        spring.datasource.password=test
         spring.jpa.hibernate.ddl-auto=create-drop
-        spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect
         spring.cache.type=none
         spring.data.redis.host=localhost
         spring.data.redis.port=1
@@ -94,6 +95,7 @@ class PaymentToEnrollmentTest {
     private TransactionOperations transaction;
 
     private String email;
+    private Long studentId;
     private Long javaCourseId;
     private Long springCourseId;
     private Long orderId;
@@ -103,8 +105,10 @@ class PaymentToEnrollmentTest {
         String id = UUID.randomUUID().toString();
         email = id + "@example.com";
         transaction.executeWithoutResult(_ -> {
-            entityManager.persist(
-                    Student.builder().email(email).password("password").build());
+            Student student =
+                    Student.builder().email(email).password("password").build();
+            entityManager.persist(student);
+            studentId = student.getId();
             javaCourseId = saveCourse("Java " + id, 200_000L);
             springCourseId = saveCourse("Spring " + id, 300_000L);
         });
@@ -127,12 +131,35 @@ class PaymentToEnrollmentTest {
                 .matching(event -> event.orderId().equals(orderId))
                 .toArriveAndVerify((event, confirmation) -> {
                     assertThat(confirmation).isEqualTo(PaymentConfirmation.COMPLETED);
-                    assertThat(event.studentEmail()).isEqualTo(email);
+                    assertThat(event.studentId()).isEqualTo(studentId);
                     assertThat(event.courseIds()).containsExactlyInAnyOrder(javaCourseId, springCourseId);
                 });
 
         assertThat(orderStatus()).isEqualTo(EOrderStatus.SUCCESS);
         assertThat(isEnrolled(javaCourseId)).isTrue();
+    }
+
+    @Test
+    void enrollsTheStudentWhoOrdered_whenTheirEmailChangesBeforePayment() {
+        String oldEmail = email;
+        email = "n" + oldEmail;
+        transaction.executeWithoutResult(_ -> {
+            entityManager
+                    .createQuery("update Student s set s.email = :newEmail where s.email = :oldEmail")
+                    .setParameter("newEmail", email)
+                    .setParameter("oldEmail", oldEmail)
+                    .executeUpdate();
+            entityManager.persist(
+                    Student.builder().email(oldEmail).password("password").build());
+        });
+
+        notifyPayment(PAID);
+        await().until(() -> learningCourseService.countStudentByCourseId(javaCourseId) == 1);
+
+        assertThat(isEnrolled(javaCourseId)).isTrue();
+        assertThat(isEnrolled(springCourseId)).isTrue();
+        assertThat(learningCourseService.existsByStudentAndCourse(oldEmail, javaCourseId))
+                .isFalse();
     }
 
     @Test
@@ -175,7 +202,7 @@ class PaymentToEnrollmentTest {
         notifyPayment(PAID);
         waitUntilEventsAreHandled();
 
-        scenario.publish(new OrderCompletedEvent(orderId, email, List.of(javaCourseId, springCourseId)))
+        scenario.publish(new OrderCompletedEvent(orderId, studentId, List.of(javaCourseId, springCourseId)))
                 .andWaitForStateChange(this::allEventsHandled);
 
         assertThat(learningCourseService.countStudentByCourseId(javaCourseId)).isEqualTo(1);

@@ -9,7 +9,6 @@ import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.oauth.OauthClient;
 import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
 import com.backend.elearning.identity.model.AuthenticationVm;
-import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.OauthProvider;
 import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
@@ -69,7 +68,7 @@ public class SocialLoginService {
                 .findByEmail(userInfo.email())
                 .orElseGet(() -> socialStudentRegistrar.register(userInfo, client.provider()));
         requireActive(student);
-        String token = jwtUtil.issueToken(student.getEmail(), ERole.ROLE_STUDENT.name());
+        String token = jwtUtil.issueToken(student);
         return new AuthenticationVm(token, UserVm.fromModelStudent(student));
     }
 
@@ -79,7 +78,7 @@ public class SocialLoginService {
         }
         // Whoever registered this email never proved they own it, but may know its password.
         throw new ApplicationException(
-                student.getVerificationCode() != null ? ErrorCode.ACCOUNT_NOT_VERIFIED : ErrorCode.ACCOUNT_DISABLED);
+                student.isEmailVerified() ? ErrorCode.ACCOUNT_DISABLED : ErrorCode.ACCOUNT_NOT_VERIFIED);
     }
 
     private OauthClient findClient(String registrationId) {

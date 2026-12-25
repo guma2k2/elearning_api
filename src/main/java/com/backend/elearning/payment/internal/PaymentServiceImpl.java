@@ -2,6 +2,7 @@ package com.backend.elearning.payment.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.common.util.DateTimeUtils;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
@@ -13,17 +14,23 @@ import com.backend.elearning.payment.model.Payment;
 import com.backend.elearning.payment.model.PaymentConfirmation;
 import com.backend.elearning.payment.model.PaymentRequestVM;
 import com.backend.elearning.payment.model.PaymentVM;
+import com.backend.elearning.payment.model.RefundVM;
 import com.backend.elearning.payment.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +53,53 @@ public class PaymentServiceImpl implements PaymentService {
                 .txnRef(UUID.randomUUID().toString().replace("-", ""))
                 .build();
         paymentRepository.save(payment);
+    }
+
+    @Override
+    @Transactional
+    public Set<Long> findPaidOrderIdsForUpdate(Collection<Long> orderIds) {
+        return paymentRepository.findByOrderIdInOrderById(orderIds).stream()
+                .filter(payment -> payment.getStatus() == EPaymentStatus.COMPLETED)
+                .map(Payment::getOrderId)
+                .collect(Collectors.toSet());
+    }
+
+    @Override
+    @Transactional
+    public void cancelPendingPayments(Collection<Long> orderIds) {
+        paymentRepository.findByOrderIdInOrderById(orderIds).stream()
+                .filter(payment -> payment.getStatus() == EPaymentStatus.PENDING)
+                .forEach(payment -> payment.setStatus(EPaymentStatus.FAILED));
+    }
+
+    @Override
+    @Transactional
+    public void recordRefund(Long orderId, long amount) {
+        paymentRepository
+                .findByOrderIdInOrderById(List.of(orderId))
+                .forEach(payment -> payment.setRefundAmount(amount));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<RefundVM> getWaitingRefunds(int pageNum, int pageSize) {
+        Page<Payment> payments = paymentRepository.findByRefundAmountNotNullAndRefundedAtNullOrderByPayDateAscIdAsc(
+                PageRequest.of(pageNum, pageSize));
+        return PageResponse.from(payments, payments.map(RefundVM::fromModel).getContent());
+    }
+
+    @Override
+    @Transactional
+    public void markRefunded(Long paymentId) {
+        Payment payment = paymentRepository
+                .findByIdForUpdate(paymentId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.PAYMENT_NOT_FOUND, paymentId));
+        if (payment.getRefundAmount() == null) {
+            throw new ApplicationException(ErrorCode.PAYMENT_NOT_REFUNDABLE, paymentId);
+        }
+        if (payment.getRefundedAt() == null) {
+            payment.setRefundedAt(LocalDateTime.now());
+        }
     }
 
     @Override
@@ -114,8 +168,7 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setPayDate(DateTimeUtils.convertStringToLocalDateTime(
                 vnpParams.get(VNPayParam.PAY_DATE), DateTimeUtils.PAYMENT_TYPE));
         paymentRepository.save(payment);
-        eventPublisher.publishEvent(
-                new PaymentCompletedEvent(payment.getOrderId(), payment.getStudentEmail(), payment.getAmount()));
+        eventPublisher.publishEvent(new PaymentCompletedEvent(payment.getOrderId(), payment.getAmount()));
         return PaymentConfirmation.COMPLETED;
     }
 

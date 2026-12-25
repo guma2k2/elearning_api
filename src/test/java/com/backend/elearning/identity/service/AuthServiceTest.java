@@ -2,11 +2,11 @@ package com.backend.elearning.identity.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
@@ -18,6 +18,7 @@ import com.backend.elearning.identity.internal.PasswordResetTokenStore;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.VerificationCodeIssuer;
+import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.identity.model.EGender;
@@ -27,7 +28,6 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.VerifyStudentVM;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,10 +62,16 @@ public class AuthServiceTest {
     private VerificationCodeIssuer verificationCodeIssuer;
 
     @Mock
+    private VerificationCodeStore verificationCodeStore;
+
+    @Mock
     private RateLimiter rateLimiter;
 
     @Mock
     private PasswordResetTokenStore passwordResetTokenStore;
+
+    @Mock
+    private StudentCredentialService studentCredentialService;
 
     private AuthenticationService authenticationService;
 
@@ -78,8 +84,10 @@ public class AuthServiceTest {
                 authenticationManager,
                 passwordEncoder,
                 verificationCodeIssuer,
+                verificationCodeStore,
                 rateLimiter,
-                passwordResetTokenStore);
+                passwordResetTokenStore,
+                studentCredentialService);
     }
 
     @Test
@@ -130,7 +138,7 @@ public class AuthServiceTest {
                 .thenReturn(null);
         when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
         when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
-        when(jwtUtil.issueToken(email, ERole.ROLE_STUDENT.name())).thenReturn("mocked-token");
+        when(jwtUtil.issueToken(student)).thenReturn("mocked-token");
 
         // When
         AuthenticationVm result = authenticationService.login(request);
@@ -204,7 +212,7 @@ public class AuthServiceTest {
         when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
 
         // When the JWT utility is called to issue a token, it returns a mocked token
-        when(jwtUtil.issueToken(email, ERole.ROLE_STUDENT.name())).thenReturn("mocked-token");
+        when(jwtUtil.issueToken(student)).thenReturn("mocked-token");
 
         // When
         AuthenticationVm result = authenticationService.login(request);
@@ -220,7 +228,7 @@ public class AuthServiceTest {
     void login_shouldKeepTheAttemptCounted_whenPasswordIsWrong() {
         String email = "student@example.com";
         when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
-        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(studentWithCode(email, null)));
+        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student(email)));
         when(authenticationManager.authenticate(Mockito.any())).thenThrow(new BadCredentialsException("wrong"));
 
         assertThrows(
@@ -234,7 +242,7 @@ public class AuthServiceTest {
     @Test
     void forgotPassword_shouldIssueACode() {
         String email = "student@example.com";
-        Student student = studentWithCode(email, null);
+        Student student = student(email);
         when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
 
         authenticationService.forgotPassword(email);
@@ -246,8 +254,8 @@ public class AuthServiceTest {
     @Test
     void verify_shouldRejectAWrongOrMissingCode() {
         String email = "student@example.com";
-        when(studentRepository.findByEmail(email))
-                .thenReturn(Optional.of(studentWithCode(email, "123456")), Optional.of(studentWithCode(email, null)));
+        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student(email)));
+        when(verificationCodeStore.find(7L)).thenReturn(Optional.of("123456"), Optional.empty());
 
         for (int attempt = 0; attempt < 2; attempt++) {
             ApplicationException ex = assertThrows(
@@ -257,42 +265,38 @@ public class AuthServiceTest {
         }
 
         verifyNoInteractions(passwordResetTokenStore);
-        verify(studentRepository, never()).save(Mockito.any());
+        verify(verificationCodeStore, never()).delete(Mockito.any());
+        verify(studentRepository, never()).activate(Mockito.any());
     }
 
     @Test
     void verify_shouldReturnAResetToken_whenPasswordWasForgotten() {
         String email = "student@example.com";
-        Student student = studentWithCode(email, "123456");
-        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
+        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student(email)));
+        when(verificationCodeStore.find(7L)).thenReturn(Optional.of("123456"));
         when(passwordResetTokenStore.issue(email)).thenReturn("reset-token");
 
         assertEquals("reset-token", authenticationService.verify(new VerifyStudentVM(email, "123456", "forgot")));
-        assertNull(student.getVerificationCode());
+        verify(verificationCodeStore).delete(7L);
+        verify(studentRepository).activate(7L);
     }
 
     @Test
     void updatePassword_shouldRequireAValidToken() {
         String email = "student@example.com";
-        Student student = studentWithCode(email, null);
         when(passwordResetTokenStore.redeem("reset-token")).thenReturn(Optional.of(email), Optional.empty());
-        when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
-        when(passwordEncoder.encode("new-password")).thenReturn("encoded");
         ResetPasswordVM request = new ResetPasswordVM("reset-token", "new-password");
 
         authenticationService.updatePassword(request);
-        assertEquals("encoded", student.getPassword());
+        verify(studentCredentialService).resetPassword(email, "new-password");
 
         ApplicationException ex =
                 assertThrows(ApplicationException.class, () -> authenticationService.updatePassword(request));
         assertEquals(ErrorCode.INVALID_CODE, ex.getErrorCode());
+        verifyNoMoreInteractions(studentCredentialService);
     }
 
-    private Student studentWithCode(String email, String code) {
-        return Student.builder()
-                .email(email)
-                .verificationCode(code)
-                .verificationCodeExpiresAt(LocalDateTime.now().plusMinutes(5))
-                .build();
+    private Student student(String email) {
+        return Student.builder().id(7L).email(email).build();
     }
 }

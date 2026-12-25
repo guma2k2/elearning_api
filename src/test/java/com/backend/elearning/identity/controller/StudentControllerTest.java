@@ -1,20 +1,27 @@
 package com.backend.elearning.identity.controller;
 
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.EmailChangeConfirmVM;
 import com.backend.elearning.identity.model.StudentListGetVM;
 import com.backend.elearning.identity.model.StudentPutVM;
 import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.StudentAccountService;
 import com.backend.elearning.identity.service.StudentService;
 import java.util.Collections;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
@@ -24,6 +31,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc(addFilters = false)
@@ -42,6 +50,9 @@ public class StudentControllerTest {
 
     @MockitoBean
     private StudentService studentService;
+
+    @MockitoBean
+    private StudentAccountService studentAccountService;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -100,8 +111,7 @@ public class StudentControllerTest {
     @Test
     void updateProfile_ShouldReturnUpdatedUserVm_WhenProfileUpdated() throws Exception {
         // Given
-        StudentPutVM studentPutVM =
-                new StudentPutVM(1L, "test@example.com", "John", "Doe", "password", "Male", "photoUrl", 1, 1, 1990);
+        StudentPutVM studentPutVM = new StudentPutVM(1L, null, "John", "Doe", null, "Male", "photoUrl", 1, 1, 1990);
         UserVm updatedUserVm =
                 new UserVm(1L, "test@example.com", "John", "Doe", "Male", true, "photoUrl", "1990-01-01", "student");
 
@@ -121,5 +131,50 @@ public class StudentControllerTest {
                 .andExpect(jsonPath("$.data.photo_url").value("photoUrl"))
                 .andExpect(jsonPath("$.data.date_of_birth").value("1990-01-01"))
                 .andExpect(jsonPath("$.data.role").value("student"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"new_password\": \"secret-2\"}",
+                "{\"current_password\": \"\", \"new_password\": \"secret-2\"}",
+                "{\"current_password\": \"secret-1\"}",
+                "{\"current_password\": \"secret-1\", \"new_password\": \"      \"}",
+                "{\"current_password\": \"secret-1\", \"new_password\": \"12345\"}"
+            })
+    void changePassword_ShouldRejectMissingOrShortPasswords(String body) throws Exception {
+        assertBadRequest(put("/api/v1/students/password"), body);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"new_email\": \" \"}", "{\"new_email\": \"not-an-email\"}"})
+    void requestEmailChange_ShouldRejectInvalidEmails(String body) throws Exception {
+        assertBadRequest(post("/api/v1/students/email/change-request"), body);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"current_email_code\": \"111111\"}", "{\"new_email_code\": \"222222\"}"})
+    void confirmEmailChange_ShouldRequireBothCodes(String body) throws Exception {
+        assertBadRequest(put("/api/v1/students/email"), body);
+    }
+
+    @Test
+    void confirmEmailChange_ShouldReturnTheNewToken() throws Exception {
+        when(studentAccountService.confirmEmailChange(new EmailChangeConfirmVM("111111", "222222")))
+                .thenReturn(new AuthenticationVm("new-token", null));
+
+        mockMvc.perform(put("/api/v1/students/email")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"current_email_code\": \"111111\", \"new_email_code\": \"222222\"}"))
+                .andExpect(jsonPath("$.status").value("200"))
+                .andExpect(jsonPath("$.data.token").value("new-token"));
+    }
+
+    private void assertBadRequest(MockHttpServletRequestBuilder request, String body) throws Exception {
+        mockMvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("400"))
+                .andExpect(jsonPath("$.data").value("bad_request"));
+        verifyNoInteractions(studentAccountService);
     }
 }

@@ -4,7 +4,6 @@ import com.backend.elearning.identity.api.VerificationCodeRequestedEvent;
 import com.backend.elearning.identity.model.Student;
 import java.security.SecureRandom;
 import java.time.Duration;
-import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -19,18 +18,24 @@ public class VerificationCodeIssuer {
 
     static final int MIN_CODE = 100_000;
     static final int MAX_CODE = 1_000_000;
-    static final Duration TIME_TO_LIVE = Duration.ofMinutes(15);
+    public static final Duration TIME_TO_LIVE = Duration.ofMinutes(15);
 
     SecureRandom secureRandom = new SecureRandom();
     StudentRepository studentRepository;
+    VerificationCodeStore verificationCodeStore;
     ApplicationEventPublisher eventPublisher;
 
-    /** Saves the student with a new code. The code is emailed once this transaction has committed. */
+    /** Saves a new student and stores a new code. The code is emailed once this transaction has committed. */
     @Transactional
     public void issue(Student student) {
-        student.setVerificationCode(String.valueOf(secureRandom.nextInt(MIN_CODE, MAX_CODE)));
-        student.setVerificationCodeExpiresAt(LocalDateTime.now().plus(TIME_TO_LIVE));
-        Student saved = studentRepository.save(student);
-        eventPublisher.publishEvent(new VerificationCodeRequestedEvent(saved.getId()));
+        if (student.getId() == null) {
+            studentRepository.save(student);
+        }
+        verificationCodeStore.save(student.getId(), newCode());
+        eventPublisher.publishEvent(new VerificationCodeRequestedEvent(student.getId()));
+    }
+
+    public String newCode() {
+        return String.valueOf(secureRandom.nextInt(MIN_CODE, MAX_CODE));
     }
 }

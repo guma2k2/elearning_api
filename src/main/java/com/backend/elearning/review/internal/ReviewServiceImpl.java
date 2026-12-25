@@ -6,6 +6,7 @@ import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
@@ -36,6 +37,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final ReviewRepository reviewRepository;
     private final StudentService studentService;
     private final CourseService courseService;
+    private final EnrollmentLookup enrollmentLookup;
 
     private static final int fiveStar = 5;
     private static final int fourStar = 4;
@@ -45,17 +47,25 @@ public class ReviewServiceImpl implements ReviewService {
     private static final String sortField = "createdAt";
 
     public ReviewServiceImpl(
-            ReviewRepository reviewRepository, StudentService studentService, CourseService courseService) {
+            ReviewRepository reviewRepository,
+            StudentService studentService,
+            CourseService courseService,
+            EnrollmentLookup enrollmentLookup) {
         this.reviewRepository = reviewRepository;
         this.studentService = studentService;
         this.courseService = courseService;
+        this.enrollmentLookup = enrollmentLookup;
     }
 
     @Override
+    @Transactional
     public ReviewVM createReviewForProduct(ReviewPostVM reviewPost) {
+        Course course = courseService
+                .findEntityById(reviewPost.courseId())
+                .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, reviewPost.courseId()));
+        enrollmentLookup.requireEnrolled(course.getId());
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         Student student = studentService.findEntityByEmail(email).orElseThrow();
-        Course course = courseService.findEntityById(reviewPost.courseId()).orElseThrow();
         Review review = Review.builder()
                 .student(student)
                 .status(ReviewStatus.UNDER_REVIEW)
@@ -123,8 +133,13 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
+    @Transactional
     public ReviewVM updateReview(ReviewPostVM reviewPostVM, Long reviewId) {
-        Review review = reviewRepository.findById(reviewId).orElseThrow();
+        Review review = reviewRepository
+                .findById(reviewId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.REVIEW_NOT_FOUND, reviewId));
+        SecurityUtils.requireCurrentUser(review.getStudent().getEmail());
+        enrollmentLookup.requireEnrolled(review.getCourse().getId());
         review.setRatingStar(reviewPostVM.ratingStar());
         review.setContent(reviewPostVM.content());
         review.setUpdatedAt(LocalDateTime.now());
@@ -168,8 +183,11 @@ public class ReviewServiceImpl implements ReviewService {
                 .orElseThrow(() -> new ApplicationException(ErrorCode.REVIEW_NOT_FOUND, reviewId));
         boolean resubmittingOwnReview = statusPostVM.status() == ReviewStatus.UNDER_REVIEW
                 && review.getStudent().getEmail().equals(SecurityUtils.currentUserEmail());
-        if (!SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name()) && !resubmittingOwnReview) {
-            throw new ApplicationException(ErrorCode.UNAUTHORIZED);
+        if (!SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name())) {
+            if (!resubmittingOwnReview) {
+                throw new ApplicationException(ErrorCode.UNAUTHORIZED);
+            }
+            enrollmentLookup.requireEnrolled(review.getCourse().getId());
         }
         if (statusPostVM.status().equals(ReviewStatus.UNPUBLISHED) && statusPostVM.reason() != null) {
             review.setReasonRefused(statusPostVM.reason());

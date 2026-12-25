@@ -32,7 +32,7 @@ public class SectionController {
 
     @GetMapping("/admin/sections/{id}")
     public ResponseEntity<ApiResponse<SectionVM>> getSectionById(@PathVariable("id") Long sectionId) {
-        SectionVM sectionVM = sectionService.getById(sectionId, null);
+        SectionVM sectionVM = sectionService.getByIdForStaff(sectionId);
         return ResponseEntity.ok(ApiResponse.success(sectionVM));
     }
 

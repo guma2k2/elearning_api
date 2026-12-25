@@ -11,5 +11,6 @@ public interface QuestionService {
 
     List<QuestionVM> getByQuizId(Long quizId);
 
+    /** For the owner of the course and admins. */
     QuestionVM getById(Long questionId);
 }

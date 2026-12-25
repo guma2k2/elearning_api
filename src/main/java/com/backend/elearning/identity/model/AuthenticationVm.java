@@ -1,3 +1,6 @@
 package com.backend.elearning.identity.model;
 
-public record AuthenticationVm(String token, UserVm user) {}
+import org.jspecify.annotations.Nullable;
+
+/** The token is null after registration, because the email is not verified yet. */
+public record AuthenticationVm(@Nullable String token, UserVm user) {}

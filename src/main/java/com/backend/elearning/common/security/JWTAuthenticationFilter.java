@@ -11,6 +11,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -51,7 +52,8 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
         try {
             authenticate(request, authHeader.substring(BEARER_TOKEN.length()));
         } catch (JwtException | IllegalArgumentException | ApplicationException ex) {
-            // Raised for a malformed, expired or empty token, or a user that no longer exists.
+            // Raised for a malformed, expired or empty token, a user that no longer exists or is deactivated,
+            // or a student whose email or password has changed since.
             log.warn("Rejected token: {}", ex.getMessage());
             handlerExceptionResolver.resolveException(
                     request, response, null, new ApplicationException(ErrorCode.INVALID_TOKEN));
@@ -66,6 +68,13 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
         if (subject != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             UserDetails userDetails = userDetailsService.loadUserByUsername(subject);
             //            log.info(userDetails.getUsername());
+            if (!userDetails.isEnabled()) {
+                throw new ApplicationException(ErrorCode.ACCOUNT_DISABLED);
+            }
+            String expectedStamp = userDetails instanceof TokenStampedUser user ? user.getTokenStamp() : null;
+            if (!Objects.equals(expectedStamp, jwtUtil.getTokenStamp(jwt))) {
+                throw new ApplicationException(ErrorCode.INVALID_TOKEN);
+            }
             if (jwtUtil.isTokenValid(jwt, userDetails.getUsername())) {
                 UsernamePasswordAuthenticationToken authenticationToken =
                         new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());

@@ -22,7 +22,7 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | Runtime & Concurrency | **Java 25 LTS** with `spring.threads.virtual.enabled: true` |
 | Framework | **Spring Boot 4.2.1** (`spring-boot-starter-webmvc`, Spring Security 7.2, Spring Data JPA 4.2 / Hibernate 7.4) |
 | Modular Architecture | **Spring Modulith 2.2.0** (`spring-modulith-starter-core`, `spring-modulith-starter-jpa` transactional outbox) |
-| Database | **PostgreSQL** (runtime), H2 driver included |
+| Database | **PostgreSQL** (tests use a Testcontainers PostgreSQL) |
 | Authentication | Stateless JWT (`jjwt 0.12.6`, HS256, `jjwt-orgjson`) + Google OAuth2 (via `RestClient`) |
 | Payments | **VNPay** v2.1.0 (HMAC-SHA512 signed checkout URL & callback) |
 | Media Storage | **Cloudinary** (`cloudinary-http44 1.35.0`) |

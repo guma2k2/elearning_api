@@ -8,7 +8,6 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.learning.model.LearningCourse;
 import com.backend.elearning.order.api.OrderCompletedEvent;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
@@ -23,17 +22,13 @@ public class OrderCompletedEventListener {
 
     @ApplicationModuleListener
     public void on(OrderCompletedEvent event) {
-        String email = event.studentEmail();
-        if (email == null) {
-            return;
-        }
+        Long studentId = event.studentId();
         Student student = studentService
-                .findEntityByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
+                .findEntityByIdForUpdate(studentId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, studentId));
 
         for (Long courseId : event.courseIds()) {
-            Optional<LearningCourse> existing = learningCourseRepository.findByStudentAndCourse(email, courseId);
-            if (existing.isEmpty()) {
+            if (!learningCourseRepository.existsByStudentIdAndCourseId(studentId, courseId)) {
                 Course course = courseService
                         .findEntityById(courseId)
                         .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));

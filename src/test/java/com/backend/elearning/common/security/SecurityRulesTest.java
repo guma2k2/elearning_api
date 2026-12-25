@@ -8,6 +8,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,12 +20,15 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.controller.SectionController;
 import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.identity.controller.AuthenticationController;
+import com.backend.elearning.identity.controller.StudentController;
 import com.backend.elearning.identity.controller.UserController;
 import com.backend.elearning.identity.internal.oauth.OauthStateCookie;
 import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
 import com.backend.elearning.identity.service.AuthenticationService;
 import com.backend.elearning.identity.service.SocialLoginService;
+import com.backend.elearning.identity.service.StudentAccountService;
+import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.media.controller.MediaController;
 import com.backend.elearning.media.service.MediaService;
@@ -32,23 +37,31 @@ import com.backend.elearning.payment.model.PaymentConfirmation;
 import com.backend.elearning.payment.service.PaymentService;
 import io.jsonwebtoken.MalformedJwtException;
 import jakarta.servlet.http.Cookie;
+import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @WebMvcTest(
         controllers = {
             AuthenticationController.class,
             UserController.class,
+            StudentController.class,
             SectionController.class,
             MediaController.class,
             PaymentController.class
@@ -79,6 +92,12 @@ class SecurityRulesTest {
 
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private StudentService studentService;
+
+    @MockitoBean
+    private StudentAccountService studentAccountService;
 
     @MockitoBean
     private SectionService sectionService;
@@ -150,6 +169,55 @@ class SecurityRulesTest {
                 .andExpect(jsonPath("$.status").value("204"));
     }
 
+    @ParameterizedTest
+    @MethodSource("studentAccountRequests")
+    void staffCannotUseStudentAccountEndpoints(HttpMethod method, String path) throws Exception {
+        for (String role : List.of("INSTRUCTOR", "ADMIN")) {
+            mockMvc.perform(request(method, path).with(user("staff").roles(role)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("403"))
+                    .andExpect(jsonPath("$.data").value(ErrorCode.UNAUTHORIZED.getCode()));
+        }
+
+        verifyNoInteractions(studentService, studentAccountService);
+    }
+
+    @ParameterizedTest
+    @MethodSource("studentAccountRequests")
+    void anonymousCannotUseStudentAccountEndpoints(HttpMethod method, String path) throws Exception {
+        mockMvc.perform(request(method, path))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("401"))
+                .andExpect(jsonPath("$.data").value(ErrorCode.UNAUTHENTICATED.getCode()));
+
+        verifyNoInteractions(studentService, studentAccountService);
+    }
+
+    private static Stream<Arguments> studentAccountRequests() {
+        return Stream.of(
+                Arguments.of(HttpMethod.PUT, "/api/v1/students/profile"),
+                Arguments.of(HttpMethod.POST, "/api/v1/students/email/change-request"),
+                Arguments.of(HttpMethod.PUT, "/api/v1/students/email"),
+                Arguments.of(HttpMethod.PUT, "/api/v1/students/password"));
+    }
+
+    @Test
+    void studentCanReachTheProfileUpdate() throws Exception {
+        mockMvc.perform(updateStudentProfile().with(user("student").roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("200"));
+
+        verify(studentService).updateProfileStudent(any());
+    }
+
+    private MockHttpServletRequestBuilder updateStudentProfile() {
+        return put("/api/v1/students/profile")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"id": 1, "first_name": "An", "last_name": "Tran"}
+                        """);
+    }
+
     @Test
     void sectionsAreForInstructorsNotStudents() throws Exception {
         mockMvc.perform(delete("/api/v1/admin/sections/1").with(user("teacher").roles("INSTRUCTOR")))
@@ -170,6 +238,38 @@ class SecurityRulesTest {
                 .andExpect(jsonPath("$.data").value(ErrorCode.INVALID_TOKEN.getCode()));
 
         verifyNoInteractions(userService);
+    }
+
+    @Test
+    void deactivatedAccountCannotUseItsToken() throws Exception {
+        authenticateTokenAs("admin@example.com", true);
+
+        mockMvc.perform(delete("/api/v1/admin/users/1").header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("401"))
+                .andExpect(jsonPath("$.data").value(ErrorCode.INVALID_TOKEN.getCode()));
+
+        verifyNoInteractions(userService);
+    }
+
+    @Test
+    void activeAccountCanUseItsToken() throws Exception {
+        authenticateTokenAs("admin@example.com", false);
+
+        mockMvc.perform(delete("/api/v1/admin/users/1").header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("204"));
+    }
+
+    private void authenticateTokenAs(String email, boolean disabled) {
+        when(jwtUtil.getSubject("token")).thenReturn(email);
+        when(jwtUtil.isTokenValid("token", email)).thenReturn(true);
+        when(userDetailsService.loadUserByUsername(email))
+                .thenReturn(User.withUsername(email)
+                        .password("")
+                        .roles("ADMIN")
+                        .disabled(disabled)
+                        .build());
     }
 
     @Test

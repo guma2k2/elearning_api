@@ -3,6 +3,7 @@ package com.backend.elearning.review.internal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
@@ -46,6 +48,9 @@ public class ReviewServiceTest {
     private CourseService courseService;
 
     @Mock
+    private EnrollmentLookup enrollmentLookup;
+
+    @Mock
     private SecurityContext securityContext;
 
     @Mock
@@ -55,7 +60,7 @@ public class ReviewServiceTest {
 
     @BeforeEach
     void beforeEach() {
-        reviewService = new ReviewServiceImpl(reviewRepository, studentService, courseService);
+        reviewService = new ReviewServiceImpl(reviewRepository, studentService, courseService, enrollmentLookup);
         SecurityContextHolder.setContext(securityContext);
     }
 
@@ -140,6 +145,7 @@ public class ReviewServiceTest {
                 .ratingStar(reviewPostVM.ratingStar())
                 .build();
 
+        authenticateAs("email", ERole.ROLE_STUDENT);
         when(reviewRepository.findById(reviewId)).thenReturn(Optional.of(existingReview));
         when(reviewRepository.save(any(Review.class))).thenReturn(updatedReview);
 
@@ -151,6 +157,16 @@ public class ReviewServiceTest {
         assertEquals(updatedReview.getContent(), result.content());
         assertEquals(updatedReview.getRatingStar(), result.ratingStar());
         verify(reviewRepository, times(1)).save(any(Review.class));
+    }
+
+    @Test
+    void updateReview_shouldRejectAnotherStudentsReview() {
+        unpublishedReview();
+        authenticateAs("other@example.com", ERole.ROLE_STUDENT);
+
+        assertThrows(
+                ApplicationException.class, () -> reviewService.updateReview(new ReviewPostVM(1L, "Changed", 1), 1L));
+        verify(reviewRepository, never()).save(any(Review.class));
     }
 
     @Test
@@ -198,6 +214,7 @@ public class ReviewServiceTest {
         Review review = Review.builder()
                 .id(1L)
                 .status(ReviewStatus.UNPUBLISHED)
+                .course(Course.builder().id(1L).build())
                 .student(Student.builder().email("student@example.com").build())
                 .build();
         when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));

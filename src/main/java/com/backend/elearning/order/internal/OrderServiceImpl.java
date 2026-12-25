@@ -6,6 +6,7 @@ import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseGetVM;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.order.model.Cart;
@@ -22,6 +23,7 @@ import com.backend.elearning.order.service.CouponService;
 import com.backend.elearning.order.service.OrderService;
 import com.backend.elearning.payment.service.PaymentService;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +46,8 @@ public class OrderServiceImpl implements OrderService {
     private final CartRepository cartRepository;
     private final CouponService couponService;
     private final PaymentService paymentService;
+    private final EnrollmentLookup enrollmentLookup;
+    private final EarlierOrders earlierOrders;
 
     public OrderServiceImpl(
             OrderRepository orderRepository,
@@ -53,7 +57,9 @@ public class OrderServiceImpl implements OrderService {
             CouponRepository couponRepository,
             CartRepository cartRepository,
             CouponService couponService,
-            PaymentService paymentService) {
+            PaymentService paymentService,
+            EnrollmentLookup enrollmentLookup,
+            EarlierOrders earlierOrders) {
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
         this.studentService = studentService;
@@ -62,6 +68,8 @@ public class OrderServiceImpl implements OrderService {
         this.cartRepository = cartRepository;
         this.couponService = couponService;
         this.paymentService = paymentService;
+        this.enrollmentLookup = enrollmentLookup;
+        this.earlierOrders = earlierOrders;
     }
 
     @Override
@@ -70,15 +78,30 @@ public class OrderServiceImpl implements OrderService {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         log.info("received orderPostDto: {}", orderPostDto);
         log.info("received email from token: {}", email);
+        List<Long> courseIds = orderPostDto.orderDetails().stream()
+                .map(OrderDetailPostDto::courseId)
+                .toList();
+        if (new HashSet<>(courseIds).size() < courseIds.size()) {
+            throw new ApplicationException(ErrorCode.BAD_REQUEST);
+        }
+        // Locked before the checks, so orders that a student sends at once cannot all pass them.
+        Student student = studentService
+                .findEntityByEmailForUpdate(email)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
+        courseIds.forEach(enrollmentLookup::requireNotEnrolled);
+        List<OrderDetail> earlierDetails =
+                orderDetailRepository.findByStudentIdAndCourseIds(student.getId(), courseIds);
+        // The enrollment is saved shortly after the payment, so a paid course may not be enrolled yet.
+        earlierOrders.findPaid(earlierDetails).stream().findFirst().ifPresent(detail -> {
+            throw new ApplicationException(
+                    ErrorCode.COURSE_ALREADY_ENROLLED, detail.getCourse().getId());
+        });
         if (orderPostDto.couponCode() != null) {
             couponService.getByCode(orderPostDto.couponCode());
         }
         Coupon coupon = orderPostDto.couponCode() != null
                 ? couponRepository.findByCode(orderPostDto.couponCode()).orElseThrow()
                 : null;
-        Student student = studentService
-                .findEntityByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
         Order order =
                 Order.builder().status(EOrderStatus.PENDING).student(student).build();
         if (coupon != null) {
@@ -111,6 +134,7 @@ public class OrderServiceImpl implements OrderService {
             total -= coupon.getDiscountPercent() * total / 100;
         }
         paymentService.createPendingPayment(savedOrder.getId(), email, total);
+        earlierOrders.cancelUnpaid(earlierDetails, savedOrder.getId());
         return savedOrder.getId();
     }
 

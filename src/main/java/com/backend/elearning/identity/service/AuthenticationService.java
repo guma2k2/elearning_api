@@ -9,20 +9,20 @@ import com.backend.elearning.identity.internal.PasswordResetTokenStore;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.VerificationCodeIssuer;
+import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
-import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.ResetPasswordVM;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.model.VerifyStudentVM;
-import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,8 +37,10 @@ public class AuthenticationService {
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
     private final VerificationCodeIssuer verificationCodeIssuer;
+    private final VerificationCodeStore verificationCodeStore;
     private final RateLimiter rateLimiter;
     private final PasswordResetTokenStore passwordResetTokenStore;
+    private final StudentCredentialService studentCredentialService;
 
     @Value("${ui.forgot-password.url}")
     protected String FORGOTPASSWORD_LINK;
@@ -52,16 +54,20 @@ public class AuthenticationService {
             AuthenticationManager authenticationManager,
             PasswordEncoder passwordEncoder,
             VerificationCodeIssuer verificationCodeIssuer,
+            VerificationCodeStore verificationCodeStore,
             RateLimiter rateLimiter,
-            PasswordResetTokenStore passwordResetTokenStore) {
+            PasswordResetTokenStore passwordResetTokenStore,
+            StudentCredentialService studentCredentialService) {
         this.userRepository = userRepository;
         this.jwtUtil = jwtUtil;
         this.studentRepository = studentRepository;
         this.authenticationManager = authenticationManager;
         this.passwordEncoder = passwordEncoder;
         this.verificationCodeIssuer = verificationCodeIssuer;
+        this.verificationCodeStore = verificationCodeStore;
         this.rateLimiter = rateLimiter;
         this.passwordResetTokenStore = passwordResetTokenStore;
+        this.studentCredentialService = studentCredentialService;
     }
 
     public AuthenticationVm login(AuthenticationPostVm request) {
@@ -71,8 +77,13 @@ public class AuthenticationService {
         if (!user.isPresent() && !student.isPresent()) {
             throw new ApplicationException(ErrorCode.AUTH_ERROR);
         }
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.email(), request.password()));
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.email(), request.password()));
+        } catch (DisabledException _) {
+            boolean unverified = user.isEmpty() && !student.get().isEmailVerified();
+            throw new ApplicationException(unverified ? ErrorCode.ACCOUNT_NOT_VERIFIED : ErrorCode.ACCOUNT_DISABLED);
+        }
         rateLimiter.reset(RateLimitRule.LOGIN, request.email());
         if (user.isPresent()) {
             String token =
@@ -80,7 +91,7 @@ public class AuthenticationService {
             UserVm userVm = UserVm.fromModel(user.get());
             return new AuthenticationVm(token, userVm);
         }
-        String token = jwtUtil.issueToken(request.email(), ERole.ROLE_STUDENT.name());
+        String token = jwtUtil.issueToken(student.get());
         UserVm userVm = UserVm.fromModelStudent(student.get());
         return new AuthenticationVm(token, userVm);
     }
@@ -94,7 +105,7 @@ public class AuthenticationService {
         Long checkExisted = studentRepository.countByExistedEmail(request.email(), null);
         if (checkExisted > 0) {
             Student student = studentRepository.findByEmail(request.email()).orElseThrow();
-            if (student.getVerificationCode() != null) {
+            if (!student.isEmailVerified()) {
                 verificationCodeIssuer.issue(student);
                 throw new ApplicationException(ErrorCode.ACCOUNT_NOT_VERIFIED);
             }
@@ -110,10 +121,7 @@ public class AuthenticationService {
                 .active(false)
                 .build();
         verificationCodeIssuer.issue(student);
-        String token = jwtUtil.issueToken(student.getEmail(), ERole.ROLE_STUDENT.name());
-        UserVm userVm = UserVm.fromModelStudent(student);
-        AuthenticationVm authenticationVm = new AuthenticationVm(token, userVm);
-        return authenticationVm;
+        return new AuthenticationVm(null, UserVm.fromModelStudent(student));
     }
 
     public String verify(VerifyStudentVM request) {
@@ -121,21 +129,17 @@ public class AuthenticationService {
         Student student = studentRepository
                 .findByEmail(request.email())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, ""));
-        if (student.getVerificationCode() == null
-                || !student.getVerificationCode().equals(request.verificationCode())) {
-            throw new ApplicationException(ErrorCode.INVALID_CODE);
-        }
-        if (student.getVerificationCodeExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new ApplicationException(ErrorCode.CODE_EXPIRED);
-        }
-        // Issued before the code is cleared, so the code still works if Redis is unavailable.
+        requireNotDeactivated(student);
+        verificationCodeStore
+                .find(student.getId())
+                .filter(code -> code.equals(request.verificationCode()))
+                .orElseThrow(() -> new ApplicationException(ErrorCode.INVALID_CODE));
+        // Issued before the code is deleted, so the code still works if this fails.
         String result = FORGOT_PASSWORD_TYPE.equals(request.type())
                 ? passwordResetTokenStore.issue(student.getEmail())
                 : "Success";
-        student.setActive(true);
-        student.setVerificationCode(null);
-        student.setVerificationCodeExpiresAt(null);
-        studentRepository.save(student);
+        verificationCodeStore.delete(student.getId());
+        studentRepository.activate(student.getId());
         return result;
     }
 
@@ -145,6 +149,7 @@ public class AuthenticationService {
         if (!studentOptional.isPresent()) {
             throw new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email);
         }
+        requireNotDeactivated(studentOptional.get());
         verificationCodeIssuer.issue(studentOptional.get());
     }
 
@@ -152,11 +157,7 @@ public class AuthenticationService {
         String email = passwordResetTokenStore
                 .redeem(request.email())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.INVALID_CODE));
-        Student student = studentRepository
-                .findByEmail(email)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, email));
-        student.setPassword(passwordEncoder.encode(request.password()));
-        studentRepository.save(student);
+        studentCredentialService.resetPassword(email, request.password());
     }
 
     public void resendVerificationCode(String email) {
@@ -167,9 +168,16 @@ public class AuthenticationService {
             if (student.isActive()) {
                 throw new ApplicationException(ErrorCode.ACCOUNT_ALREADY_VERIFIED);
             }
+            requireNotDeactivated(student);
             verificationCodeIssuer.issue(student);
         } else {
             throw new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, "");
+        }
+    }
+
+    private void requireNotDeactivated(Student student) {
+        if (!student.isActive() && student.isEmailVerified()) {
+            throw new ApplicationException(ErrorCode.ACCOUNT_DISABLED);
         }
     }
 }
