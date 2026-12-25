@@ -8,10 +8,17 @@ import com.backend.elearning.course.model.Question;
 import com.backend.elearning.course.model.QuestionPostVM;
 import com.backend.elearning.course.model.QuestionVM;
 import com.backend.elearning.course.model.Quiz;
+import com.backend.elearning.course.service.CourseAccess;
 import com.backend.elearning.course.service.QuestionService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class QuestionServiceImpl implements QuestionService {
@@ -27,10 +34,12 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
+    @Transactional
     public QuestionVM create(QuestionPostVM questionVM) {
         Quiz quiz = quizRepository
                 .findById(questionVM.quizId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.QUIZ_NOT_FOUND, questionVM.quizId()));
+        CourseAccess.requireOwnerOrAdmin(quiz.getSection().getCourse());
         Question question =
                 Question.builder().title(questionVM.title()).quiz(quiz).build();
         Question savedQuestion = questionRepository.saveAndFlush(question);
@@ -51,21 +60,25 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
+    @Transactional
     public QuestionVM update(QuestionPostVM questionPostVM, Long questionId) {
         Question question = questionRepository
                 .findByIdReturnAnswers(questionId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_NOT_FOUND, questionId));
-        question.setTitle(questionPostVM.title());
-        if (question.getQuiz().getId() != questionPostVM.quizId()) {
+        CourseAccess.requireOwnerOrAdmin(question.getQuiz().getSection().getCourse());
+        if (!Objects.equals(question.getQuiz().getId(), questionPostVM.quizId())) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
+        question.setTitle(questionPostVM.title());
+        Map<Long, Answer> ownAnswers =
+                question.getAnswers().stream().collect(Collectors.toMap(Answer::getId, Function.identity()));
         List<AnswerVM> answerVMS = new ArrayList<>();
         if (!questionPostVM.answers().isEmpty()) {
             questionPostVM.answers().forEach(answerVM -> {
                 Answer answer;
                 if (answerVM.id() != null) {
-                    // Todo: Error code of answer
-                    answer = answerRepository.findById(answerVM.id()).orElseThrow();
+                    answer = Optional.ofNullable(ownAnswers.get(answerVM.id()))
+                            .orElseThrow(() -> new ApplicationException(ErrorCode.ANSWER_NOT_FOUND, answerVM.id()));
                     answer.setAnswerText(answerVM.answerText());
                     answer.setCorrect(answerVM.correct());
                     answer.setReason(answerVM.reason());
@@ -98,10 +111,12 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public QuestionVM getById(Long questionId) {
         Question question = questionRepository
                 .findByIdReturnAnswers(questionId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_NOT_FOUND, questionId));
+        CourseAccess.requireOwnerOrAdmin(question.getQuiz().getSection().getCourse());
         List<AnswerVM> answerVMS =
                 question.getAnswers().stream().map(AnswerVM::fromModel).toList();
         return QuestionVM.fromModel(question, answerVMS);

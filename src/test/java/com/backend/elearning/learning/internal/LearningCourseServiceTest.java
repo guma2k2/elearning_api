@@ -46,7 +46,8 @@ class LearningCourseServiceTest {
     void setUp() {
         SecurityContextHolder.getContext()
                 .setAuthentication(new TestingAuthenticationToken(EMAIL, null, "ROLE_STUDENT"));
-        when(learningCourseRepository.findByStudentAndCourse(EMAIL, 1L)).thenReturn(Optional.empty());
+        when(learningCourseRepository.existsByStudentEmailAndCourseId(EMAIL, 1L))
+                .thenReturn(false);
         when(studentService.findEntityByEmail(EMAIL)).thenReturn(Optional.of(new Student()));
     }
 

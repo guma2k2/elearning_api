@@ -17,13 +17,18 @@ import com.backend.elearning.course.model.SectionPostVM;
 import com.backend.elearning.course.model.SectionVM;
 import com.backend.elearning.course.service.QuestionService;
 import com.backend.elearning.course.service.SectionService;
+import com.backend.elearning.identity.model.ERole;
 import java.util.Collections;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
 
 @ExtendWith(MockitoExtension.class)
 public class SectionServiceTest {
@@ -42,6 +47,13 @@ public class SectionServiceTest {
     @BeforeEach
     void beforeEach() {
         sectionService = new SectionServiceImpl(sectionRepository, courseRepository, questionService);
+        SecurityContextHolder.setContext(
+                new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test

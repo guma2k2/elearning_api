@@ -18,6 +18,7 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.order.model.Cart;
@@ -48,6 +49,9 @@ public class CartServiceTest {
     private CourseService courseService;
 
     @Mock
+    private EnrollmentLookup enrollmentLookup;
+
+    @Mock
     private SecurityContext securityContext;
 
     @Mock
@@ -57,7 +61,7 @@ public class CartServiceTest {
 
     @BeforeEach
     public void beforeEach() {
-        cartService = new CartServiceImpl(cartRepository, studentService, courseService);
+        cartService = new CartServiceImpl(cartRepository, studentService, courseService, enrollmentLookup);
         SecurityContextHolder.setContext(securityContext);
     }
 

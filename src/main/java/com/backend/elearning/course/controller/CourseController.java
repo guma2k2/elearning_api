@@ -4,7 +4,6 @@ import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.course.model.CourseAssignPromotion;
-import com.backend.elearning.course.model.CourseLearningVm;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.model.CoursePostVM;
 import com.backend.elearning.course.model.CourseStatus;
@@ -95,6 +94,11 @@ public class CourseController {
         return ResponseEntity.ok(ApiResponse.success(courseVM));
     }
 
+    @GetMapping("/admin/courses/{id}")
+    public ResponseEntity<ApiResponse<CourseVM>> getCourseForStaff(@PathVariable("id") Long courseId) {
+        return ResponseEntity.ok(ApiResponse.success(courseService.getCourseByIdForStaff(courseId)));
+    }
+
     @PutMapping("/admin/courses/{id}/status")
     public ResponseEntity<ApiResponse<Void>> updateReview(
             @RequestBody CourseStatusPostVM courseStatusPostVM, @PathVariable("id") Long courseId) {
@@ -114,12 +118,6 @@ public class CourseController {
     public ResponseEntity<ApiResponse<CourseVM>> getCourseById(@PathVariable("id") Long courseId) {
         CourseVM courseVM = courseService.getCourseById(courseId);
         return ResponseEntity.ok(ApiResponse.success(courseVM));
-    }
-
-    @GetMapping("/courses/{slug}/learn")
-    public ResponseEntity<ApiResponse<CourseLearningVm>> getCourseBySlug(@PathVariable("slug") String slug) {
-        CourseLearningVm course = courseService.getCourseBySlug(slug);
-        return ResponseEntity.ok(ApiResponse.success(course));
     }
 
     @DeleteMapping("/admin/courses/{id}")

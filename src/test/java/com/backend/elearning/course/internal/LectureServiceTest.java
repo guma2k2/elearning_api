@@ -3,8 +3,6 @@ package com.backend.elearning.course.internal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -14,13 +12,18 @@ import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.service.LectureService;
+import com.backend.elearning.identity.model.ERole;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
 
 @ExtendWith(MockitoExtension.class)
 public class LectureServiceTest {
@@ -36,6 +39,13 @@ public class LectureServiceTest {
     @BeforeEach
     void beforeEach() {
         lectureService = new LectureServiceImpl(lectureRepository, sectionRepository);
+        SecurityContextHolder.setContext(
+                new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -121,12 +131,13 @@ public class LectureServiceTest {
     @Test
     void shouldDeleteLectureSuccessfully_whenLectureExists() {
         // Given: A lectureId for an existing lecture.
-        doNothing().when(lectureRepository).deleteById(anyLong());
+        Lecture lecture = Lecture.builder().section(new Section()).build();
+        when(lectureRepository.findByIdSection(1L)).thenReturn(Optional.of(lecture));
 
         // When: delete is called with the lectureId.
         lectureService.delete(1L);
 
         // Then: The lecture is deleted from the repository.
-        verify(lectureRepository).deleteById(1L);
+        verify(lectureRepository).delete(lecture);
     }
 }

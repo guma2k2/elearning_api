@@ -74,7 +74,7 @@ public class SectionControllerTest {
         Long sectionId = 1L;
         SectionVM sectionVM = new SectionVM(sectionId, "Section 1", 1.0f, "Objective 1", new ArrayList<>());
 
-        when(sectionService.getById(sectionId, null)).thenReturn(sectionVM);
+        when(sectionService.getByIdForStaff(sectionId)).thenReturn(sectionVM);
 
         // When & Then
         mockMvc.perform(get("/api/v1/admin/sections/{id}", sectionId))

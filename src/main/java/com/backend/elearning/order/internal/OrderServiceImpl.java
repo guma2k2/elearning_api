@@ -6,6 +6,7 @@ import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseGetVM;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.order.model.Cart;
@@ -44,6 +45,7 @@ public class OrderServiceImpl implements OrderService {
     private final CartRepository cartRepository;
     private final CouponService couponService;
     private final PaymentService paymentService;
+    private final EnrollmentLookup enrollmentLookup;
 
     public OrderServiceImpl(
             OrderRepository orderRepository,
@@ -53,7 +55,8 @@ public class OrderServiceImpl implements OrderService {
             CouponRepository couponRepository,
             CartRepository cartRepository,
             CouponService couponService,
-            PaymentService paymentService) {
+            PaymentService paymentService,
+            EnrollmentLookup enrollmentLookup) {
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
         this.studentService = studentService;
@@ -62,6 +65,7 @@ public class OrderServiceImpl implements OrderService {
         this.cartRepository = cartRepository;
         this.couponService = couponService;
         this.paymentService = paymentService;
+        this.enrollmentLookup = enrollmentLookup;
     }
 
     @Override
@@ -70,6 +74,7 @@ public class OrderServiceImpl implements OrderService {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         log.info("received orderPostDto: {}", orderPostDto);
         log.info("received email from token: {}", email);
+        orderPostDto.orderDetails().forEach(detail -> enrollmentLookup.requireNotEnrolled(detail.courseId()));
         if (orderPostDto.couponCode() != null) {
             couponService.getByCode(orderPostDto.couponCode());
         }

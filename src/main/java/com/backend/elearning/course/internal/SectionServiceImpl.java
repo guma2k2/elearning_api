@@ -7,18 +7,23 @@ import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.Curriculum;
 import com.backend.elearning.course.model.ECurriculumType;
 import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.LectureOutlineVM;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.QuestionVM;
 import com.backend.elearning.course.model.Quiz;
+import com.backend.elearning.course.model.QuizOutlineVM;
 import com.backend.elearning.course.model.QuizVM;
 import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.model.SectionPostVM;
 import com.backend.elearning.course.model.SectionVM;
+import com.backend.elearning.course.service.CourseAccess;
 import com.backend.elearning.course.service.QuestionService;
 import com.backend.elearning.course.service.SectionService;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,11 +43,13 @@ public class SectionServiceImpl implements SectionService {
     }
 
     @Override
+    @Transactional
     public SectionVM create(SectionPostVM sectionPostVM) {
         log.info("received sectionPostVM: {}", sectionPostVM);
         Course course = courseRepository
                 .findById(sectionPostVM.courseId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, sectionPostVM.courseId()));
+        CourseAccess.requireOwnerOrAdmin(course);
         Section section = Section.builder()
                 .title(sectionPostVM.title())
                 .number(sectionPostVM.number())
@@ -54,26 +61,54 @@ public class SectionServiceImpl implements SectionService {
 
     @Override
     public SectionVM getById(Long sectionId, String email) {
+        Section section = findWithItems(sectionId);
+        List<Curriculum> curriculumList = getBySectionAndEmail(section, email);
+        return SectionVM.fromModel(section, curriculumList);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SectionVM getByIdForStaff(Long sectionId) {
+        Section section = sectionRepository
+                .findByIdReturnCourse(sectionId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId));
+        CourseAccess.requireOwnerOrAdmin(section.getCourse());
+        return getById(sectionId, null);
+    }
+
+    @Override
+    public SectionVM getOutlineById(Long sectionId) {
+        Section section = findWithItems(sectionId);
+        List<Curriculum> items = new ArrayList<>();
+        section.getLectures()
+                .forEach(lecture -> items.add(
+                        new LectureOutlineVM(lecture, convertSecondToFormattedDuration(lecture.getDuration()))));
+        section.getQuizzes().forEach(quiz -> items.add(new QuizOutlineVM(quiz)));
+        items.sort(Comparator.comparing(Curriculum::getNumber));
+        return SectionVM.fromModel(section, items);
+    }
+
+    private Section findWithItems(Long sectionId) {
         // Hibernate throws MultipleBagFetchException - cannot simultaneously fetch multiple bags
         // Vlad Mihalcea in his answer!
         // https://stackoverflow.com/questions/4334970/hibernate-throws-multiplebagfetchexception-cannot-simultaneously-fetch-multipl/51055523#51055523
         Section section = sectionRepository
                 .findByIdLectures(sectionId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId));
-        section = sectionRepository
+        return sectionRepository
                 .findByIdQuizzes(section)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId));
-        List<Curriculum> curriculumList = getBySectionAndEmail(section, email);
-        return SectionVM.fromModel(section, curriculumList);
     }
 
     @Override
+    @Transactional
     public SectionVM update(SectionPostVM sectionPutVM, Long sectionId) {
         log.info("received sectionPutVM: {}", sectionPutVM);
         Section section = sectionRepository
                 .findByIdReturnCourse(sectionId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId));
-        if (sectionPutVM.courseId() != section.getCourse().getId()) {
+        CourseAccess.requireOwnerOrAdmin(section.getCourse());
+        if (!Objects.equals(sectionPutVM.courseId(), section.getCourse().getId())) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
         section.setTitle(sectionPutVM.title());
@@ -89,6 +124,7 @@ public class SectionServiceImpl implements SectionService {
         Section section = sectionRepository
                 .findByIdLectures(sectionId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId));
+        CourseAccess.requireOwnerOrAdmin(section.getCourse());
         section = sectionRepository.findByIdQuizzes(section).orElseThrow();
         boolean canDelete =
                 section.getLectures().isEmpty() && section.getQuizzes().isEmpty();
@@ -96,6 +132,11 @@ public class SectionServiceImpl implements SectionService {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
         sectionRepository.delete(section);
+    }
+
+    @Override
+    public Optional<Section> findEntityById(Long id) {
+        return sectionRepository.findById(id);
     }
 
     @Override

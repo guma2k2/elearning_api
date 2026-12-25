@@ -45,6 +45,8 @@ public enum ErrorCode {
     TOPIC_HAS_COURSES("topic_has_courses", "Topic has courses and cannot be deleted"),
     COURSE_NOT_FOUND("course_not_found", "Course %s not found"),
     COURSE_TITLE_DUPLICATED("course_title_duplicated", "Course title already exists"),
+    COURSE_ALREADY_ENROLLED("course_already_enrolled", "You are already enrolled in course %s"),
+    COURSE_NOT_ENROLLED("course_not_enrolled", "You are not enrolled in course %s", HttpStatus.FORBIDDEN),
     COURSE_NOT_FREE("course_not_free", "Course %s must be purchased"),
     COURSE_HAS_SECTIONS("course_has_sections", "Course %s has sections and cannot be deleted"),
     COURSE_HAS_STUDENTS("course_has_students", "Course %s has students and cannot be deleted"),

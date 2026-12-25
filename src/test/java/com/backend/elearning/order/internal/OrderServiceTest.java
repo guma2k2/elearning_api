@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.order.model.Cart;
@@ -64,6 +65,9 @@ public class OrderServiceTest {
     @Mock
     private PaymentService paymentService;
 
+    @Mock
+    private EnrollmentLookup enrollmentLookup;
+
     private OrderService orderService;
 
     @BeforeEach
@@ -76,7 +80,8 @@ public class OrderServiceTest {
                 couponRepository,
                 cartRepository,
                 couponService,
-                paymentService);
+                paymentService,
+                enrollmentLookup);
         Authentication authentication = mock(Authentication.class);
         when(authentication.getName()).thenReturn("student@example.com");
         SecurityContext securityContext = mock(SecurityContext.class);

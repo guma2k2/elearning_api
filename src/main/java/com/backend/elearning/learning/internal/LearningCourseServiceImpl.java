@@ -3,8 +3,10 @@ package com.backend.elearning.learning.internal;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.model.CourseLearningVm;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.learning.model.LearningCourse;
@@ -31,6 +33,7 @@ public class LearningCourseServiceImpl implements LearningCourseService {
     private final LearningLectureRepository learningLectureRepository;
     private final LearningQuizRepository learningQuizRepository;
     private final StudentService studentService;
+    private final EnrollmentLookup enrollmentLookup;
 
     public LearningCourseServiceImpl(
             ReviewService reviewService,
@@ -38,13 +41,15 @@ public class LearningCourseServiceImpl implements LearningCourseService {
             LearningCourseRepository learningCourseRepository,
             LearningLectureRepository learningLectureRepository,
             LearningQuizRepository learningQuizRepository,
-            StudentService studentService) {
+            StudentService studentService,
+            EnrollmentLookup enrollmentLookup) {
         this.reviewService = reviewService;
         this.courseService = courseService;
         this.learningCourseRepository = learningCourseRepository;
         this.learningLectureRepository = learningLectureRepository;
         this.learningQuizRepository = learningQuizRepository;
         this.studentService = studentService;
+        this.enrollmentLookup = enrollmentLookup;
     }
 
     @Override
@@ -73,10 +78,19 @@ public class LearningCourseServiceImpl implements LearningCourseService {
     }
 
     @Override
+    public CourseLearningVm getCourseForLearning(String slug) {
+        Course course = courseService
+                .findEntityBySlugWithSections(slug)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, slug));
+        enrollmentLookup.requireCourseAccess(course);
+        return courseService.getCourseBySlug(slug);
+    }
+
+    @Override
     public void createLearningCourseForStudent(Long courseId) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         log.info(email);
-        if (!learningCourseRepository.findByStudentAndCourse(email, courseId).isPresent()) {
+        if (!learningCourseRepository.existsByStudentEmailAndCourseId(email, courseId)) {
             Student student = studentService.findEntityByEmail(email).orElseThrow();
             Course course = courseService
                     .findEntityById(courseId)
@@ -102,7 +116,7 @@ public class LearningCourseServiceImpl implements LearningCourseService {
 
     @Override
     public boolean existsByStudentAndCourse(String email, Long courseId) {
-        return learningCourseRepository.findByStudentAndCourse(email, courseId).isPresent();
+        return learningCourseRepository.existsByStudentEmailAndCourseId(email, courseId);
     }
 
     @Override

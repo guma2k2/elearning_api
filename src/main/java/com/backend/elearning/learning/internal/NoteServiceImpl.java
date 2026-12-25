@@ -4,6 +4,7 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
@@ -22,19 +23,26 @@ public class NoteServiceImpl implements NoteService {
     private final LectureService lectureService;
     private final StudentService studentService;
     private final NoteRepository noteRepository;
+    private final EnrollmentLookup enrollmentLookup;
 
     public NoteServiceImpl(
-            LectureService lectureService, StudentService studentService, NoteRepository noteRepository) {
+            LectureService lectureService,
+            StudentService studentService,
+            NoteRepository noteRepository,
+            EnrollmentLookup enrollmentLookup) {
         this.lectureService = lectureService;
         this.studentService = studentService;
         this.noteRepository = noteRepository;
+        this.enrollmentLookup = enrollmentLookup;
     }
 
     @Override
+    @Transactional
     public NoteVM create(NotePostVM notePostVM) {
         Lecture lecture = lectureService
                 .findEntityById(notePostVM.lectureId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.LECTURE_NOT_FOUND, notePostVM.lectureId()));
+        enrollmentLookup.requireEnrolled(lecture.getSection().getCourse().getId());
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         Student student = studentService
                 .findEntityByEmail(email)
@@ -57,6 +65,8 @@ public class NoteServiceImpl implements NoteService {
                 .findByIdCustom(notePostVM.id())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.NOTE_NOT_FOUND, notePostVM.id()));
         SecurityUtils.requireCurrentUser(note.getStudent().getEmail());
+        enrollmentLookup.requireEnrolled(
+                note.getLecture().getSection().getCourse().getId());
         note.setContent(notePostVM.content());
         note.setTime(notePostVM.second());
         return NoteVM.fromModel(noteRepository.saveAndFlush(note), null);

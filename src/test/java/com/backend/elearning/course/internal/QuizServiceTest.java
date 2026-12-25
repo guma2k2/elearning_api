@@ -14,14 +14,19 @@ import com.backend.elearning.course.model.QuizPostVM;
 import com.backend.elearning.course.model.QuizVM;
 import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.service.QuizService;
+import com.backend.elearning.identity.model.ERole;
 import java.util.Collections;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
 
 @ExtendWith(MockitoExtension.class)
 public class QuizServiceTest {
@@ -37,6 +42,13 @@ public class QuizServiceTest {
     @BeforeEach
     void beforeEach() {
         quizService = new QuizServiceImpl(quizRepository, sectionRepository);
+        SecurityContextHolder.setContext(
+                new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -154,6 +166,7 @@ public class QuizServiceTest {
     void shouldThrowBadRequestExceptionWhenQuizHasQuestionsForDelete() {
         // Given
         Quiz quiz = new Quiz();
+        quiz.setSection(new Section());
         quiz.setId(1L);
         Question question = new Question();
         quiz.setQuestions(Collections.singletonList(question));

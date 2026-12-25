@@ -1,0 +1,250 @@
+package com.backend.elearning;
+
+import static org.awaitility.Awaitility.await;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.course.model.Answer;
+import com.backend.elearning.course.model.Category;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.model.CourseStatus;
+import com.backend.elearning.course.model.ELevel;
+import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.Question;
+import com.backend.elearning.course.model.Quiz;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.model.Topic;
+import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.model.User;
+import com.backend.elearning.learning.model.LearningCourse;
+import jakarta.persistence.EntityManager;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.support.TransactionOperations;
+
+/** Calls the real endpoints, with the real security rules, on a new course for each test. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresTestConfig.class)
+@ActiveProfiles("test")
+// Every value that application.yml reads from the environment is fixed, so no real service can be reached.
+@TestPropertySource(properties = """
+        spring.datasource.username=test
+        spring.datasource.password=test
+        spring.jpa.hibernate.ddl-auto=create-drop
+        spring.cache.type=none
+        spring.data.redis.host=localhost
+        spring.data.redis.port=1
+        spring.mail.host=localhost
+        spring.mail.username=test
+        spring.mail.password=test
+        spring.cloudinary.name=test
+        spring.cloudinary.api.key=test
+        spring.cloudinary.api.secret=test
+        media.storage=cloudinary
+        oauth2.google.client-id=test
+        oauth2.google.client-secret=test
+        oauth2.github.client-id=test
+        oauth2.github.client-secret=test
+        jwt.secret=dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQ=
+        payment.vnPay.tmnCode=TESTTMN
+        payment.vnPay.secretKey=test-secret
+        logging.file.name=
+        """)
+abstract class CourseApiTest {
+
+    protected static final long UNKNOWN_ID = 999_999L;
+    protected static final List<String> CONTENT_TABLES =
+            List.of("course", "section", "lecture", "quiz", "question", "answer");
+
+    @Autowired
+    protected MockMvc mockMvc;
+
+    @Autowired
+    protected EntityManager entityManager;
+
+    @Autowired
+    protected TransactionOperations transaction;
+
+    protected String owner;
+    protected String otherInstructor;
+    protected String enrolledStudent;
+    protected String otherStudent;
+    protected String slug;
+    protected Long courseId;
+    protected Long sectionId;
+    protected Long lectureId;
+    protected Long quizId;
+    protected Long questionId;
+
+    @BeforeEach
+    protected void createCourse() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        owner = "owner-" + suffix;
+        otherInstructor = "other-" + suffix;
+        enrolledStudent = "student-" + suffix;
+        otherStudent = "visitor-" + suffix;
+        slug = "Course-" + suffix;
+        useIdsAboveTheLongCache();
+        transaction.executeWithoutResult(_ -> {
+            User instructor = instructor(owner);
+            entityManager.persist(instructor);
+            entityManager.persist(instructor(otherInstructor));
+            Category category = new Category("Category " + suffix);
+            entityManager.persist(category);
+            Topic topic = new Topic("Topic " + suffix);
+            entityManager.persist(topic);
+            Course course = Course.builder()
+                    .title("Course " + suffix)
+                    .slug(slug)
+                    .price(200_000L)
+                    .level(ELevel.Beginner)
+                    .status(CourseStatus.PUBLISHED)
+                    .user(instructor)
+                    .category(category)
+                    .topic(topic)
+                    .build();
+            entityManager.persist(course);
+            Section section = Section.builder()
+                    .title("Introduction")
+                    .number(1)
+                    .objective("Basics")
+                    .course(course)
+                    .build();
+            entityManager.persist(section);
+            Lecture lecture = Lecture.builder()
+                    .title("First lecture")
+                    .number(1.1f)
+                    .videoId("secret-video")
+                    .lectureDetails("secret-details")
+                    .duration(125)
+                    .section(section)
+                    .build();
+            entityManager.persist(lecture);
+            Quiz quiz = Quiz.builder()
+                    .title("First quiz")
+                    .number(1.2f)
+                    .description("Short quiz")
+                    .section(section)
+                    .build();
+            entityManager.persist(quiz);
+            Question question =
+                    Question.builder().title("secret-question").quiz(quiz).build();
+            entityManager.persist(question);
+            entityManager.persist(Answer.builder()
+                    .answerText("secret-answer")
+                    .reason("secret-reason")
+                    .correct(true)
+                    .question(question)
+                    .build());
+            Student student = student(enrolledStudent);
+            entityManager.persist(student);
+            entityManager.persist(student(otherStudent));
+            entityManager.persist(
+                    LearningCourse.builder().student(student).course(course).build());
+            courseId = course.getId();
+            sectionId = section.getId();
+            lectureId = lecture.getId();
+            quizId = quiz.getId();
+            questionId = question.getId();
+        });
+    }
+
+    /** Small Long ids are cached objects, so comparing them with == would wrongly look correct. */
+    private void useIdsAboveTheLongCache() {
+        transaction.executeWithoutResult(_ -> {
+            for (String table : CONTENT_TABLES) {
+                entityManager
+                        .createNativeQuery(
+                                "select setval(pg_get_serial_sequence('%1$s', 'id'), greatest(1000, max(id))) from %1$s"
+                                        .formatted(table))
+                        .getSingleResult();
+            }
+        });
+    }
+
+    protected void updateCourse(Consumer<Course> change) {
+        transaction.executeWithoutResult(_ -> change.accept(entityManager.find(Course.class, courseId)));
+    }
+
+    protected void enroll(String email) {
+        entityManager.persist(LearningCourse.builder()
+                .student(findStudent(email))
+                .course(entityManager.getReference(Course.class, courseId))
+                .build());
+    }
+
+    /** Sends the request while the student's enrollment is written but not committed yet. */
+    protected ResultActions sendDuringEnrollment(String email, Callable<ResultActions> request) throws Exception {
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            return transaction
+                    .execute(_ -> {
+                        enroll(email);
+                        entityManager.flush();
+                        Future<ResultActions> response = executor.submit(request);
+                        await().atMost(Duration.ofSeconds(10)).until(response::isDone);
+                        return response;
+                    })
+                    .get();
+        }
+    }
+
+    protected Student findStudent(String email) {
+        return entityManager
+                .createQuery("select s from Student s where s.email = :email", Student.class)
+                .setParameter("email", email)
+                .getSingleResult();
+    }
+
+    protected void expectError(ResultActions result, String expectedStatus, ErrorCode expected) throws Exception {
+        expectError(result, expectedStatus, expected.getCode());
+    }
+
+    protected void expectError(ResultActions result, String expectedStatus, String expectedCode) throws Exception {
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(expectedStatus))
+                .andExpect(jsonPath("$.data").value(expectedCode));
+    }
+
+    private static Student student(String email) {
+        return Student.builder()
+                .email(email)
+                .password("")
+                .active(true)
+                .emailVerified(true)
+                .build();
+    }
+
+    private static User instructor(String email) {
+        return User.builder()
+                .email(email)
+                .firstName("In")
+                .lastName("Structor")
+                .active(true)
+                .role(ERole.ROLE_INSTRUCTOR)
+                .build();
+    }
+
+    protected static RequestPostProcessor as(String email, String role) {
+        return user(email).roles(role);
+    }
+}

@@ -6,6 +6,7 @@ import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.service.CourseAccess;
 import com.backend.elearning.course.service.LectureService;
 import java.util.List;
 import java.util.Objects;
@@ -28,11 +29,13 @@ public class LectureServiceImpl implements LectureService {
     }
 
     @Override
+    @Transactional
     public LectureVm create(LecturePostVM lecturePostVM) {
         log.info("received lecturePostVM : {}", lecturePostVM);
         Section section = sectionRepository
                 .findById(lecturePostVM.sectionId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, lecturePostVM.sectionId()));
+        CourseAccess.requireOwnerOrAdmin(section.getCourse());
         Lecture lecture = Lecture.builder()
                 .title(lecturePostVM.title())
                 .number(lecturePostVM.number())
@@ -44,11 +47,13 @@ public class LectureServiceImpl implements LectureService {
     }
 
     @Override
+    @Transactional
     public LectureVm update(LecturePostVM lecturePutVM, Long lectureId) {
         log.info("received lecturePutVM : {}", lecturePutVM);
         Lecture lecture = lectureRepository
                 .findByIdSection(lectureId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.LECTURE_NOT_FOUND, lectureId));
+        CourseAccess.requireOwnerOrAdmin(lecture.getSection().getCourse());
         if (!Objects.equals(lecture.getSection().getId(), lecturePutVM.sectionId())) {
             throw new ApplicationException(ErrorCode.LECTURE_SECTION_MISMATCH, lecturePutVM.sectionId());
         }
@@ -65,7 +70,10 @@ public class LectureServiceImpl implements LectureService {
     @Override
     @Transactional
     public void delete(Long lectureId) {
-        lectureRepository.deleteById(lectureId);
+        lectureRepository.findByIdSection(lectureId).ifPresent(lecture -> {
+            CourseAccess.requireOwnerOrAdmin(lecture.getSection().getCourse());
+            lectureRepository.delete(lecture);
+        });
     }
 
     @Override

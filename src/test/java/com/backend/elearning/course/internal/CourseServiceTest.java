@@ -21,6 +21,7 @@ import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.model.Topic;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.SectionService;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.service.UserService;
 import jakarta.persistence.EntityManager;
@@ -33,9 +34,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
 
 @ExtendWith(MockitoExtension.class)
 public class CourseServiceTest {
@@ -181,6 +184,8 @@ public class CourseServiceTest {
 
     @Test
     void testUpdateCourse_Success() {
+        SecurityContextHolder.setContext(
+                new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
         // Given
 
         Long userId = 1L;
@@ -257,6 +262,8 @@ public class CourseServiceTest {
 
     @Test
     void delete_shouldThrowBadRequestException_whenCourseHasSections() {
+        SecurityContextHolder.setContext(
+                new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
         // Given
         Course course = new Course();
         course.setId(1L);
@@ -269,6 +276,8 @@ public class CourseServiceTest {
 
     @Test
     void delete_shouldDeleteCourse_whenAllConditionsAreMet() {
+        SecurityContextHolder.setContext(
+                new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
         // Given
         Course course = new Course();
         course.setId(1L);

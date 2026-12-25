@@ -9,7 +9,10 @@ import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
@@ -42,13 +45,21 @@ class NoteServiceTest {
     @Mock
     private NoteRepository noteRepository;
 
+    @Mock
+    private EnrollmentLookup enrollmentLookup;
+
     @InjectMocks
     private NoteServiceImpl noteService;
 
     private final Note note = Note.builder()
             .id(1L)
             .content("original")
-            .lecture(Lecture.builder().id(1L).build())
+            .lecture(Lecture.builder()
+                    .id(1L)
+                    .section(Section.builder()
+                            .course(Course.builder().id(1L).build())
+                            .build())
+                    .build())
             .student(Student.builder().email(OWNER).build())
             .build();
 

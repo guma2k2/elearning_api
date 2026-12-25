@@ -6,12 +6,14 @@ import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.QuizPostVM;
 import com.backend.elearning.course.model.QuizVM;
 import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.service.CourseAccess;
 import com.backend.elearning.course.service.QuizService;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Slf4j
@@ -25,11 +27,13 @@ public class QuizServiceImpl implements QuizService {
     }
 
     @Override
+    @Transactional
     public QuizVM create(QuizPostVM quizPostVM) {
         log.info("received quizPostVM: {}", quizPostVM);
         Section section = sectionRepository
                 .findById(quizPostVM.sectionId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.LECTURE_NOT_FOUND, quizPostVM.sectionId()));
+        CourseAccess.requireOwnerOrAdmin(section.getCourse());
         Quiz quiz = Quiz.builder()
                 .title(quizPostVM.title())
                 .number(quizPostVM.number())
@@ -41,11 +45,13 @@ public class QuizServiceImpl implements QuizService {
     }
 
     @Override
+    @Transactional
     public QuizVM update(QuizPostVM quizPutVM, Long quizId) {
         log.info("received quizPutVM: {}", quizPutVM);
         Quiz quiz = quizRepository
                 .findByIdReturnSection(quizId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.LECTURE_NOT_FOUND, quizId));
+        CourseAccess.requireOwnerOrAdmin(quiz.getSection().getCourse());
         if (!Objects.equals(quiz.getSection().getId(), quizPutVM.sectionId())) {
             throw new ApplicationException(ErrorCode.LECTURE_SECTION_MISMATCH, quizPutVM.sectionId());
         }
@@ -57,10 +63,12 @@ public class QuizServiceImpl implements QuizService {
     }
 
     @Override
+    @Transactional
     public void delete(Long quizId) {
         Quiz quiz = quizRepository
                 .findByIdReturnSection(quizId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.LECTURE_NOT_FOUND, quizId));
+        CourseAccess.requireOwnerOrAdmin(quiz.getSection().getCourse());
         boolean canDelete = quiz.getQuestions().isEmpty();
         if (!canDelete) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);

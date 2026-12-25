@@ -4,7 +4,10 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
+import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.discussion.model.AnswerLecture;
 import com.backend.elearning.discussion.model.QuestionLecture;
 import com.backend.elearning.discussion.model.QuestionLectureGetVM;
@@ -38,25 +41,39 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
     private final UserAnswerRepo userAnswerRepo;
     private final StudentAnswerRepo studentAnswerRepo;
 
+    private final CourseService courseService;
+    private final SectionService sectionService;
+    private final EnrollmentLookup enrollmentLookup;
+
     public QuestionLectureServiceImpl(
             QuestionLectureRepo questionLectureRepo,
             StudentService studentService,
             LectureService lectureService,
             UserAnswerRepo userAnswerRepo,
-            StudentAnswerRepo studentAnswerRepo) {
+            StudentAnswerRepo studentAnswerRepo,
+            CourseService courseService,
+            SectionService sectionService,
+            EnrollmentLookup enrollmentLookup) {
         this.questionLectureRepo = questionLectureRepo;
         this.studentService = studentService;
         this.lectureService = lectureService;
         this.userAnswerRepo = userAnswerRepo;
         this.studentAnswerRepo = studentAnswerRepo;
+        this.courseService = courseService;
+        this.sectionService = sectionService;
+        this.enrollmentLookup = enrollmentLookup;
     }
 
     @Override
+    @Transactional
     public QuestionLectureVM create(QuestionLecturePostVM questionLecturePostVM) {
         log.info("received questionLecturePostVM: {}", questionLecturePostVM);
+        Lecture lecture = lectureService
+                .findEntityById(questionLecturePostVM.lectureId())
+                .orElseThrow(
+                        () -> new ApplicationException(ErrorCode.LECTURE_NOT_FOUND, questionLecturePostVM.lectureId()));
+        enrollmentLookup.requireEnrolled(lecture.getSection().getCourse().getId());
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        Lecture lecture =
-                lectureService.findEntityById(questionLecturePostVM.lectureId()).orElseThrow();
         Student student = studentService.findEntityByEmail(email).orElseThrow();
         QuestionLecture questionLecture = QuestionLecture.builder()
                 .title(questionLecturePostVM.title())
@@ -73,9 +90,10 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
     @Transactional
     public QuestionLectureVM update(QuestionLecturePostVM questionLecturePostVM, Long questionLectureId) {
         log.info("update questionLecturePostVM: {} with id: {}", questionLecturePostVM, questionLectureId);
-        QuestionLecture questionLecture =
-                questionLectureRepo.findById(questionLectureId).orElseThrow();
+        QuestionLecture questionLecture = findQuestion(questionLectureId);
         SecurityUtils.requireCurrentUser(questionLecture.getStudent().getEmail());
+        enrollmentLookup.requireEnrolled(
+                questionLecture.getLecture().getSection().getCourse().getId());
         questionLecture.setTitle(questionLecturePostVM.title());
         questionLecture.setDescription(questionLecturePostVM.description());
         QuestionLecture savedQuestionLecture = questionLectureRepo.saveAndFlush(questionLecture);
@@ -87,11 +105,8 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
     @Transactional
     public void delete(Long questionLectureId) {
         log.info("deleting question with id: {}", questionLectureId);
-        QuestionLecture questionLecture =
-                questionLectureRepo.findById(questionLectureId).orElseThrow();
-        if (!SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name())) {
-            SecurityUtils.requireCurrentUser(questionLecture.getStudent().getEmail());
-        }
+        QuestionLecture questionLecture = findQuestion(questionLectureId);
+        DiscussionAccess.requireAuthorOrAdmin(questionLecture.getStudent().getEmail(), ERole.ROLE_STUDENT);
         if (questionLecture.getStudentAnswers().size() > 0
                 || questionLecture.getUserAnswers().size() > 0) {
             throw new ApplicationException(ErrorCode.QUESTION_ALREADY_ANSWERED);
@@ -99,8 +114,19 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
         questionLectureRepo.deleteById(questionLectureId);
     }
 
+    private QuestionLecture findQuestion(Long questionLectureId) {
+        return questionLectureRepo
+                .findById(questionLectureId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_LECTURE_NOT_FOUND, questionLectureId));
+    }
+
     @Override
+    @Transactional(readOnly = true)
     public List<QuestionLectureGetVM> getByLectureId(Long lectureId) {
+        lectureService
+                .findEntityById(lectureId)
+                .ifPresent(lecture -> enrollmentLookup.requireCourseAccess(
+                        lecture.getSection().getCourse()));
 
         List<QuestionLecture> questionLectures = questionLectureRepo.getByLectureId(lectureId);
 
@@ -125,7 +151,9 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<QuestionLectureGetVM> getByCourse(Long courseId) {
+        courseService.findEntityById(courseId).ifPresent(enrollmentLookup::requireCourseAccess);
         List<QuestionLecture> questionLectures = questionLectureRepo.getByCourse(courseId);
 
         List<QuestionLectureGetVM> questionLectureGetVMS = questionLectures.stream()
@@ -149,7 +177,11 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<QuestionLectureGetVM> getBySection(Long sectionId) {
+        sectionService
+                .findEntityById(sectionId)
+                .ifPresent(section -> enrollmentLookup.requireCourseAccess(section.getCourse()));
         List<QuestionLecture> questionLectures = questionLectureRepo.getBySection(sectionId);
 
         List<QuestionLectureGetVM> questionLectureGetVMS = questionLectures.stream()

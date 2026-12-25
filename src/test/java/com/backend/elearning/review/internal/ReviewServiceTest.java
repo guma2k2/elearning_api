@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
@@ -47,6 +48,9 @@ public class ReviewServiceTest {
     private CourseService courseService;
 
     @Mock
+    private EnrollmentLookup enrollmentLookup;
+
+    @Mock
     private SecurityContext securityContext;
 
     @Mock
@@ -56,7 +60,7 @@ public class ReviewServiceTest {
 
     @BeforeEach
     void beforeEach() {
-        reviewService = new ReviewServiceImpl(reviewRepository, studentService, courseService);
+        reviewService = new ReviewServiceImpl(reviewRepository, studentService, courseService, enrollmentLookup);
         SecurityContextHolder.setContext(securityContext);
     }
 
@@ -210,6 +214,7 @@ public class ReviewServiceTest {
         Review review = Review.builder()
                 .id(1L)
                 .status(ReviewStatus.UNPUBLISHED)
+                .course(Course.builder().id(1L).build())
                 .student(Student.builder().email("student@example.com").build())
                 .build();
         when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));

@@ -20,10 +20,15 @@ public interface CourseService {
 
     CourseVM update(CoursePostVM coursePostVM, Long userId, Long courseId);
 
+    /** Outline only, because anyone may call it. */
     CourseVM getCourseById(Long id);
+
+    /** Full content, for the owner of the course and admins. */
+    CourseVM getCourseByIdForStaff(Long id);
 
     CourseListGetVM getCourseListGetVMById(Long id);
 
+    /** Full content without an access check. The caller must have checked access to the course. */
     CourseLearningVm getCourseBySlug(String slug);
 
     List<CourseListGetVM> getByUserId(Long userId);

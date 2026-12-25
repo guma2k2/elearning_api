@@ -10,9 +10,13 @@ import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
+import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.discussion.model.QuestionLecture;
 import com.backend.elearning.discussion.model.QuestionLecturePostVM;
 import com.backend.elearning.discussion.model.QuestionLectureRepo;
@@ -45,6 +49,16 @@ class DiscussionOwnershipTest {
 
     private static final String OWNER = "owner@example.com";
     private static final String OTHER = "other@example.com";
+    private static final Section COURSE_SECTION = Section.builder()
+            .id(1L)
+            .course(Course.builder()
+                    .id(1L)
+                    .user(User.builder().email(OWNER).build())
+                    .build())
+            .build();
+    private static final QuestionLecture QUESTION = QuestionLecture.builder()
+            .lecture(Lecture.builder().section(COURSE_SECTION).build())
+            .build();
 
     @AfterEach
     void clearSecurityContext() {
@@ -69,6 +83,15 @@ class DiscussionOwnershipTest {
         @Mock
         private StudentAnswerRepo studentAnswerRepo;
 
+        @Mock
+        private CourseService courseService;
+
+        @Mock
+        private SectionService sectionService;
+
+        @Mock
+        private EnrollmentLookup enrollmentLookup;
+
         @InjectMocks
         private QuestionLectureServiceImpl service;
 
@@ -76,10 +99,7 @@ class DiscussionOwnershipTest {
                 .id(1L)
                 .title("original")
                 .student(Student.builder().email(OWNER).build())
-                .lecture(Lecture.builder()
-                        .id(1L)
-                        .section(Section.builder().id(1L).build())
-                        .build())
+                .lecture(Lecture.builder().id(1L).section(COURSE_SECTION).build())
                 .studentAnswers(List.of())
                 .userAnswers(List.of())
                 .build();
@@ -143,12 +163,16 @@ class DiscussionOwnershipTest {
         @Mock
         private QuestionLectureRepo questionLectureRepo;
 
+        @Mock
+        private EnrollmentLookup enrollmentLookup;
+
         @InjectMocks
         private StudentAnswerServiceImpl service;
 
         private final StudentAnswer entity = StudentAnswer.builder()
                 .id(1L)
                 .content("original")
+                .questionLecture(QUESTION)
                 .student(Student.builder().email(OWNER).build())
                 .build();
 
@@ -217,6 +241,7 @@ class DiscussionOwnershipTest {
         private final UserAnswer entity = UserAnswer.builder()
                 .id(1L)
                 .content("original")
+                .questionLecture(QUESTION)
                 .user(User.builder().email(OWNER).role(ERole.ROLE_INSTRUCTOR).build())
                 .build();
 

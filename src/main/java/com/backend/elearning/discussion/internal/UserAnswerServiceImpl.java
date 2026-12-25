@@ -1,6 +1,9 @@
 package com.backend.elearning.discussion.internal;
 
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
+import com.backend.elearning.course.service.CourseAccess;
 import com.backend.elearning.discussion.model.AnswerLecture;
 import com.backend.elearning.discussion.model.QuestionLecture;
 import com.backend.elearning.discussion.model.QuestionLectureRepo;
@@ -30,11 +33,14 @@ public class UserAnswerServiceImpl implements UserAnswerService {
     }
 
     @Override
+    @Transactional
     public AnswerLecture create(UserAnswerPostVM userAnswerPostVM) {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
         QuestionLecture questionLecture = questionLectureRepo
                 .findById(userAnswerPostVM.questionLectureId())
-                .orElseThrow();
+                .orElseThrow(() -> new ApplicationException(
+                        ErrorCode.QUESTION_LECTURE_NOT_FOUND, userAnswerPostVM.questionLectureId()));
+        requireOwnerOrAdmin(questionLecture);
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userService.findEntityByEmail(email).orElseThrow();
         UserAnswer userAnswer = UserAnswer.builder()
                 .content(userAnswerPostVM.content())
@@ -49,8 +55,11 @@ public class UserAnswerServiceImpl implements UserAnswerService {
     @Override
     @Transactional
     public AnswerLecture update(UserAnswerPostVM userAnswerPostVM, Long userAnswerId) {
-        UserAnswer userAnswer = userAnswerRepo.findById(userAnswerId).orElseThrow();
+        UserAnswer userAnswer = userAnswerRepo
+                .findById(userAnswerId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.ANSWER_NOT_FOUND, userAnswerId));
         SecurityUtils.requireCurrentUser(userAnswer.getUser().getEmail());
+        requireOwnerOrAdmin(userAnswer.getQuestionLecture());
         userAnswer.setContent(userAnswerPostVM.content());
         UserAnswer savedUserAnswer = userAnswerRepo.saveAndFlush(userAnswer);
         return AnswerLecture.fromModelUser(savedUserAnswer);
@@ -60,10 +69,13 @@ public class UserAnswerServiceImpl implements UserAnswerService {
     @Transactional
     public void delete(Long answerLectureId) {
         userAnswerRepo.findById(answerLectureId).ifPresent(userAnswer -> {
-            if (!SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name())) {
-                SecurityUtils.requireCurrentUser(userAnswer.getUser().getEmail());
-            }
+            DiscussionAccess.requireAuthorOrAdmin(userAnswer.getUser().getEmail(), ERole.ROLE_INSTRUCTOR);
             userAnswerRepo.delete(userAnswer);
         });
+    }
+
+    private static void requireOwnerOrAdmin(QuestionLecture questionLecture) {
+        CourseAccess.requireOwnerOrAdmin(
+                questionLecture.getLecture().getSection().getCourse());
     }
 }

@@ -5,7 +5,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
@@ -36,6 +39,9 @@ public class LearningLectureServiceTest {
     @Mock
     private LearningLectureRepository learningLectureRepository;
 
+    @Mock
+    private EnrollmentLookup enrollmentLookup;
+
     private LearningLectureService learningLectureService;
 
     @Mock
@@ -46,7 +52,8 @@ public class LearningLectureServiceTest {
 
     @BeforeEach
     public void beforeEach() {
-        learningLectureService = new LearningLectureService(learningLectureRepository, lectureService, studentService);
+        learningLectureService =
+                new LearningLectureService(learningLectureRepository, lectureService, studentService, enrollmentLookup);
         SecurityContextHolder.setContext(securityContext);
     }
 
@@ -63,7 +70,7 @@ public class LearningLectureServiceTest {
         when(authentication.getName()).thenReturn(email);
 
         LearningLecturePostVM learningLecturePostVM = new LearningLecturePostVM(1L, 120, true);
-        Lecture lecture = new Lecture(); // Replace with actual creation logic
+        Lecture lecture = lectureInCourse();
         Student student = new Student(); // Replace with actual creation logic
 
         when(lectureService.findEntityById(learningLecturePostVM.lectureId())).thenReturn(Optional.of(lecture));
@@ -74,6 +81,12 @@ public class LearningLectureServiceTest {
 
         // Then
         verify(learningLectureRepository).save(Mockito.any(LearningLecture.class));
+    }
+
+    private static Lecture lectureInCourse() {
+        Section section =
+                Section.builder().course(Course.builder().id(1L).build()).build();
+        return Lecture.builder().section(section).build();
     }
 
     @Test
@@ -99,7 +112,7 @@ public class LearningLectureServiceTest {
         when(authentication.getName()).thenReturn(email);
 
         LearningLecturePostVM learningLecturePostVM = new LearningLecturePostVM(1L, 120, true);
-        Lecture lecture = new Lecture(); // Replace with actual creation logic
+        Lecture lecture = lectureInCourse();
 
         when(lectureService.findEntityById(learningLecturePostVM.lectureId())).thenReturn(Optional.of(lecture));
         when(studentService.findEntityByEmail(email)).thenReturn(Optional.empty());

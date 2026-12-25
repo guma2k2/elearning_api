@@ -1,6 +1,9 @@
 package com.backend.elearning.discussion.internal;
 
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.discussion.model.AnswerLecture;
 import com.backend.elearning.discussion.model.QuestionLecture;
 import com.backend.elearning.discussion.model.QuestionLectureRepo;
@@ -22,22 +25,28 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
 
     private final StudentService studentService;
     private final QuestionLectureRepo questionLectureRepo;
+    private final EnrollmentLookup enrollmentLookup;
 
     public StudentAnswerServiceImpl(
             StudentAnswerRepo studentAnswerRepo,
             StudentService studentService,
-            QuestionLectureRepo questionLectureRepo) {
+            QuestionLectureRepo questionLectureRepo,
+            EnrollmentLookup enrollmentLookup) {
         this.studentAnswerRepo = studentAnswerRepo;
         this.studentService = studentService;
         this.questionLectureRepo = questionLectureRepo;
+        this.enrollmentLookup = enrollmentLookup;
     }
 
     @Override
+    @Transactional
     public AnswerLecture create(StudentAnswerPostVM studentAnswerPostVM) {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
         QuestionLecture questionLecture = questionLectureRepo
                 .findById(studentAnswerPostVM.questionLectureId())
-                .orElseThrow();
+                .orElseThrow(() -> new ApplicationException(
+                        ErrorCode.QUESTION_LECTURE_NOT_FOUND, studentAnswerPostVM.questionLectureId()));
+        requireEnrolled(questionLecture);
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
         Student student = studentService.findEntityByEmail(email).orElseThrow();
         StudentAnswer studentAnswer = StudentAnswer.builder()
                 .content(studentAnswerPostVM.content())
@@ -52,9 +61,11 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
     @Override
     @Transactional
     public AnswerLecture update(StudentAnswerPostVM studentAnswerPostVM, Long studentAnswerId) {
-        StudentAnswer studentAnswer =
-                studentAnswerRepo.findById(studentAnswerId).orElseThrow();
+        StudentAnswer studentAnswer = studentAnswerRepo
+                .findById(studentAnswerId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.ANSWER_NOT_FOUND, studentAnswerId));
         SecurityUtils.requireCurrentUser(studentAnswer.getStudent().getEmail());
+        requireEnrolled(studentAnswer.getQuestionLecture());
         studentAnswer.setContent(studentAnswerPostVM.content());
         StudentAnswer savedStudentAnswer = studentAnswerRepo.saveAndFlush(studentAnswer);
         return AnswerLecture.fromModelStudent(savedStudentAnswer);
@@ -64,10 +75,13 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
     @Transactional
     public void delete(Long answerLectureId) {
         studentAnswerRepo.findById(answerLectureId).ifPresent(studentAnswer -> {
-            if (!SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name())) {
-                SecurityUtils.requireCurrentUser(studentAnswer.getStudent().getEmail());
-            }
+            DiscussionAccess.requireAuthorOrAdmin(studentAnswer.getStudent().getEmail(), ERole.ROLE_STUDENT);
             studentAnswerRepo.delete(studentAnswer);
         });
+    }
+
+    private void requireEnrolled(QuestionLecture questionLecture) {
+        enrollmentLookup.requireEnrolled(
+                questionLecture.getLecture().getSection().getCourse().getId());
     }
 }
