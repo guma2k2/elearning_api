@@ -30,6 +30,13 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: 'false'
+  modulith:
+    events:
+      # An event still unfinished after this time counts as failed, for example because the app was stopped.
+      staleness:
+        published: 5m
+        processing: 5m
+        resubmitted: 5m
   # Used only for emails, not for web pages.
   thymeleaf:
     enabled: false
@@ -113,6 +120,11 @@ payment:
 
 jwt:
   secret: ${JWT_SECRET}
+
+# Repeats the steps after a payment (order status, enrollment) when they failed.
+purchase-retry:
+  interval: 1m
+  max-attempts: 10
 
 logging:
   file:

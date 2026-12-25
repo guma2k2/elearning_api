@@ -69,6 +69,7 @@ import org.springframework.transaction.support.TransactionOperations;
         payment.vnPay.tmnCode=TESTTMN
         payment.vnPay.secretKey=test-secret
         logging.file.name=
+        purchase-retry.interval=1h
         """)
 abstract class CourseApiTest {
 
