@@ -8,7 +8,7 @@ public record CourseGetVM(Long id, String title, String headline, String descrip
                 course.getTitle(),
                 course.getHeadline(),
                 course.getDescription(),
-                course.getLevel().toString(),
+                course.getLevel() != null ? course.getLevel().toString() : "",
                 course.getImageId());
     }
 }
