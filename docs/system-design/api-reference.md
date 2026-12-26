@@ -2,7 +2,7 @@
 
 Complete catalog of all **27 controllers** (**116 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
 
-- All JSON responses follow the `ApiResponse<T>` envelope and global `snake_case` naming described in [README.md](./README.md).
+- All JSON responses follow the `ApiResponse<T>` envelope and global `snake_case` naming described in [README.md](../README.md).
 - Interactive OpenAPI UI is served at `/swagger-ui.html` (spec at `/v3/api-docs`).
 
 ---

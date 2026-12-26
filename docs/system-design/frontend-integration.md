@@ -1,0 +1,3984 @@
+# Frontend Integration Guide
+
+API contract for client applications: path, access, validation, request and response of every endpoint.
+
+**Contents**
+
+1. [Conventions](#1-conventions)
+2. [Shared response objects](#2-shared-response-objects)
+3. [Authentication](#3-authentication)
+4. [Users and students](#4-users-and-students)
+5. [Categories](#5-categories)
+6. [Topics](#6-topics)
+7. [Courses](#7-courses)
+8. [Course content: sections, lectures, quizzes, questions](#8-course-content)
+9. [Cart](#9-cart)
+10. [Coupons](#10-coupons)
+11. [Promotions](#11-promotions)
+12. [Orders](#12-orders)
+13. [Payments (VNPay)](#13-payments-vnpay)
+14. [Learning progress](#14-learning-progress)
+15. [Notes](#15-notes)
+16. [Reviews](#16-reviews)
+17. [Lecture Q&A](#17-lecture-qa)
+18. [Realtime Q&A (WebSocket)](#18-realtime-qa-websocket)
+19. [Statistics](#19-statistics)
+20. [Media](#20-media)
+21. [Error codes](#21-error-codes)
+22. [Known issues](#22-known-issues)
+
+---
+
+## 1. Conventions
+
+### Base URL and headers
+
+- All paths start with `/api/v1`.
+- JSON requests need `Content-Type: application/json`.
+- Protected endpoints need `Authorization: Bearer <token>`. The token comes from login and lasts 15 days. There is no refresh token.
+- Do not send an expired token to public endpoints: any invalid token is rejected with `invalid_token`, even where no login is needed.
+
+### Naming
+
+- JSON body and response fields: `snake_case`.
+- Query parameters: `camelCase`, exactly as written in this document (`pageNum`, `courseId`).
+
+### Response envelope
+
+**The HTTP status is always `200`, also for errors.** Read the `status` field in the body instead.
+
+| `status` | Meaning | `data` |
+|---|---|---|
+| `"200"` | Success | The result |
+| `"204"` | Success, nothing to return | `null` |
+| `"400"` | Validation or business error | Error code (string) |
+| `"401"` | Not logged in, invalid token, or the account was deactivated | `"unauthenticated"` or `"invalid_token"` |
+| `"403"` | Role not allowed | `"unauthorized"` |
+| `"429"` | Too many requests | `"too_many_requests"` |
+
+Note that `status` is a string, not a number.
+
+Success:
+
+```json
+{ "status": "200", "message": "success", "data": { "id": 1 } }
+```
+
+Success without content, called **No content** below:
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+Error:
+
+```json
+{ "status": "400", "message": "Course 99 not found", "data": "course_not_found" }
+```
+
+Use `data` (the error code) for logic and `message` for display or logging. Only the first validation error is returned, and it does not name the field separately.
+
+Every JSON sample under **Response** is the complete body, including this envelope. The text next to **Response** names what `data` contains.
+
+### Pagination
+
+Paged endpoints accept:
+
+| Query | Type | Default | Rule |
+|---|---|---|---|
+| `pageNum` | integer | `0` | Starts at 0. Negative values fail |
+| `pageSize` | integer | `20` unless stated | At least 1 |
+
+They return this object in `data`, called **Page of X** below:
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 5,
+    "total_elements": 92,
+    "content": []
+  }
+}
+```
+
+### Dates
+
+| Direction | Format | Example |
+|---|---|---|
+| Response timestamps (`created_at`, `updated_at`, `start_time`, `end_time`) | `dd/MM/yyyy HH:mm:ss` | `23/12/2026 22:20:50` |
+| Response `date_of_birth` | `yyyy-MM-dd`, or `""` | `1991-03-02` |
+| Request timestamps (coupon, promotion, statistics) | `yyyy-MM-dd HH:mm:ss` | `2026-01-31 00:00:00` |
+
+The request and response timestamp formats differ, so convert before sending a value back.
+
+### Validation rules that apply everywhere
+
+- **Required** below means the request fails or produces unusable data without the field.
+- Numbers and booleans marked required must be present and not `null`. Otherwise the result is `bad_request` with a technical message that is not suitable for display.
+- An unknown enum value in a **body** returns `invalid_enum_value` with the allowed values. Enum values are case-sensitive.
+- A missing or badly typed **path or query** value returns `internal_error`.
+- Rules marked **client-side** are not checked by the server. Enforce them in the UI.
+- Text longer than these limits returns `internal_error`:
+
+| Field | Max length |
+|---|---|
+| `email` | 50 |
+| `first_name`, `last_name` | 20 |
+| Category name, topic name | 40 |
+| Course title | 60 |
+| Lecture title | 80 |
+| Note content | 500 |
+| Course description | Unlimited |
+| All other text | 255 |
+
+### Enums
+
+| Enum | Values |
+|---|---|
+| Role | `ROLE_ADMIN`, `ROLE_INSTRUCTOR`, `ROLE_STUDENT` |
+| Gender | `MALE`, `FEMALE` |
+| Course level | `Beginner`, `Intermediate`, `Expert`, `AllLevel` |
+| Course status, review status | `PUBLISHED`, `UNPUBLISHED`, `UNDER_REVIEW` |
+| Order status | `PENDING`, `SUCCESS`, `FAILURE` |
+| Curriculum type | `lecture`, `quiz` |
+| Media type | `IMAGE`, `VIDEO`, `FILE` |
+
+### Rate limits
+
+| Action | Limit |
+|---|---|
+| Login | 10 per email per 15 minutes. Reset by a successful login |
+| Verify code | 5 per email per 15 minutes |
+| Register, resend code, forgot password (shared) | 3 per email per 15 minutes |
+| Upload, presigned upload (shared) | 60 per user per hour |
+| All `/auth` endpoints | 100 per IP per minute |
+
+The error `message` states the seconds to wait.
+
+### Access labels
+
+| Label | Meaning |
+|---|---|
+| Public | No token needed |
+| Any user | Any logged-in role |
+| Student, Instructor, Admin | That role only |
+
+---
+
+## 2. Shared response objects
+
+These objects appear inside `data`, alone, in a list or in a page. They are building blocks, **not complete responses**: the complete body is shown at each endpoint.
+
+### User
+
+```json
+{
+  "id": 2,
+  "email": "instructor@example.com",
+  "first_name": "In",
+  "last_name": "Structor",
+  "gender": "FEMALE",
+  "active": true,
+  "photo_url": "",
+  "date_of_birth": "1991-03-02",
+  "role": "ROLE_INSTRUCTOR"
+}
+```
+
+`gender` and `date_of_birth` are `""` for students who have not set them.
+
+Instructors/admins and students are stored separately, so the same `id` can exist in both. Identify a person by `id` **and** `role`.
+
+### UserSummary
+
+```json
+{
+  "id": 1,
+  "first_name": "An",
+  "last_name": "Tran",
+  "email": "student@example.com",
+  "photo": "",
+  "role": "ROLE_STUDENT"
+}
+```
+
+### CourseCard
+
+```json
+{
+  "id": 1,
+  "title": "Spring Boot",
+  "headline": "Build REST APIs",
+  "level": "Beginner",
+  "slug": "Spring-Boot",
+  "total_duration_course": "2 phút 5 giây",
+  "total_lectures": 2,
+  "average_rating": 0.0,
+  "rating_count": 0,
+  "image": "https://example.com/image.png",
+  "price": 200000,
+  "discounted_price": 200000,
+  "free": false,
+  "created_by": "In Structor"
+}
+```
+
+- `total_duration_course` is display text in Vietnamese: `X phút Y giây`, or `X giờ Y phút` from one hour.
+- `total_lectures` counts lectures and quizzes.
+- `headline` and `image` can be `null`.
+- `price` is in VND.
+- `average_rating`, `rating_count` and `discounted_price` are not calculated yet. See [Known issues](#22-known-issues).
+
+### CourseBrief
+
+```json
+{
+  "id": 1,
+  "title": "Spring Boot",
+  "headline": "Build REST APIs",
+  "description": "Full description",
+  "level": "Beginner",
+  "image": "https://example.com/image.png"
+}
+```
+
+### CourseDetail
+
+```json
+{
+  "id": 1,
+  "title": "Spring Boot",
+  "headline": "Build REST APIs",
+  "slug": "Spring-Boot",
+  "objectives": ["Build an API"],
+  "requirements": ["Basic Java"],
+  "target_audiences": ["Backend developers"],
+  "description": "Full description",
+  "level": "Beginner",
+  "image": "https://example.com/image.png",
+  "created_at": "23/12/2026 22:20:51",
+  "updated_at": "23/12/2026 22:20:52",
+  "free": false,
+  "price": 200000,
+  "discounted_price": 200000,
+  "status": "PUBLISHED",
+  "category_id": 2,
+  "topic_id": 1,
+  "rating_count": 0,
+  "average_rating": 0.0,
+  "total_lecture_course": 2,
+  "total_duration_course": "2 phút 5 giây",
+  "created_by": "In Structor",
+  "sections": [],
+  "user": {
+    "id": 2,
+    "full_name": "In Structor",
+    "photo": "",
+    "average_rating": 0.0,
+    "number_of_review": 0,
+    "number_of_student": 0,
+    "number_of_course": 0,
+    "courses": []
+  },
+  "learning": false,
+  "breadcrumb": "Dev-Web-Java",
+  "reason": ""
+}
+```
+
+- `sections` is a list of [Section](#section).
+- `breadcrumb` is `parent category-category-topic`.
+- `reason` is why an admin refused the course, or `""`.
+- A new course has `null` for `headline`, `objectives`, `requirements`, `target_audiences`, `description` and `image`, and `""` for `level`.
+- **Reduced form:** only `GET /courses/{id}` fills everything. Create, update, admin list and `/courses/spec` return `sections: []`, `user: null`, `discounted_price: 0`, `total_lecture_course: 0` and `total_duration_course: ""`.
+
+### Section
+
+```json
+{
+  "id": 1,
+  "title": "Introduction",
+  "number": 1.0,
+  "objective": "Understand the basics",
+  "curriculums": []
+}
+```
+
+`curriculums` mixes [Lecture](#lecture) and [Quiz](#quiz) items, sorted by `number`. Use `type` to tell them apart. A lecture and a quiz can have the same `id`.
+
+### Lecture
+
+```json
+{
+  "id": 1,
+  "type": "lecture",
+  "title": "What is Spring?",
+  "number": 1.1,
+  "video_id": "https://example.com/video.mp4",
+  "lecture_details": "Lecture text",
+  "duration": 125.0,
+  "formatted_duration": "02:05",
+  "finished": false,
+  "watching_second": 0,
+  "updated_at": "tháng 12 năm 2026"
+}
+```
+
+- `duration` is in seconds. `formatted_duration` is `mm:ss`, or `""` in create and update responses.
+- `updated_at` is Vietnamese display text, not a timestamp. This also applies to quizzes.
+
+### Quiz
+
+```json
+{
+  "id": 1,
+  "type": "quiz",
+  "title": "Check your knowledge",
+  "number": 1.2,
+  "description": "Short quiz",
+  "finished": false,
+  "questions": [],
+  "updated_at": "tháng 12 năm 2026"
+}
+```
+
+`questions` is a list of [Question](#question). It is always empty in create and update responses.
+
+### Question
+
+```json
+{
+  "id": 1,
+  "title": "2 + 2 = ?",
+  "answers": [
+    { "id": 1, "answer_text": "4", "reason": "Basic math", "correct": true },
+    { "id": 2, "answer_text": "5", "reason": "", "correct": false }
+  ]
+}
+```
+
+The order of `answers` is not guaranteed.
+
+---
+
+## 3. Authentication
+
+### POST `/api/v1/auth/login`
+
+**Access:** Public
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `email` | string | Yes | Email format (client-side) |
+| `password` | string | Yes | At least 6 characters (client-side) |
+
+```json
+{ "email": "student@example.com", "password": "secret1" }
+```
+
+**Response:** token and [User](#user)
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiJ9...",
+    "user": {
+      "id": 1,
+      "email": "student@example.com",
+      "first_name": "An",
+      "last_name": "Tran",
+      "gender": "",
+      "active": true,
+      "photo_url": "",
+      "date_of_birth": "",
+      "role": "ROLE_STUDENT"
+    }
+  }
+}
+```
+
+**Errors:** `auth_error`, `too_many_requests`. An unverified or deactivated account returns `internal_error`.
+
+### POST `/api/v1/auth/register`
+
+Creates a student and emails a 6-digit code that lasts 15 minutes. **Access:** Public
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `first_name` | string | Yes | Not blank (client-side), max 20 |
+| `last_name` | string | Yes | Not blank (client-side), max 20 |
+| `email` | string | Yes | Email format (client-side), max 50, unique |
+| `password` | string | Yes | At least 6 characters (client-side) |
+
+```json
+{
+  "first_name": "An",
+  "last_name": "Tran",
+  "email": "student@example.com",
+  "password": "secret1"
+}
+```
+
+**Response:** same shape as login, with `user.active` = `false`. Verify the account, then log in.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiJ9...",
+    "user": {
+      "id": 1,
+      "email": "student@example.com",
+      "first_name": "An",
+      "last_name": "Tran",
+      "gender": "",
+      "active": false,
+      "photo_url": "",
+      "date_of_birth": "",
+      "role": "ROLE_STUDENT"
+    }
+  }
+}
+```
+
+**Errors:** `user_email_duplicated`, `account_not_verified` (already registered but not verified: a new code was sent), `too_many_requests`
+
+### POST `/api/v1/auth/verify`
+
+Used after registration and in the forgot-password flow. **Access:** Public
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `email` | string | Yes | |
+| `verification_code` | string | Yes | 6 digits, sent as a string |
+| `type` | string | No | `"forgot"` for password reset. Anything else means registration |
+
+```json
+{ "email": "student@example.com", "verification_code": "123456", "type": "forgot" }
+```
+
+**Response:** string
+
+Registration:
+
+```json
+{ "status": "200", "message": "success", "data": "Success" }
+```
+
+`type` = `"forgot"`: `data` is the reset token for `PUT /auth/password`. It lasts 15 minutes and works once.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": "WGRxNreoglS-lW-eyVpK_nDPuiqKWQC7o_Lr5Nti3LI"
+}
+```
+
+**Errors:** `student_not_found`, `invalid_code`, `code_expired`, `too_many_requests`
+
+### POST `/api/v1/auth/resend`
+
+**Access:** Public. **Query:** `email` (required). No body.
+
+**Response:** a confirmation text
+
+```json
+{ "status": "200", "message": "success", "data": "Verification code sent" }
+```
+
+**Errors:** `student_not_found`, `account_already_verified`, `too_many_requests`
+
+### POST `/api/v1/auth/forgotpassword`
+
+Emails a reset code. Works for students only. **Access:** Public. **Query:** `email` (required). No body.
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `student_not_found`, `too_many_requests`
+
+### PUT `/api/v1/auth/password`
+
+**Access:** Public
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `email` | string | Yes | Not blank. **Send the reset token here, not the email address** |
+| `password` | string | Yes | Not blank, at least 6 characters |
+
+```json
+{ "email": "WGRxNreoglS-lW-eyVpK_nDPuiqKWQC7o_Lr5Nti3LI", "password": "newsecret" }
+```
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `bad_request`, `invalid_code` (token wrong, used or expired)
+
+**Password reset flow:** `forgotpassword` → user enters the code → `verify` with `type: "forgot"` → `password` with the returned token.
+
+### GET `/api/v1/auth/social-login/{registrationId}`
+
+Starts a Google or GitHub login. **Access:** Public. **Path:** `registrationId` = `google` or `github`.
+
+**Response:** string, the provider URL to send the user to. Also sets the `oauth2_state` cookie (HttpOnly, Secure, 10 minutes).
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": "https://accounts.google.com/o/oauth2/v2/auth?client_id=...&state=..."
+}
+```
+
+**Errors:** `invalid_provider`
+
+### POST `/api/v1/auth/outbound`
+
+Finishes a social login with the values the provider added to the redirect URL. **Access:** Public. The `oauth2_state` cookie must be sent.
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `code` | string | Yes | Not blank |
+| `state` | string | Yes | Not blank, must match the cookie |
+| `registration_id` | string | Yes | Not blank, `google` or `github` |
+
+```json
+{ "code": "4/0AX4...", "state": "LRWoruoAhCBo0MSq...", "registration_id": "google" }
+```
+
+**Response:** same as login
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiJ9...",
+    "user": {
+      "id": 1,
+      "email": "student@example.com",
+      "first_name": "An",
+      "last_name": "Tran",
+      "gender": "",
+      "active": true,
+      "photo_url": "",
+      "date_of_birth": "",
+      "role": "ROLE_STUDENT"
+    }
+  }
+}
+```
+
+**Errors:** `bad_request`, `invalid_oauth_state`, `invalid_provider`, `social_login_failed`, `oauth_email_not_verified`, `staff_password_login_required` (admins and instructors must use a password), `account_not_verified`, `account_disabled`
+
+The API does not allow cross-origin requests with credentials, so the cookie only works when the client and API share an origin, for example through a reverse proxy.
+
+### POST `/api/v1/auth/outbound/authentication`
+
+Older Google-only login without a state check. Prefer `/auth/outbound`. **Access:** Public. **Query:** `code` (required). No body.
+
+**Response:** same as login.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiJ9...",
+    "user": {
+      "id": 1,
+      "email": "student@example.com",
+      "first_name": "An",
+      "last_name": "Tran",
+      "gender": "",
+      "active": true,
+      "photo_url": "",
+      "date_of_birth": "",
+      "role": "ROLE_STUDENT"
+    }
+  }
+}
+```
+
+**Errors:** as `/auth/outbound`, except the state errors.
+
+### POST `/api/v1/auth/logout`
+
+**Response:** HTTP 200 with an **empty body**, not the usual envelope. The token stays valid on the server, so logging out means deleting it on the client.
+
+---
+
+## 4. Users and students
+
+"Users" are admins and instructors. Students have their own endpoints.
+
+### GET `/api/v1/admin/users/paging`
+
+**Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional, matches email)
+
+**Response:** Page of [User](#user)
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 2,
+        "email": "instructor@example.com",
+        "first_name": "In",
+        "last_name": "Structor",
+        "gender": "FEMALE",
+        "active": true,
+        "photo_url": "",
+        "date_of_birth": "1991-03-02",
+        "role": "ROLE_INSTRUCTOR"
+      }
+    ]
+  }
+}
+```
+
+### GET `/api/v1/admin/users/{id}`
+
+**Access:** Admin
+
+**Response:** the user's details
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 2,
+    "email": "instructor@example.com",
+    "first_name": "In",
+    "last_name": "Structor",
+    "full_name": "In Structor",
+    "headline": null,
+    "gender": "FEMALE",
+    "active": true,
+    "photo": "",
+    "date_of_birth": "1991-03-02",
+    "role": "ROLE_INSTRUCTOR",
+    "number_of_review": 0,
+    "number_of_student": 0,
+    "courses": []
+  }
+}
+```
+
+`headline` and `courses` are never filled here. Use `GET /users/{id}` for courses.
+
+**Errors:** an unknown id returns `user_email_duplicated` instead of `user_not_found`.
+
+### GET `/api/v1/users/{id}`
+
+Profile with courses. **Access:** Admin
+
+**Response:** same shape as above, with `courses` as a list of [CourseCard](#coursecard) and `headline` as `""` when empty. The two counters are always 0.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 2,
+    "email": "instructor@example.com",
+    "first_name": "In",
+    "last_name": "Structor",
+    "full_name": "In Structor",
+    "headline": "",
+    "gender": "FEMALE",
+    "active": true,
+    "photo": "",
+    "date_of_birth": "1991-03-02",
+    "role": "ROLE_INSTRUCTOR",
+    "number_of_review": 0,
+    "number_of_student": 0,
+    "courses": [
+      {
+        "id": 1,
+        "title": "Spring Boot",
+        "headline": "Build REST APIs",
+        "level": "Beginner",
+        "slug": "Spring-Boot",
+        "total_duration_course": "2 phút 5 giây",
+        "total_lectures": 2,
+        "average_rating": 0.0,
+        "rating_count": 0,
+        "image": "https://example.com/image.png",
+        "price": 200000,
+        "discounted_price": 200000,
+        "free": false,
+        "created_by": "In Structor"
+      }
+    ]
+  }
+}
+```
+
+**Errors:** `user_not_found`
+
+### POST `/api/v1/admin/users`
+
+**Access:** Admin
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `email` | string | Yes | Email format, max 50, unique |
+| `first_name` | string | Yes | Not blank, max 20 |
+| `last_name` | string | Yes | Not blank, max 20 |
+| `password` | string | Yes | Not null. At least 6 characters (client-side) |
+| `gender` | enum | Yes | `MALE`, `FEMALE` |
+| `active` | boolean | Yes | |
+| `photo` | string | No | Image URL |
+| `day`, `month`, `year` | integer | Yes | Must form a valid date of birth |
+| `role` | enum | Yes | `ROLE_ADMIN` or `ROLE_INSTRUCTOR`. Students register themselves |
+
+```json
+{
+  "email": "instructor@example.com",
+  "first_name": "In",
+  "last_name": "Structor",
+  "password": "secret1",
+  "gender": "FEMALE",
+  "active": true,
+  "photo": "",
+  "day": 2,
+  "month": 3,
+  "year": 1991,
+  "role": "ROLE_INSTRUCTOR"
+}
+```
+
+**Response:** [User](#user)
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 2,
+    "email": "instructor@example.com",
+    "first_name": "In",
+    "last_name": "Structor",
+    "gender": "FEMALE",
+    "active": true,
+    "photo_url": "",
+    "date_of_birth": "1991-03-02",
+    "role": "ROLE_INSTRUCTOR"
+  }
+}
+```
+
+**Errors:** `bad_request`, `invalid_enum_value`, `user_email_duplicated`
+
+### PUT `/api/v1/admin/users/{id}`
+
+**Access:** Admin for anyone, Instructor for their own account only
+
+**Request:** same fields as create, with these differences:
+
+- `password` is optional. Omit it or send `""` to keep the current one.
+- `photo` is optional. Omit it or send `""` to keep the current one.
+- `active` must still be sent, but `active` and `role` are only applied when the caller is an admin.
+
+**Response:** [User](#user)
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 2,
+    "email": "instructor@example.com",
+    "first_name": "In",
+    "last_name": "Structor",
+    "gender": "FEMALE",
+    "active": true,
+    "photo_url": "",
+    "date_of_birth": "1991-03-02",
+    "role": "ROLE_INSTRUCTOR"
+  }
+}
+```
+
+**Errors:** `bad_request`, `user_email_duplicated`, `user_not_found`, `unauthorized`
+
+Tokens are tied to the email. After users change their own email, they must log in again.
+
+### DELETE `/api/v1/admin/users/{id}`
+
+**Access:** Admin.
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `user_not_found`. A user who has courses returns `internal_error`.
+
+### PUT `/api/v1/admin/users/{id}/status/{status}`
+
+**Access:** Admin. **Path:** `status` = `true` or `false`. No body.
+
+**Response:** No content, also when the id does not exist
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+### GET `/api/v1/admin/students/paging`
+
+**Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional)
+
+**Response:** Page of students
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 1,
+        "email": "student@example.com",
+        "first_name": "An",
+        "last_name": "Tran",
+        "gender": "",
+        "active": true,
+        "photo": "",
+        "date_of_birth": ""
+      }
+    ]
+  }
+}
+```
+
+### PUT `/api/v1/admin/students/{id}/status/{status}`
+
+**Access:** Admin. **Path:** `status` = `true` or `false`. No body.
+
+**Response:** No content, also when the id does not exist
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+### PUT `/api/v1/students/profile`
+
+**Access:** Student, own profile only
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `id` | integer | Yes | Id of the logged-in student |
+| `email` | string | Yes | Email format (client-side), max 50, unique |
+| `first_name` | string | Yes | Not blank (client-side), max 20 |
+| `last_name` | string | Yes | Not blank (client-side), max 20 |
+| `password` | string | No | Omit or `""` to keep. At least 6 characters (client-side) |
+| `gender` | string | No | `MALE` or `FEMALE`. Omit to keep, do not send `""` |
+| `photo` | string | No | Omit or `""` to keep |
+| `day`, `month`, `year` | integer | No | Send all three or none. Must form a valid date |
+
+```json
+{
+  "id": 1,
+  "email": "student@example.com",
+  "first_name": "An",
+  "last_name": "Tran",
+  "gender": "MALE",
+  "day": 1,
+  "month": 2,
+  "year": 2000
+}
+```
+
+**Response:** [User](#user)
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "email": "student@example.com",
+    "first_name": "An",
+    "last_name": "Tran",
+    "gender": "MALE",
+    "active": true,
+    "photo_url": "",
+    "date_of_birth": "2000-02-01",
+    "role": "ROLE_STUDENT"
+  }
+}
+```
+
+**Errors:** `user_email_duplicated`, `user_not_found`, `unauthorized` (the `id` is not the logged-in student). An invalid gender or date returns `internal_error`. After an email change the student must log in again.
+
+---
+
+## 5. Categories
+
+**Category** (object inside `data`)
+
+```json
+{
+  "id": 2,
+  "name": "Web",
+  "description": "Web development",
+  "is_publish": true,
+  "created_at": "23/12/2026 22:20:50",
+  "updated_at": "23/12/2026 22:20:50",
+  "parent_id": 1
+}
+```
+
+`parent_id` is `-1` for a top-level category.
+
+### GET `/api/v1/category/{id}`
+
+**Access:** Public.
+
+**Response:** Category.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 2,
+    "name": "Web",
+    "description": "Web development",
+    "is_publish": true,
+    "created_at": "23/12/2026 22:20:50",
+    "updated_at": "23/12/2026 22:20:50",
+    "parent_id": 1
+  }
+}
+```
+
+**Errors:** `category_not_found`
+
+### GET `/api/v1/category/name/{name}`
+
+**Access:** Public. **Path:** `name` = exact name, URL-encoded
+
+**Response:** the category with its children
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "name": "Dev",
+    "parent_id": -1,
+    "childrens": [{"id": 2, "name": "Web", "parent_id": 1, "childrens": []}]
+  }
+}
+```
+
+Only one level of children is returned. **Errors:** `category_not_found`
+
+### GET `/api/v1/category/parents`
+
+Top-level categories with their children. **Access:** Public
+
+**Response:** list of categories, each with its children
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "name": "Dev",
+      "description": "Development",
+      "is_publish": true,
+      "childrens": [
+        {
+          "id": 2,
+          "name": "Web",
+          "description": "Web development",
+          "is_publish": true,
+          "created_at": "23/12/2026 22:20:50",
+          "updated_at": "23/12/2026 22:20:50",
+          "parent_id": 1
+        }
+      ]
+    }
+  ]
+}
+```
+
+`childrens` is a list of Category.
+
+### GET `/api/v1/admin/category/paging`
+
+**Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional)
+
+**Response:** Page of Category
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 2,
+        "name": "Web",
+        "description": "Web development",
+        "is_publish": true,
+        "created_at": "23/12/2026 22:20:50",
+        "updated_at": "23/12/2026 22:20:50",
+        "parent_id": 1
+      }
+    ]
+  }
+}
+```
+
+### POST `/api/v1/admin/category`
+
+**Access:** Admin
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `name` | string | Yes | Not empty (client-side), max 40, unique |
+| `description` | string | No | |
+| `is_publish` | boolean | Yes | |
+| `parent_id` | integer | No | Existing category. Omit for top level, do not send `-1` |
+
+```json
+{ "name": "Web", "description": "Web development", "is_publish": true, "parent_id": 1 }
+```
+
+**Response:** Category
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 2,
+    "name": "Web",
+    "description": "Web development",
+    "is_publish": true,
+    "created_at": "23/12/2026 22:20:50",
+    "updated_at": "23/12/2026 22:20:50",
+    "parent_id": 1
+  }
+}
+```
+
+**Errors:** `category_name_duplicated`, `category_not_found` (parent)
+
+### PUT `/api/v1/admin/category/{id}`
+
+**Access:** Admin. **Request:** same as create. Omitting `parent_id` moves the category to the top level.
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `category_not_found`, `category_name_duplicated`, `parent_category_not_found`, `parent_category_cannot_be_itself` (the parent is the category itself or one of its descendants)
+
+### DELETE `/api/v1/admin/category/{id}`
+
+**Access:** Admin.
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `category_not_found`, `category_has_children`, `category_has_courses`, `category_has_topics`
+
+---
+
+## 6. Topics
+
+**Topic** (object inside `data`)
+
+```json
+{
+  "id": 1,
+  "name": "Java",
+  "description": "Java topics",
+  "is_publish": true,
+  "categories": ["Web"],
+  "created_at": "23/12/2026 22:20:50",
+  "updated_at": "23/12/2026 22:20:50"
+}
+```
+
+`categories` holds category **names**, in both requests and responses.
+
+### GET `/api/v1/topics/{id}`
+
+**Access:** Public.
+
+**Response:** Topic.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "name": "Java",
+    "description": "Java topics",
+    "is_publish": true,
+    "categories": ["Web"],
+    "created_at": "23/12/2026 22:20:50",
+    "updated_at": "23/12/2026 22:20:50"
+  }
+}
+```
+
+**Errors:** `topic_not_found`
+
+### GET `/api/v1/topics/category/{id}`
+
+**Access:** Public. **Path:** `id` = category id
+
+**Response:** list of Topic.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "name": "Java",
+      "description": "Java topics",
+      "is_publish": true,
+      "categories": ["Web"],
+      "created_at": "23/12/2026 22:20:50",
+      "updated_at": "23/12/2026 22:20:50"
+    }
+  ]
+}
+```
+
+**Errors:** `category_not_found`
+
+### GET `/api/v1/admin/topics/paging`
+
+**Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional)
+
+**Response:** Page of Topic
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 1,
+        "name": "Java",
+        "description": "Java topics",
+        "is_publish": true,
+        "categories": ["Web"],
+        "created_at": "23/12/2026 22:20:50",
+        "updated_at": "23/12/2026 22:20:50"
+      }
+    ]
+  }
+}
+```
+
+### POST `/api/v1/admin/topics`
+
+**Access:** Admin
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `name` | string | Yes | Not empty (client-side), max 40, unique |
+| `description` | string | No | |
+| `is_publish` | boolean | Yes | |
+| `categories` | string[] | Yes | Existing category names. May be `[]` |
+
+```json
+{ "name": "Java", "description": "Java topics", "is_publish": true, "categories": ["Web"] }
+```
+
+**Response:** Topic
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "name": "Java",
+    "description": "Java topics",
+    "is_publish": true,
+    "categories": ["Web"],
+    "created_at": "23/12/2026 22:20:50",
+    "updated_at": "23/12/2026 22:20:50"
+  }
+}
+```
+
+**Errors:** `topic_name_duplicated`, `category_not_found`
+
+If `categories` is missing or has an unknown name, the call returns an error but the topic is still created.
+
+### PUT `/api/v1/admin/topics/{id}`
+
+**Access:** Admin. **Request:** same as create. `categories` replaces the whole list. Unknown names are ignored, and omitting the field removes all categories.
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `topic_not_found`, `topic_name_duplicated`
+
+### DELETE `/api/v1/admin/topics/{id}`
+
+**Access:** Admin.
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `topic_not_found`, `topic_has_categories` (remove its categories first), `topic_has_courses`
+
+---
+
+## 7. Courses
+
+### GET `/api/v1/courses/search`
+
+Main catalogue search, newest first. **Access:** Public
+
+| Query | Type | Required | Notes |
+|---|---|---|---|
+| `pageNum` | integer | No | Default `0` |
+| `pageSize` | integer | No | Default `10` |
+| `keyword` | string | No | Part of the title, case-insensitive |
+| `ratingStar` | number | No | Minimum average rating, for example `4.5` |
+| `free` | boolean | No | Repeatable: `free=true&free=false` |
+| `categoryName` | string | No | Exact name. Also matches the parent category |
+| `topicId` | integer | No | |
+| `level` | string | No | **Not usable now**, see [Known issues](#22-known-issues) |
+
+**Response:** Page of [CourseCard](#coursecard)
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 10,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 1,
+        "title": "Spring Boot",
+        "headline": "Build REST APIs",
+        "level": "Beginner",
+        "slug": "Spring-Boot",
+        "total_duration_course": "2 phút 5 giây",
+        "total_lectures": 2,
+        "average_rating": 0.0,
+        "rating_count": 0,
+        "image": "https://example.com/image.png",
+        "price": 200000,
+        "discounted_price": 200000,
+        "free": false,
+        "created_by": "In Structor"
+      }
+    ]
+  }
+}
+```
+
+### GET `/api/v1/courses/category/{categoryName}`
+
+**Access:** Public. **Path:** exact category name; also matches the parent category. **Query:** `pageNum`, `pageSize`
+
+**Response:** list of [CourseCard](#coursecard), without page information. An unknown category returns `[]`.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "title": "Spring Boot",
+      "headline": "Build REST APIs",
+      "level": "Beginner",
+      "slug": "Spring-Boot",
+      "total_duration_course": "2 phút 5 giây",
+      "total_lectures": 2,
+      "average_rating": 0.0,
+      "rating_count": 0,
+      "image": "https://example.com/image.png",
+      "price": 200000,
+      "discounted_price": 200000,
+      "free": false,
+      "created_by": "In Structor"
+    }
+  ]
+}
+```
+
+### GET `/api/v1/courses/suggestions`
+
+**Access:** Public. **Query:** `keyword` (required)
+
+**Response:** up to 6 course titles
+
+```json
+{ "status": "200", "message": "success", "data": ["Spring Boot", "Spring Security"] }
+```
+
+### GET `/api/v1/courses/{id}`
+
+**Access:** Public
+
+**Response:** full [CourseDetail](#coursedetail), including sections, lectures and quizzes.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "Spring Boot",
+    "headline": "Build REST APIs",
+    "slug": "Spring-Boot",
+    "objectives": ["Build an API"],
+    "requirements": ["Basic Java"],
+    "target_audiences": ["Backend developers"],
+    "description": "Full description",
+    "level": "Beginner",
+    "image": "https://example.com/image.png",
+    "created_at": "23/12/2026 22:20:51",
+    "updated_at": "23/12/2026 22:20:52",
+    "free": false,
+    "price": 200000,
+    "discounted_price": 200000,
+    "status": "PUBLISHED",
+    "category_id": 2,
+    "topic_id": 1,
+    "rating_count": 0,
+    "average_rating": 0.0,
+    "total_lecture_course": 2,
+    "total_duration_course": "2 phút 5 giây",
+    "created_by": "In Structor",
+    "sections": [
+      {
+        "id": 1,
+        "title": "Introduction",
+        "number": 1.0,
+        "objective": "Understand the basics",
+        "curriculums": [
+          {
+            "id": 1,
+            "type": "lecture",
+            "title": "What is Spring?",
+            "number": 1.1,
+            "video_id": "https://example.com/video.mp4",
+            "lecture_details": "Lecture text",
+            "duration": 125.0,
+            "formatted_duration": "02:05",
+            "finished": false,
+            "watching_second": 0,
+            "updated_at": "tháng 12 năm 2026"
+          },
+          {
+            "id": 1,
+            "type": "quiz",
+            "title": "Check your knowledge",
+            "number": 1.2,
+            "description": "Short quiz",
+            "finished": false,
+            "questions": [
+              {
+                "id": 1,
+                "title": "2 + 2 = ?",
+                "answers": [
+                  {
+                    "id": 1,
+                    "answer_text": "4",
+                    "reason": "Basic math",
+                    "correct": true
+                  },
+                  { "id": 2, "answer_text": "5", "reason": "", "correct": false }
+                ]
+              }
+            ],
+            "updated_at": "tháng 12 năm 2026"
+          }
+        ]
+      }
+    ],
+    "user": {
+      "id": 2,
+      "full_name": "In Structor",
+      "photo": "",
+      "average_rating": 0.0,
+      "number_of_review": 0,
+      "number_of_student": 0,
+      "number_of_course": 0,
+      "courses": []
+    },
+    "learning": false,
+    "breadcrumb": "Dev-Web-Java",
+    "reason": ""
+  }
+}
+```
+
+**Errors:** `course_not_found`
+
+`learning` is always `false`. To know whether a student is enrolled, use `GET /learning-course/student`.
+
+### GET `/api/v1/courses/{slug}/learn`
+
+Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as returned by the API. It is case-sensitive (`Spring-Boot`, not `spring-boot`).
+
+**Response:** the course and the item to open first
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "course": {
+      "id": 1,
+      "title": "Spring Boot",
+      "headline": "Build REST APIs",
+      "slug": "Spring-Boot",
+      "objectives": ["Build an API"],
+      "requirements": ["Basic Java"],
+      "target_audiences": ["Backend developers"],
+      "description": "Full description",
+      "level": "Beginner",
+      "image": "https://example.com/image.png",
+      "created_at": "23/12/2026 22:20:51",
+      "updated_at": "23/12/2026 22:20:52",
+      "free": false,
+      "price": 200000,
+      "discounted_price": 200000,
+      "status": "PUBLISHED",
+      "category_id": 2,
+      "topic_id": 1,
+      "rating_count": 0,
+      "average_rating": 0.0,
+      "total_lecture_course": 2,
+      "total_duration_course": "2 phút 5 giây",
+      "created_by": "In Structor",
+      "sections": [
+        {
+          "id": 1,
+          "title": "Introduction",
+          "number": 1.0,
+          "objective": "Understand the basics",
+          "curriculums": [
+            {
+              "id": 1,
+              "type": "lecture",
+              "title": "What is Spring?",
+              "number": 1.1,
+              "video_id": "https://example.com/video.mp4",
+              "lecture_details": "Lecture text",
+              "duration": 125.0,
+              "formatted_duration": "02:05",
+              "finished": false,
+              "watching_second": 0,
+              "updated_at": "tháng 12 năm 2026"
+            },
+            {
+              "id": 1,
+              "type": "quiz",
+              "title": "Check your knowledge",
+              "number": 1.2,
+              "description": "Short quiz",
+              "finished": false,
+              "questions": [
+                {
+                  "id": 1,
+                  "title": "2 + 2 = ?",
+                  "answers": [
+                    {
+                      "id": 1,
+                      "answer_text": "4",
+                      "reason": "Basic math",
+                      "correct": true
+                    },
+                    { "id": 2, "answer_text": "5", "reason": "", "correct": false }
+                  ]
+                }
+              ],
+              "updated_at": "tháng 12 năm 2026"
+            }
+          ]
+        }
+      ],
+      "user": null,
+      "learning": true,
+      "breadcrumb": "Dev-Web-Java",
+      "reason": ""
+    },
+    "section_id": 1,
+    "curriculum_id": 1,
+    "second_watched": 0,
+    "type": "lecture"
+  }
+}
+```
+
+- `course` is a [CourseDetail](#coursedetail) with sections, `learning: true` and `user: null`.
+- `section_id`, `curriculum_id` and `type` always point to the first item of the first section.
+- Saved progress is not returned: `second_watched` and `watching_second` are 0, and `finished` is `false`.
+
+**Errors:** `course_not_found`. A course without sections, or with an empty first section, returns `internal_error`.
+
+### GET `/api/v1/courses/spec`
+
+Advanced filter by field. Prefer `/courses/search`. **Access:** Public
+
+| Query | Type | Required | Notes |
+|---|---|---|---|
+| `course` | string | Yes | Repeatable, combined with AND. Format `<field><operator><value>`, for example `title~Spring` |
+| `page`, `size`, `sort` | | No | Note the names: not `pageNum` and `pageSize` |
+
+Operators: `:` equal, `!` not equal, `>` greater, `<` less, `~` contains (case-sensitive). URL-encode the value.
+
+**Response:** Page of [CourseDetail](#coursedetail) in reduced form. Without `course`, `data` is `null`.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 1,
+        "title": "Spring Boot",
+        "headline": "Build REST APIs",
+        "slug": "Spring-Boot",
+        "objectives": ["Build an API"],
+        "requirements": ["Basic Java"],
+        "target_audiences": ["Backend developers"],
+        "description": "Full description",
+        "level": "Beginner",
+        "image": "https://example.com/image.png",
+        "created_at": "23/12/2026 22:20:51",
+        "updated_at": "23/12/2026 22:20:52",
+        "free": false,
+        "price": 200000,
+        "discounted_price": 0,
+        "status": "PUBLISHED",
+        "category_id": 2,
+        "topic_id": 1,
+        "rating_count": 0,
+        "average_rating": 0.0,
+        "total_lecture_course": 0,
+        "total_duration_course": "",
+        "created_by": "In Structor",
+        "sections": [],
+        "user": null,
+        "learning": false,
+        "breadcrumb": "Dev-Web-Java",
+        "reason": ""
+      }
+    ]
+  }
+}
+```
+
+### GET `/api/v1/admin/courses/paging`
+
+**Access:** Admin (all courses), Instructor (own courses)
+
+**Query:** `pageNum`, `pageSize`, `keyword` (optional, title), `status` (optional, course status)
+
+**Response:** Page of [CourseDetail](#coursedetail) in reduced form
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 1,
+        "title": "Spring Boot",
+        "headline": "Build REST APIs",
+        "slug": "Spring-Boot",
+        "objectives": ["Build an API"],
+        "requirements": ["Basic Java"],
+        "target_audiences": ["Backend developers"],
+        "description": "Full description",
+        "level": "Beginner",
+        "image": "https://example.com/image.png",
+        "created_at": "23/12/2026 22:20:51",
+        "updated_at": "23/12/2026 22:20:52",
+        "free": false,
+        "price": 200000,
+        "discounted_price": 0,
+        "status": "PUBLISHED",
+        "category_id": 2,
+        "topic_id": 1,
+        "rating_count": 0,
+        "average_rating": 0.0,
+        "total_lecture_course": 0,
+        "total_duration_course": "",
+        "created_by": "In Structor",
+        "sections": [],
+        "user": null,
+        "learning": false,
+        "breadcrumb": "Dev-Web-Java",
+        "reason": ""
+      }
+    ]
+  }
+}
+```
+
+### POST `/api/v1/admin/courses`
+
+Creates a draft. **Access:** Admin, Instructor
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `title` | string | Yes | Not empty (client-side), max 60, unique |
+| `category_id` | integer | Yes | Existing category |
+| `topic_id` | integer | Yes | Existing topic |
+| `free` | boolean | Yes | Must be sent, but is ignored: a new course is always free |
+
+```json
+{ "title": "Spring Boot", "category_id": 2, "topic_id": 1, "free": true }
+```
+
+**Response:** [CourseDetail](#coursedetail) in reduced form, with `status` = `UNPUBLISHED`
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "Spring Boot",
+    "headline": null,
+    "slug": "Spring-Boot",
+    "objectives": null,
+    "requirements": null,
+    "target_audiences": null,
+    "description": null,
+    "level": "",
+    "image": null,
+    "created_at": "23/12/2026 22:20:51",
+    "updated_at": "23/12/2026 22:20:52",
+    "free": true,
+    "price": 0,
+    "discounted_price": 0,
+    "status": "UNPUBLISHED",
+    "category_id": 2,
+    "topic_id": 1,
+    "rating_count": 0,
+    "average_rating": 0.0,
+    "total_lecture_course": 0,
+    "total_duration_course": "",
+    "created_by": "In Structor",
+    "sections": [],
+    "user": null,
+    "learning": false,
+    "breadcrumb": "Dev-Web-Java",
+    "reason": ""
+  }
+}
+```
+
+**Errors:** `course_title_duplicated`, `category_not_found`, `topic_not_found`
+
+Other fields are ignored here. Save them with the update endpoint, and **set `level` as soon as possible**: see [Known issues](#22-known-issues).
+
+### PUT `/api/v1/admin/courses/{id}`
+
+**Access:** Admin, Instructor
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `title` | string | Yes | Not empty (client-side), max 60, unique |
+| `headline` | string | No | |
+| `objectives` | string[] | No | |
+| `requirements` | string[] | No | |
+| `target_audiences` | string[] | No | |
+| `description` | string | No | |
+| `level` | enum | Yes | Course level. Omitting it keeps the current one |
+| `free` | boolean | Yes | |
+| `price` | integer | When `free` is `false` | VND, positive (client-side) |
+| `image` | string | No | Image URL. Send `""` to keep the current one |
+| `category_id` | integer | Yes | Existing category |
+| `topic_id` | integer | Yes | Existing topic |
+
+```json
+{
+  "title": "Spring Boot",
+  "headline": "Build REST APIs",
+  "objectives": ["Build an API"],
+  "requirements": ["Basic Java"],
+  "target_audiences": ["Backend developers"],
+  "description": "Full description",
+  "level": "Beginner",
+  "free": false,
+  "price": 200000,
+  "image": "https://example.com/image.png",
+  "category_id": 2,
+  "topic_id": 1
+}
+```
+
+This is a full update: optional fields that are omitted are cleared, including `image`. The slug does not change.
+
+**Response:** [CourseDetail](#coursedetail) in reduced form. **Every update sets `status` back to `UNPUBLISHED`.**
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "Spring Boot",
+    "headline": "Build REST APIs",
+    "slug": "Spring-Boot",
+    "objectives": ["Build an API"],
+    "requirements": ["Basic Java"],
+    "target_audiences": ["Backend developers"],
+    "description": "Full description",
+    "level": "Beginner",
+    "image": "https://example.com/image.png",
+    "created_at": "23/12/2026 22:20:51",
+    "updated_at": "23/12/2026 22:20:52",
+    "free": false,
+    "price": 200000,
+    "discounted_price": 0,
+    "status": "UNPUBLISHED",
+    "category_id": 2,
+    "topic_id": 1,
+    "rating_count": 0,
+    "average_rating": 0.0,
+    "total_lecture_course": 0,
+    "total_duration_course": "",
+    "created_by": "In Structor",
+    "sections": [],
+    "user": null,
+    "learning": false,
+    "breadcrumb": "Dev-Web-Java",
+    "reason": ""
+  }
+}
+```
+
+**Errors:** `course_not_found`, `course_title_duplicated`, `invalid_enum_value`
+
+### PUT `/api/v1/admin/courses/{id}/status`
+
+**Access:** Admin
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `status` | enum | Yes | Course status |
+| `reason` | string | No | Only stored when `status` is `UNPUBLISHED` |
+
+```json
+{ "status": "UNPUBLISHED", "reason": "Please add a description" }
+```
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `invalid_enum_value`. An unknown id returns `internal_error`.
+
+### DELETE `/api/v1/admin/courses/{id}`
+
+**Access:** Admin, Instructor.
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `course_not_found`, `course_has_sections`. A course that is in a cart, order or enrolment returns `internal_error`.
+
+### GET `/api/v1/admin/courses/promotions/{promotionId}`
+
+Courses that are not in another promotion running now. **Access:** Admin
+
+**Response:** list of courses
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [{"id": 1, "title": "Spring Boot", "assigned": false}]
+}
+```
+
+`assigned` is always `false`, also for courses already in this promotion.
+
+---
+
+## 8. Course content
+
+**Access** for every endpoint in this section: Admin, Instructor
+
+`number` is the sort position and may be a decimal. Within a section, lectures and quizzes share one sequence.
+
+### Sections
+
+#### POST `/api/v1/admin/sections`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `title` | string | Yes | Not empty (client-side) |
+| `number` | number | Yes | |
+| `objective` | string | No | |
+| `course_id` | integer | Yes | Existing course |
+
+```json
+{ "title": "Introduction", "number": 1, "objective": "Understand the basics", "course_id": 1 }
+```
+
+**Response:** [Section](#section) with `curriculums: []`.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "Introduction",
+    "number": 1.0,
+    "objective": "Understand the basics",
+    "curriculums": []
+  }
+}
+```
+
+**Errors:** `course_not_found`
+
+#### GET `/api/v1/admin/sections/{id}`
+
+**Response:** [Section](#section) with all lectures and quizzes.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "Introduction",
+    "number": 1.0,
+    "objective": "Understand the basics",
+    "curriculums": [
+      {
+        "id": 1,
+        "type": "lecture",
+        "title": "What is Spring?",
+        "number": 1.1,
+        "video_id": "https://example.com/video.mp4",
+        "lecture_details": "Lecture text",
+        "duration": 125.0,
+        "formatted_duration": "02:05",
+        "finished": false,
+        "watching_second": 0,
+        "updated_at": "tháng 12 năm 2026"
+      },
+      {
+        "id": 1,
+        "type": "quiz",
+        "title": "Check your knowledge",
+        "number": 1.2,
+        "description": "Short quiz",
+        "finished": false,
+        "questions": [
+          {
+            "id": 1,
+            "title": "2 + 2 = ?",
+            "answers": [
+              { "id": 1, "answer_text": "4", "reason": "Basic math", "correct": true },
+              { "id": 2, "answer_text": "5", "reason": "", "correct": false }
+            ]
+          }
+        ],
+        "updated_at": "tháng 12 năm 2026"
+      }
+    ]
+  }
+}
+```
+
+**Errors:** `section_not_found`
+
+#### PUT `/api/v1/admin/sections/{id}`
+
+**Request:** same as create. `course_id` must be the section's current course.
+
+**Response:** [Section](#section). `curriculums` is always `[]` here, so do not overwrite the list you have.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "Introduction",
+    "number": 1.0,
+    "objective": "Understand the basics",
+    "curriculums": []
+  }
+}
+```
+
+**Errors:** `section_not_found`, `bad_request` (wrong `course_id`; see also [Known issues](#22-known-issues))
+
+#### DELETE `/api/v1/admin/sections/{id}`
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `section_not_found`, `bad_request` (the section still has lectures or quizzes)
+
+### Lectures
+
+#### POST `/api/v1/admin/lectures`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `title` | string | Yes | Not empty (client-side), max 80 |
+| `number` | number | Yes | |
+| `duration` | integer | Yes | Must be sent, but is not saved on create. Send `0` |
+| `section_id` | integer | Yes | Existing section |
+
+```json
+{ "title": "What is Spring?", "number": 1.1, "duration": 0, "section_id": 1 }
+```
+
+Only `title`, `number` and `section_id` are saved. Add the video and text with the update endpoint.
+
+**Response:** [Lecture](#lecture).
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "type": "lecture",
+    "title": "What is Spring?",
+    "number": 1.1,
+    "video_id": null,
+    "lecture_details": null,
+    "duration": 0.0,
+    "formatted_duration": "",
+    "finished": false,
+    "watching_second": 0,
+    "updated_at": "tháng 12 năm 2026"
+  }
+}
+```
+
+**Errors:** `section_not_found`
+
+#### PUT `/api/v1/admin/lectures/{id}`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `title` | string | Yes | Not empty (client-side), max 80 |
+| `number` | number | Yes | |
+| `video` | string | No | Video URL. Returned as `video_id` |
+| `duration` | integer | Yes | Seconds, 0 or more (client-side) |
+| `lecture_details` | string | No | Max 255 |
+| `section_id` | integer | Yes | Must be the lecture's current section |
+
+```json
+{
+  "title": "What is Spring?",
+  "number": 1.1,
+  "video": "https://example.com/video.mp4",
+  "duration": 125,
+  "lecture_details": "Lecture text",
+  "section_id": 1
+}
+```
+
+This is a full update: omitting `video` or `lecture_details` clears it.
+
+**Response:** [Lecture](#lecture).
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "type": "lecture",
+    "title": "What is Spring?",
+    "number": 1.1,
+    "video_id": "https://example.com/video.mp4",
+    "lecture_details": "Lecture text",
+    "duration": 125.0,
+    "formatted_duration": "",
+    "finished": false,
+    "watching_second": 0,
+    "updated_at": "tháng 12 năm 2026"
+  }
+}
+```
+
+**Errors:** `lecture_not_found`, `lecture_section_mismatch`
+
+#### DELETE `/api/v1/admin/lectures/{id}`
+
+**Response:** No content, also when the id does not exist
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+### Quizzes
+
+#### POST `/api/v1/admin/quizzes`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `title` | string | Yes | Not empty (client-side) |
+| `number` | number | Yes | |
+| `description` | string | No | |
+| `section_id` | integer | Yes | Existing section |
+
+```json
+{ "title": "Check your knowledge", "number": 1.2, "description": "Short quiz", "section_id": 1 }
+```
+
+**Response:** [Quiz](#quiz).
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "type": "quiz",
+    "title": "Check your knowledge",
+    "number": 1.2,
+    "description": "Short quiz",
+    "finished": false,
+    "questions": [],
+    "updated_at": "tháng 12 năm 2026"
+  }
+}
+```
+
+**Errors:** `lecture_not_found` (this means the section was not found)
+
+#### PUT `/api/v1/admin/quizzes/{id}`
+
+**Request:** same as create. `section_id` must be the quiz's current section.
+
+**Response:** [Quiz](#quiz). `questions` is always `[]` here, so do not overwrite the list you have.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "type": "quiz",
+    "title": "Check your knowledge",
+    "number": 1.2,
+    "description": "Short quiz",
+    "finished": false,
+    "questions": [],
+    "updated_at": "tháng 12 năm 2026"
+  }
+}
+```
+
+**Errors:** `lecture_not_found` (this means the quiz was not found), `lecture_section_mismatch`
+
+#### DELETE `/api/v1/admin/quizzes/{id}`
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `lecture_not_found` (quiz not found), `bad_request` (the quiz still has questions)
+
+There is no endpoint to delete a question or an answer, so a quiz with questions cannot be deleted.
+
+### Questions
+
+#### POST `/api/v1/admin/questions`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `title` | string | Yes | Not empty (client-side) |
+| `quiz_id` | integer | Yes | Existing quiz |
+| `answers` | object[] | Yes | May be `[]`, but not missing |
+| `answers[].answer_text` | string | Yes | Not empty (client-side) |
+| `answers[].reason` | string | No | Explanation shown to the student |
+| `answers[].correct` | boolean | Yes | At least one `true` (client-side) |
+
+```json
+{
+  "title": "2 + 2 = ?",
+  "quiz_id": 1,
+  "answers": [
+    { "answer_text": "4", "reason": "Basic math", "correct": true },
+    { "answer_text": "5", "reason": "", "correct": false }
+  ]
+}
+```
+
+**Response:** [Question](#question).
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "2 + 2 = ?",
+    "answers": [
+      { "id": 1, "answer_text": "4", "reason": "Basic math", "correct": true },
+      { "id": 2, "answer_text": "5", "reason": "", "correct": false }
+    ]
+  }
+}
+```
+
+**Errors:** `quiz_not_found`
+
+If `answers` is missing, the call returns `internal_error` but the question is still created.
+
+#### GET `/api/v1/admin/questions/{id}`
+
+**Response:** [Question](#question).
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "2 + 2 = ?",
+    "answers": [
+      { "id": 1, "answer_text": "4", "reason": "Basic math", "correct": true },
+      { "id": 2, "answer_text": "5", "reason": "", "correct": false }
+    ]
+  }
+}
+```
+
+**Errors:** `question_not_found`
+
+#### PUT `/api/v1/admin/questions/{id}`
+
+**Request:** same as create, plus `answers[].id`:
+
+- With `id`: updates that answer.
+- Without `id`: adds a new answer. It is always saved with `correct: false`; send a second update with its new `id` to mark it correct.
+- Answers left out are kept, not deleted.
+
+**Response:** [Question](#question), containing only the answers that were sent
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "2 + 2 = ?",
+    "answers": [
+      { "id": 1, "answer_text": "4", "reason": "Basic math", "correct": true },
+      { "id": 2, "answer_text": "5", "reason": "", "correct": false }
+    ]
+  }
+}
+```
+
+**Errors:** `question_not_found`, `bad_request` (wrong `quiz_id`; see also [Known issues](#22-known-issues))
+
+---
+
+## 9. Cart
+
+**Access** for every endpoint in this section: Student
+
+**CartItem** (object inside `data`)
+
+```json
+{
+  "id": 1,
+  "course": {
+    "id": 1,
+    "title": "Spring Boot",
+    "headline": "Build REST APIs",
+    "level": "Beginner",
+    "slug": "Spring-Boot",
+    "total_duration_course": "2 phút 5 giây",
+    "total_lectures": 2,
+    "average_rating": 0.0,
+    "rating_count": 0,
+    "image": "https://example.com/image.png",
+    "price": 200000,
+    "discounted_price": 200000,
+    "free": false,
+    "created_by": "In Structor"
+  },
+  "buy_later": false
+}
+```
+
+`course` is a [CourseCard](#coursecard).
+
+### GET `/api/v1/carts`
+
+**Response:** list of CartItem, including the "buy later" ones
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "course": {
+        "id": 1,
+        "title": "Spring Boot",
+        "headline": "Build REST APIs",
+        "level": "Beginner",
+        "slug": "Spring-Boot",
+        "total_duration_course": "2 phút 5 giây",
+        "total_lectures": 2,
+        "average_rating": 0.0,
+        "rating_count": 0,
+        "image": "https://example.com/image.png",
+        "price": 200000,
+        "discounted_price": 200000,
+        "free": false,
+        "created_by": "In Structor"
+      },
+      "buy_later": false
+    }
+  ]
+}
+```
+
+### POST `/api/v1/carts/add-to-cart/course/{courseId}`
+
+No body.
+
+**Response:** CartItem. Adding a course twice returns the existing item.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "course": {
+      "id": 1,
+      "title": "Spring Boot",
+      "headline": "Build REST APIs",
+      "level": "Beginner",
+      "slug": "Spring-Boot",
+      "total_duration_course": "2 phút 5 giây",
+      "total_lectures": 2,
+      "average_rating": 0.0,
+      "rating_count": 0,
+      "image": "https://example.com/image.png",
+      "price": 200000,
+      "discounted_price": 200000,
+      "free": false,
+      "created_by": "In Structor"
+    },
+    "buy_later": false
+  }
+}
+```
+
+**Errors:** an unknown course returns `internal_error`
+
+### PUT `/api/v1/carts/{cartId}`
+
+Switches `buy_later` between `true` and `false`. No body.
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `cart_not_found`, `unauthorized` (another student's item)
+
+### DELETE `/api/v1/carts/{cartId}`
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `cart_not_found`, `unauthorized` (another student's item)
+
+---
+
+## 10. Coupons
+
+**Coupon** (object inside `data`)
+
+```json
+{
+  "id": 1,
+  "code": "SAVE20",
+  "discount_percent": 20,
+  "start_time": "01/01/2026 00:00:00",
+  "end_time": "31/12/2027 23:59:59"
+}
+```
+
+### GET `/api/v1/coupons/code/{code}`
+
+Checks a coupon before ordering. **Access:** Public
+
+**Response:** Coupon.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "code": "SAVE20",
+    "discount_percent": 20,
+    "start_time": "01/01/2026 00:00:00",
+    "end_time": "31/12/2027 23:59:59"
+  }
+}
+```
+
+**Errors:** `coupon_not_found`, `coupon_expired` (expired or not started yet)
+
+### GET `/api/v1/admin/coupons/paging`
+
+**Access:** Admin. **Query:** `pageNum`, `pageSize`.
+
+**Response:** Page of Coupon
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 1,
+        "code": "SAVE20",
+        "discount_percent": 20,
+        "start_time": "01/01/2026 00:00:00",
+        "end_time": "31/12/2027 23:59:59"
+      }
+    ]
+  }
+}
+```
+
+### POST `/api/v1/admin/coupons`
+
+**Access:** Admin
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `code` | string | Yes | Not empty (client-side), unique |
+| `discount_percent` | integer | Yes | 1 to 100 (client-side) |
+| `start_time` | string | Yes | `yyyy-MM-dd HH:mm:ss` |
+| `end_time` | string | Yes | `yyyy-MM-dd HH:mm:ss`, not before `start_time` |
+
+```json
+{
+  "code": "SAVE20",
+  "discount_percent": 20,
+  "start_time": "2026-01-01 00:00:00",
+  "end_time": "2027-12-31 23:59:59"
+}
+```
+
+**Response:** Coupon
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "code": "SAVE20",
+    "discount_percent": 20,
+    "start_time": "01/01/2026 00:00:00",
+    "end_time": "31/12/2027 23:59:59"
+  }
+}
+```
+
+**Errors:** `coupon_code_duplicated`, `coupon_invalid_date_range`. A wrong date format returns `internal_error`.
+
+### PUT `/api/v1/admin/coupons/{couponId}`
+
+**Access:** Admin. **Request:** same as create. The date range is not checked on update, so check it in the UI.
+
+**Response:** Coupon.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "code": "SAVE20",
+    "discount_percent": 20,
+    "start_time": "01/01/2026 00:00:00",
+    "end_time": "31/12/2027 23:59:59"
+  }
+}
+```
+
+**Errors:** `coupon_not_found`, `coupon_code_duplicated`
+
+### DELETE `/api/v1/admin/coupons/{id}`
+
+**Access:** Admin.
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `coupon_not_found`, `coupon_has_orders`
+
+---
+
+## 11. Promotions
+
+**Access** for every endpoint in this section: Admin
+
+**Promotion** (object inside `data`)
+
+```json
+{
+  "id": 1,
+  "name": "New Year Sale",
+  "discount_percent": 10,
+  "start_time": "01/01/2026 00:00:00",
+  "end_time": "31/01/2026 23:59:59"
+}
+```
+
+Promotions do not change course or order prices yet. See [Known issues](#22-known-issues).
+
+### GET `/api/v1/admin/promotions/paging`
+
+**Query:** `pageNum`, `pageSize`.
+
+**Response:** Page of Promotion
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 1,
+        "name": "New Year Sale",
+        "discount_percent": 10,
+        "start_time": "01/01/2026 00:00:00",
+        "end_time": "31/01/2026 23:59:59"
+      }
+    ]
+  }
+}
+```
+
+### POST `/api/v1/admin/promotions`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `name` | string | Yes | Not empty (client-side) |
+| `discount_percent` | integer | Yes | 1 to 100 (client-side) |
+| `start_time` | string | Yes | `yyyy-MM-dd HH:mm:ss` |
+| `end_time` | string | Yes | `yyyy-MM-dd HH:mm:ss`, not before `start_time` |
+
+```json
+{
+  "name": "New Year Sale",
+  "discount_percent": 10,
+  "start_time": "2026-01-01 00:00:00",
+  "end_time": "2026-01-31 23:59:59"
+}
+```
+
+**Response:** Promotion.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "name": "New Year Sale",
+    "discount_percent": 10,
+    "start_time": "01/01/2026 00:00:00",
+    "end_time": "31/01/2026 23:59:59"
+  }
+}
+```
+
+**Errors:** `promotion_invalid_date_range`. A wrong date format returns `internal_error`.
+
+### PUT `/api/v1/admin/promotions/{promotionId}`
+
+**Request:** same as create.
+
+**Response:** Promotion
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "name": "New Year Sale",
+    "discount_percent": 10,
+    "start_time": "01/01/2026 00:00:00",
+    "end_time": "31/01/2026 23:59:59"
+  }
+}
+```
+
+**Errors:** `promotion_not_found`, `promotion_invalid_date_range`
+
+### DELETE `/api/v1/admin/promotions/{promotionId}`
+
+**Not usable now:** always returns `internal_error`. See [Known issues](#22-known-issues).
+
+### POST `/api/v1/admin/add/course/{courseId}/to/promotion/{promotionId}`
+
+No body.
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `promotion_not_found`, `course_not_found`, `promotion_conflict` (already in this promotion, or in one that overlaps in time)
+
+### DELETE `/api/v1/admin/remove/course/{courseId}/from/promotion/{promotionId}`
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `promotion_not_found`, `course_not_found`
+
+---
+
+## 12. Orders
+
+**Order** (object inside `data`)
+
+```json
+{
+  "id": 1,
+  "student": "student@example.com",
+  "coupon": "SAVE20",
+  "created_at": "23/12/2026 22:21:37",
+  "status": "PENDING",
+  "order_details": [
+    {
+      "id": 1,
+      "course": {
+        "id": 1,
+        "title": "Spring Boot",
+        "headline": "Build REST APIs",
+        "description": "Full description",
+        "level": "Beginner",
+        "image": "https://example.com/image.png"
+      },
+      "price": 200000
+    }
+  ],
+  "total_price": 160000
+}
+```
+
+- `course` is a [CourseBrief](#coursebrief).
+- `coupon` is the text `"No coupon"` when none was used.
+- `total_price` is after the coupon discount.
+
+### POST `/api/v1/orders`
+
+**Access:** Student
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `coupon_code` | string | No | Valid, active coupon. Omit it or send `null` when unused: `""` fails |
+| `order_details` | object[] | Yes | At least one item (client-side) |
+| `order_details[].course_id` | integer | Yes | Existing course |
+
+```json
+{ "coupon_code": "SAVE20", "order_details": [{ "course_id": 1 }] }
+```
+
+**Response:** the new order id. The server sets the prices.
+
+```json
+{ "status": "200", "message": "success", "data": 1 }
+```
+
+**Errors:** `coupon_not_found`, `coupon_expired`, `course_not_found`
+
+Creating an order removes **all** cart items that are not "buy later", also those not in the order.
+
+### GET `/api/v1/orders/user`
+
+Orders of the logged-in student, newest first. **Access:** Student.
+
+**Response:** list of Order
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "student": "student@example.com",
+      "coupon": "SAVE20",
+      "created_at": "23/12/2026 22:21:37",
+      "status": "PENDING",
+      "order_details": [
+        {
+          "id": 1,
+          "course": {
+            "id": 1,
+            "title": "Spring Boot",
+            "headline": "Build REST APIs",
+            "description": "Full description",
+            "level": "Beginner",
+            "image": "https://example.com/image.png"
+          },
+          "price": 200000
+        }
+      ],
+      "total_price": 160000
+    }
+  ]
+}
+```
+
+### GET `/api/v1/orders/user/status/{status}`
+
+**Access:** Student. **Path:** `status` = order status.
+
+**Response:** list of Order
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "student": "student@example.com",
+      "coupon": "SAVE20",
+      "created_at": "23/12/2026 22:21:37",
+      "status": "PENDING",
+      "order_details": [
+        {
+          "id": 1,
+          "course": {
+            "id": 1,
+            "title": "Spring Boot",
+            "headline": "Build REST APIs",
+            "description": "Full description",
+            "level": "Beginner",
+            "image": "https://example.com/image.png"
+          },
+          "price": 200000
+        }
+      ],
+      "total_price": 160000
+    }
+  ]
+}
+```
+
+### GET `/api/v1/orders/beseller-courses`
+
+Best-selling courses. The path is spelled `beseller`. **Access:** Public
+
+**Response:** list of up to 15 [CourseCard](#coursecard)
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "title": "Spring Boot",
+      "headline": "Build REST APIs",
+      "level": "Beginner",
+      "slug": "Spring-Boot",
+      "total_duration_course": "2 phút 5 giây",
+      "total_lectures": 2,
+      "average_rating": 0.0,
+      "rating_count": 0,
+      "image": "https://example.com/image.png",
+      "price": 200000,
+      "discounted_price": 200000,
+      "free": false,
+      "created_by": "In Structor"
+    }
+  ]
+}
+```
+
+### GET `/api/v1/admin/orders/paging`
+
+**Access:** Admin
+
+| Query | Type | Required | Notes |
+|---|---|---|---|
+| `pageNum`, `pageSize` | integer | No | |
+| `date` | string | No | Order date, `yyyy-MM-dd` |
+| `status` | enum | No | Only works together with `date` |
+| `orderId` | integer | No | Only works together with `date` |
+
+**Response:** Page of Order
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 1,
+        "student": "student@example.com",
+        "coupon": "SAVE20",
+        "created_at": "23/12/2026 22:21:37",
+        "status": "PENDING",
+        "order_details": [
+          {
+            "id": 1,
+            "course": {
+              "id": 1,
+              "title": "Spring Boot",
+              "headline": "Build REST APIs",
+              "description": "Full description",
+              "level": "Beginner",
+              "image": "https://example.com/image.png"
+            },
+            "price": 200000
+          }
+        ],
+        "total_price": 160000
+      }
+    ]
+  }
+}
+```
+
+`status` or `orderId` without `date` returns `internal_error`. See [Known issues](#22-known-issues).
+
+### PUT `/api/v1/admin/orders/{orderId}/status`
+
+**Access:** Admin
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `status` | enum | Yes | Order status |
+| `reason` | string | No | Only stored when `status` is `FAILURE` |
+
+```json
+{ "status": "FAILURE", "reason": "Cancelled by customer" }
+```
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `invalid_enum_value`. An unknown id returns `internal_error`.
+
+Setting `SUCCESS` here does not enrol the student. Only a completed payment does.
+
+---
+
+## 13. Payments (VNPay)
+
+**Access** for both endpoints: Student
+
+**Flow**
+
+1. `POST /orders` returns the order id.
+2. `POST /payments/vn-pay` returns `payment_url`. Send the user there; it expires after 15 minutes.
+3. VNPay sends the user back to the return page configured on the server, with `vnp_*` query parameters.
+4. That page passes **all** the parameters, unchanged, to `GET /payments/vn-pay-callback`.
+5. On success, the order becomes `SUCCESS` and the student is enrolled. This happens in the background, so allow a short delay before reloading.
+
+For free courses, use `POST /learning-course` instead of an order.
+
+### POST `/api/v1/payments/vn-pay`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `order_id` | integer | Yes | Not null. An unpaid order of the logged-in student |
+| `bank_code` | string | No | VNPay bank code, for example `NCB`. Omit to let the user choose |
+
+```json
+{ "order_id": 1, "bank_code": "NCB" }
+```
+
+**Response:** the payment URL
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "code": "ok",
+    "message": "success",
+    "payment_url": "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=16000000&..."
+  }
+}
+```
+
+**Errors:** `bad_request`, `payment_not_found`, `payment_already_processed` (paid or failed). After a failed payment, create a new order.
+
+### GET `/api/v1/payments/vn-pay-callback`
+
+**Query:** every `vnp_*` parameter received from VNPay. Changing or dropping one breaks the signature.
+
+**Response:** payment succeeded. Repeating the call is safe.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": { "code": "00", "message": "Success", "payment_url": "" }
+}
+```
+
+**Errors:** `payment_failed` (the user cancelled or the payment was refused), `payment_invalid` (wrong signature, amount or transaction)
+
+`GET /api/v1/payments/vn-pay-ipn` is called by VNPay's servers. Clients must not use it.
+
+---
+
+## 14. Learning progress
+
+**Access** for every endpoint in this section: Student
+
+### GET `/api/v1/learning-course/student`
+
+Enrolled courses.
+
+**Response:** list of enrolled courses
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "review": {
+        "id": 1,
+        "content": "Great course",
+        "rating_star": 4,
+        "status": "PUBLISHED",
+        "updated_at": "23/12/2026 22:21:41",
+        "reason": ""
+      },
+      "course": {
+        "id": 1,
+        "title": "Spring Boot",
+        "headline": "Build REST APIs",
+        "level": "Beginner",
+        "slug": "Spring-Boot",
+        "total_duration_course": "2 phút 5 giây",
+        "total_lectures": 2,
+        "average_rating": 0.0,
+        "rating_count": 0,
+        "image": "https://example.com/image.png",
+        "price": 200000,
+        "discounted_price": 200000,
+        "free": false,
+        "created_by": "In Structor"
+      },
+      "percent_finished": 50
+    }
+  ]
+}
+```
+
+- `course` is a [CourseCard](#coursecard).
+- `review` is the student's own review, or `null`.
+- `percent_finished` is 0 to 100.
+
+### POST `/api/v1/learning-course`
+
+Enrols in a **free** course. **Query:** `courseId` (required). No body.
+
+**Response:** No content, also when already enrolled
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `course_not_found`, `course_not_free`
+
+### POST `/api/v1/learning-lectures`
+
+Creates or updates progress on a lecture.
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `lecture_id` | integer | Yes | Existing lecture |
+| `watching_second` | integer | Yes | Current position in seconds, 0 or more (client-side) |
+| `finished` | boolean | Yes | Overwrites the saved value, so keep sending `true` once finished |
+
+```json
+{ "lecture_id": 1, "watching_second": 20, "finished": false }
+```
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `lecture_not_found`
+
+### POST `/api/v1/learning-quizzes`
+
+Creates or updates progress on a quiz. The client checks the answers.
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `quiz_id` | integer | Yes | Existing quiz |
+| `finished` | boolean | Yes | Overwrites the saved value |
+
+```json
+{ "quiz_id": 1, "finished": true }
+```
+
+**Response:** No content. An unknown quiz returns `internal_error`.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+---
+
+## 15. Notes
+
+**Access** for every endpoint in this section: Student
+
+**Note** (object inside `data`)
+
+```json
+{ "id": 1, "content": "Remember this", "second": "12", "lecture_id": 1 }
+```
+
+`second` is the video position. It is a **number in requests but a string in responses**.
+
+### GET `/api/v1/notes/section/{sectionId}`
+
+**Response:** list of the student's Notes in the section
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [{"id": 1, "content": "Remember this", "second": "12", "lecture_id": 1}]
+}
+```
+
+### GET `/api/v1/notes/course/{courseId}`
+
+**Response:** list of the student's Notes in the course
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [{"id": 1, "content": "Remember this", "second": "12", "lecture_id": 1}]
+}
+```
+
+### POST `/api/v1/notes`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `content` | string | Yes | Not empty (client-side), max 500 |
+| `second` | integer | Yes | 0 or more (client-side) |
+| `lecture_id` | integer | Yes | Existing lecture |
+
+```json
+{ "content": "Remember this", "second": 12, "lecture_id": 1 }
+```
+
+**Response:** Note.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": { "id": 1, "content": "Remember this", "second": "12", "lecture_id": 1 }
+}
+```
+
+**Errors:** `lecture_not_found`
+
+### PUT `/api/v1/notes`
+
+The id goes in the body, not in the path. The lecture cannot be changed.
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `id` | integer | Yes | Existing note |
+| `content` | string | Yes | Not empty (client-side), max 500 |
+| `second` | integer | Yes | 0 or more (client-side) |
+
+```json
+{ "id": 1, "content": "Updated note", "second": 13 }
+```
+
+**Response:** Note.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": { "id": 1, "content": "Updated note", "second": "13", "lecture_id": 1 }
+}
+```
+
+**Errors:** `note_not_found`, `unauthorized` (another student's note)
+
+### DELETE `/api/v1/notes/{id}`
+
+**Response:** No content, also when the id does not exist.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `unauthorized` (another student's note)
+
+---
+
+## 16. Reviews
+
+**Review** (object inside `data`)
+
+```json
+{
+  "id": 1,
+  "content": "Great course",
+  "rating_star": 4,
+  "student": {
+    "id": 1,
+    "first_name": "An",
+    "last_name": "Tran",
+    "email": "student@example.com",
+    "photo": "",
+    "role": "ROLE_STUDENT"
+  },
+  "created_at": "23/12/2026 22:21:41",
+  "updated_at": "23/12/2026 22:21:41",
+  "status": "UNDER_REVIEW",
+  "reason": ""
+}
+```
+
+`student` is a [UserSummary](#usersummary). `reason` is why an admin refused the review.
+
+### GET `/api/v1/reviews/search/{courseId}`
+
+**Access:** Public
+
+| Query | Type | Required | Notes |
+|---|---|---|---|
+| `pageNum` | integer | No | Default `0` |
+| `pageSize` | integer | No | Default `4` |
+| `ratingStar` | integer | No | 1 to 5, exact match |
+| `sortDir` | string | No | By creation date. `desc` (default) or `asc` |
+
+**Response:** a page of Review with the rating distribution
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 4,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 1,
+        "content": "Great course",
+        "rating_star": 4,
+        "student": {
+          "id": 1,
+          "first_name": "An",
+          "last_name": "Tran",
+          "email": "student@example.com",
+          "photo": "",
+          "role": "ROLE_STUDENT"
+        },
+        "created_at": "23/12/2026 22:21:41",
+        "updated_at": "23/12/2026 22:21:41",
+        "status": "PUBLISHED",
+        "reason": ""
+      }
+    ],
+    "percent_five_star": 0,
+    "percent_four_star": 100,
+    "percent_three_star": 0,
+    "percent_two_star": 0,
+    "percent_one_star": 0
+  }
+}
+```
+
+Without `ratingStar`, only `PUBLISHED` reviews are returned. With `ratingStar`, reviews of every status are returned, so filter on `status`. The percentages count reviews of every status.
+
+### POST `/api/v1/reviews`
+
+**Access:** Student
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `course_id` | integer | Yes | Existing course |
+| `content` | string | No | Max 255 |
+| `rating_star` | integer | Yes | Not null. 1 to 5 (client-side) |
+
+```json
+{ "course_id": 1, "content": "Great course", "rating_star": 5 }
+```
+
+**Response:** Review, with `status` = `UNDER_REVIEW`
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "content": "Great course",
+    "rating_star": 5,
+    "student": {
+      "id": 1,
+      "first_name": "An",
+      "last_name": "Tran",
+      "email": "student@example.com",
+      "photo": "",
+      "role": "ROLE_STUDENT"
+    },
+    "created_at": "23/12/2026 22:21:41",
+    "updated_at": "23/12/2026 22:21:41",
+    "status": "UNDER_REVIEW",
+    "reason": ""
+  }
+}
+```
+
+**Errors:** `bad_request`. An unknown course, or a caller who is not a student, returns `internal_error`.
+
+The server does not prevent a second review of the same course. Check `review` in `GET /learning-course/student` first, and update it if it exists.
+
+### PUT `/api/v1/reviews/{id}`
+
+**Access:** Student, own review only
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `content` | string | No | Max 255. Omitting it clears the text |
+| `rating_star` | integer | Yes | Not null. 1 to 5 (client-side) |
+
+```json
+{ "content": "Great course", "rating_star": 4 }
+```
+
+**Response:** Review. The status does not change: call the status endpoint to send it for review again.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "content": "Great course",
+    "rating_star": 4,
+    "student": {
+      "id": 1,
+      "first_name": "An",
+      "last_name": "Tran",
+      "email": "student@example.com",
+      "photo": "",
+      "role": "ROLE_STUDENT"
+    },
+    "created_at": "23/12/2026 22:21:41",
+    "updated_at": "23/12/2026 22:21:41",
+    "status": "UNDER_REVIEW",
+    "reason": ""
+  }
+}
+```
+
+**Errors:** `bad_request`, `unauthorized` (another student's review). An unknown id returns `internal_error`.
+
+### PUT `/api/v1/admin/reviews/{id}/status`
+
+**Access:** Admin (any status), Student (own review, only to `UNDER_REVIEW`)
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `status` | enum | Yes | Review status |
+| `reason` | string | No | Only stored when `status` is `UNPUBLISHED` |
+
+```json
+{ "status": "UNPUBLISHED", "reason": "Inappropriate language" }
+```
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `review_not_found`, `unauthorized`, `invalid_enum_value`
+
+### GET `/api/v1/admin/reviews/paging`
+
+**Not usable now:** always returns `internal_error`. See [Known issues](#22-known-issues). The intended contract is:
+
+**Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional, content), `status` (optional)
+
+**Response:** Page of reviews
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "id": 1,
+        "content": "Great course",
+        "rating_star": 4,
+        "student": {
+          "id": 1,
+          "first_name": "An",
+          "last_name": "Tran",
+          "email": "student@example.com",
+          "photo": "",
+          "role": "ROLE_STUDENT"
+        },
+        "course": {
+          "id": 1,
+          "title": "Spring Boot",
+          "headline": "Build REST APIs",
+          "description": "Full description",
+          "level": "Beginner",
+          "image": "https://example.com/image.png"
+        },
+        "created_at": "23/12/2026 22:21:41",
+        "updated_at": "23/12/2026 22:21:41",
+        "status": "UNDER_REVIEW"
+      }
+    ]
+  }
+}
+```
+
+`student` is a [UserSummary](#usersummary) and `course` a [CourseBrief](#coursebrief).
+
+---
+
+## 17. Lecture Q&A
+
+Reading needs any logged-in user. Students ask questions and answer with `student-answer`. Admins and instructors answer with `user-answer`. Using the wrong one for your role returns `internal_error`.
+
+**LectureQuestion** (object inside `data`)
+
+```json
+{
+  "id": 1,
+  "title": "How does injection work?",
+  "description": "I do not understand 02:10",
+  "student": {
+    "id": 1,
+    "first_name": "An",
+    "last_name": "Tran",
+    "email": "student@example.com",
+    "photo": "",
+    "role": "ROLE_STUDENT"
+  },
+  "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
+  "created_at": "23/12/2026 22:21:41",
+  "updated_at": "23/12/2026 22:21:41",
+  "answers": [
+    {
+      "id": 1,
+      "content": "See the next lecture",
+      "created_at": "23/12/2026 22:21:41",
+      "updated_at": "23/12/2026 22:21:41",
+      "user": {
+        "id": 1,
+        "first_name": "An",
+        "last_name": "Tran",
+        "email": "student@example.com",
+        "photo": "",
+        "role": "ROLE_STUDENT"
+      }
+    },
+    {
+      "id": 1,
+      "content": "You can use constructor injection",
+      "created_at": "23/12/2026 22:21:41",
+      "updated_at": "23/12/2026 22:21:41",
+      "user": {
+        "id": 2,
+        "first_name": "In",
+        "last_name": "Structor",
+        "email": "instructor@example.com",
+        "photo": "",
+        "role": "ROLE_INSTRUCTOR"
+      }
+    }
+  ]
+}
+```
+
+`student` is a [UserSummary](#usersummary). `answers` is a list of Answer and is only present in the GET endpoints.
+
+**Answer** (object inside `data`)
+
+```json
+{
+  "id": 1,
+  "content": "See the next lecture",
+  "created_at": "23/12/2026 22:21:41",
+  "updated_at": "23/12/2026 22:21:41",
+  "user": {
+    "id": 1,
+    "first_name": "An",
+    "last_name": "Tran",
+    "email": "student@example.com",
+    "photo": "",
+    "role": "ROLE_STUDENT"
+  }
+}
+```
+
+`user` is a [UserSummary](#usersummary). In `answers`, a student answer and an instructor answer can have the same `id`. Use `user.role` to tell them apart and to choose the right update or delete endpoint.
+
+### GET `/api/v1/question-lecture/lectures/{lectureId}`
+
+### GET `/api/v1/question-lecture/section/{sectionId}`
+
+### GET `/api/v1/question-lecture/course/{courseId}`
+
+**Access:** Any user.
+
+**Response:** list of LectureQuestion with answers
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "title": "How does injection work?",
+      "description": "I do not understand 02:10",
+      "student": {
+        "id": 1,
+        "first_name": "An",
+        "last_name": "Tran",
+        "email": "student@example.com",
+        "photo": "",
+        "role": "ROLE_STUDENT"
+      },
+      "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
+      "created_at": "23/12/2026 22:21:41",
+      "updated_at": "23/12/2026 22:21:41",
+      "answers": [
+        {
+          "id": 1,
+          "content": "See the next lecture",
+          "created_at": "23/12/2026 22:21:41",
+          "updated_at": "23/12/2026 22:21:41",
+          "user": {
+            "id": 1,
+            "first_name": "An",
+            "last_name": "Tran",
+            "email": "student@example.com",
+            "photo": "",
+            "role": "ROLE_STUDENT"
+          }
+        },
+        {
+          "id": 1,
+          "content": "You can use constructor injection",
+          "created_at": "23/12/2026 22:21:41",
+          "updated_at": "23/12/2026 22:21:41",
+          "user": {
+            "id": 2,
+            "first_name": "In",
+            "last_name": "Structor",
+            "email": "instructor@example.com",
+            "photo": "",
+            "role": "ROLE_INSTRUCTOR"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+### POST `/api/v1/question-lecture`
+
+**Access:** Student
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `title` | string | Yes | Not empty (client-side) |
+| `description` | string | No | |
+| `lecture_id` | integer | Yes | Existing lecture |
+
+```json
+{ "title": "How does injection work?", "description": "I do not understand 02:10", "lecture_id": 1 }
+```
+
+**Response:** LectureQuestion without `answers`. An unknown lecture returns `internal_error`.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "How does injection work?",
+    "description": "I do not understand 02:10",
+    "student": {
+      "id": 1,
+      "first_name": "An",
+      "last_name": "Tran",
+      "email": "student@example.com",
+      "photo": "",
+      "role": "ROLE_STUDENT"
+    },
+    "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
+    "created_at": "23/12/2026 22:21:41",
+    "updated_at": "23/12/2026 22:21:41"
+  }
+}
+```
+
+### PUT `/api/v1/question-lecture/{id}`
+
+**Access:** Student, own question only. **Request:** `title` and `description` as above. The lecture cannot be changed.
+
+**Response:** LectureQuestion without `answers`. An unknown id returns `internal_error`.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "How does injection work?",
+    "description": "I do not understand 02:10",
+    "student": {
+      "id": 1,
+      "first_name": "An",
+      "last_name": "Tran",
+      "email": "student@example.com",
+      "photo": "",
+      "role": "ROLE_STUDENT"
+    },
+    "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
+    "created_at": "23/12/2026 22:21:41",
+    "updated_at": "23/12/2026 22:21:41"
+  }
+}
+```
+
+### DELETE `/api/v1/question-lecture/{id}`
+
+**Access:** Student (own question), Admin (any).
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `question_already_answered`, `unauthorized`. An unknown id returns `internal_error`.
+
+### POST `/api/v1/student-answer`
+
+**Access:** Student
+
+### POST `/api/v1/user-answer`
+
+**Access:** Admin, Instructor
+
+Both take the same request:
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `content` | string | Yes | Not empty (client-side), max 255 |
+| `question_lecture_id` | integer | Yes | Existing LectureQuestion |
+
+```json
+{ "content": "See the next lecture", "question_lecture_id": 1 }
+```
+
+**Response:** Answer, with `user` as its author. An unknown question returns `internal_error`.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "content": "See the next lecture",
+    "created_at": "23/12/2026 22:21:41",
+    "updated_at": "23/12/2026 22:21:41",
+    "user": {
+      "id": 1,
+      "first_name": "An",
+      "last_name": "Tran",
+      "email": "student@example.com",
+      "photo": "",
+      "role": "ROLE_STUDENT"
+    }
+  }
+}
+```
+
+### PUT `/api/v1/student-answer/{id}`
+
+### PUT `/api/v1/user-answer/{id}`
+
+**Access:** the author of the answer only
+
+**Request:** `content` only.
+
+```json
+{ "content": "See lecture 3" }
+```
+
+**Response:** Answer.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "content": "See lecture 3",
+    "created_at": "23/12/2026 22:21:41",
+    "updated_at": "23/12/2026 22:21:41",
+    "user": {
+      "id": 1,
+      "first_name": "An",
+      "last_name": "Tran",
+      "email": "student@example.com",
+      "photo": "",
+      "role": "ROLE_STUDENT"
+    }
+  }
+}
+```
+
+**Errors:** `unauthorized`. An unknown id returns `internal_error`.
+
+### DELETE `/api/v1/student-answer/{id}`
+
+### DELETE `/api/v1/user-answer/{id}`
+
+**Access:** the author of the answer, or Admin
+
+**Response:** No content, also when the id does not exist.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `unauthorized`
+
+---
+
+## 18. Realtime Q&A (WebSocket)
+
+STOMP over WebSocket. No token is needed.
+
+| Purpose | Value |
+|---|---|
+| WebSocket endpoint | `/ws` |
+| SockJS endpoint | `/sockjs/ws` |
+| Subscribe | `/topic/questions/{questionId}` |
+| Send | `/app/chat/{questionId}` |
+
+These paths have no `/api/v1` prefix.
+
+**Message**, the same for sending and receiving: an Answer object, **without** the response envelope
+
+```json
+{
+  "id": 1,
+  "content": "See the next lecture",
+  "created_at": "23/12/2026 22:21:41",
+  "updated_at": "23/12/2026 22:21:41",
+  "user": {
+    "id": 1,
+    "first_name": "An",
+    "last_name": "Tran",
+    "email": "student@example.com",
+    "photo": "",
+    "role": "ROLE_STUDENT"
+  }
+}
+```
+
+Messages are only forwarded to subscribers, **not saved**. First create the answer with `POST /student-answer` or `POST /user-answer`, then send the returned object. The sender also receives the message if subscribed.
+
+---
+
+## 19. Statistics
+
+**Access** for every endpoint in this section: Admin (whole platform), Instructor (own courses)
+
+### GET `/api/v1/statistic/dashboard`
+
+**Response:** the four totals
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": { "total_orders": 2, "total_reviews": 2, "total_courses": 2, "total_students": 3 }
+}
+```
+
+### GET `/api/v1/statistic/time`
+
+Revenue over time. **Query:** `year` (required), `month` (optional, 1 to 12)
+
+**Response:** list of periods
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [{"name": "Th 1", "total": 0}, {"name": "Th 2", "total": 1600}]
+}
+```
+
+- Without `month`: 12 items, `Th 1` to `Th 12`.
+- With `month`: one item per day, `Day 1` to `Day 31`.
+- Periods without revenue are included with `0`.
+- `total` is the VND amount **divided by 100**. See [Known issues](#22-known-issues).
+
+**Errors:** `invalid_month`
+
+### GET `/api/v1/statistic/course`
+
+Revenue per course. **Query:** `from` and `to` (both required, `yyyy-MM-dd HH:mm:ss`, URL-encoded)
+
+**Response:** list of courses with their revenue
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [{"course": "Spring Boot", "quantity": 1, "price": 200000}]
+}
+```
+
+`price` is the total revenue of the course in VND, before coupons. It is not divided by 100. A wrong date format returns `internal_error`.
+
+### POST `/api/v1/statistic/time/export`
+
+**Request:** the list returned by `/statistic/time`
+
+| Field | Type | Required |
+|---|---|---|
+| `[].name` | string | Yes |
+| `[].total` | integer | Yes |
+
+**Response:** the file `statistics.xlsx` as binary, not the envelope. The export divides `total` by 100 once more.
+
+### POST `/api/v1/statistic/course/export`
+
+**Request:** the list returned by `/statistic/course`
+
+| Field | Type | Required |
+|---|---|---|
+| `[].course` | string | Yes |
+| `[].quantity` | integer | Yes |
+| `[].price` | integer | Yes |
+
+**Response:** the file `statistics.xlsx` as binary, not the envelope
+
+For both exports, check the response `Content-Type`: `application/json` means an error in the usual envelope.
+
+---
+
+## 20. Media
+
+Upload a file first, then save the returned `url` in the related field (`photo`, `image`, `video`).
+
+### POST `/api/v1/medias`
+
+**Access:** Any user. **Content type:** `multipart/form-data`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `file` | file | Yes | Max 100 MB |
+| `type` | string | Yes | `IMAGE`, `VIDEO` or `FILE`, case-insensitive |
+
+The file's content type must match `type`: `image/*` for `IMAGE` (SVG is refused), `video/*` for `VIDEO`, anything for `FILE`.
+
+**Response:** the stored file
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+    "url": "https://res.cloudinary.com/demo/video/upload/v1/0b0c1c5e.mp4",
+    "duration": "125.4",
+    "file_name": "intro.mp4"
+  }
+}
+```
+
+`duration` is a string in seconds, only for videos stored on Cloudinary. Otherwise it is `null`.
+
+**Errors:** `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
+
+### POST `/api/v1/medias/presigned-upload`
+
+Gets an address for uploading straight to storage. Only available when the server uses S3 storage. **Access:** Any user
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `type` | string | Yes | Not blank. As above |
+| `content_type` | string | Yes | Not blank. Must match `type`, as above |
+| `content_length` | integer | Yes | Exact file size in bytes. Greater than 0, max 100 MB |
+
+```json
+{ "type": "VIDEO", "content_type": "video/mp4", "content_length": 1048576 }
+```
+
+**Response:** the upload address
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+    "upload_url": "https://bucket.s3.amazonaws.com/media/0b0c1c5e...",
+    "headers": { "content-type": "video/mp4" },
+    "url": "https://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+    "expires_at": "2026-12-23T15:30:48Z"
+  }
+}
+```
+
+Send the file with `PUT` to `upload_url` within 10 minutes, with every header in `headers` and without the `Authorization` header. Then save `url`.
+
+**Errors:** `bad_request`, `presigned_upload_not_supported` (fall back to `POST /medias`), `media_type_not_allowed`, `max_upload_size_exceeded`, `too_many_requests`
+
+### GET `/api/v1/medias/{id}`
+
+**Access:** Any user.
+
+**Response:** string, the file URL. The server does not check that the file exists.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": "https://res.cloudinary.com/demo/video/upload/v1/0b0c1c5e.mp4"
+}
+```
+
+### GET `/api/v1/medias/download`
+
+**Access:** Any user. **Query:** `fileUrl` (required, an `https` URL returned by this API), `fileName` (required)
+
+**Response:** the file as binary (`application/octet-stream`), not the envelope. Errors are returned as JSON.
+
+**Errors:** `media_url_not_allowed`, `media_upload_failed`
+
+### DELETE `/api/v1/medias/{id}`
+
+**Access:** Admin.
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `media_upload_failed`
+
+---
+
+## 21. Error codes
+
+Errors specific to an endpoint are listed there. These can come from any endpoint:
+
+| Code (`data`) | `status` | Meaning | Suggested handling |
+|---|---|---|---|
+| `unauthenticated` | 401 | No token | Go to login |
+| `invalid_token` | 401 | Token expired or invalid, the account's email changed, or the account was deactivated | Delete the token, go to login |
+| `unauthorized` | 403 | Role not allowed | Show "no permission" |
+| `too_many_requests` | 429 | Rate limit reached | Show `message` |
+| `bad_request` | 400 | Validation failed, or the body is not valid JSON | Show a form error |
+| `invalid_enum_value` | 400 | Value not in the enum | Fix the request |
+| `internal_error` | 400 | Unhandled case: bad path or query value, unknown URL, wrong method, or a server fault | Show a generic error |
+
+A few `message` values contain a raw `%s`, for example `Topic %s not found`. Prefer your own text for each code.
+
+---
+
+## 22. Known issues
+
+Current server behaviour that affects the UI.
+
+| Area | Behaviour | Workaround |
+|---|---|---|
+| `GET /courses/search?level=` | Always returns `internal_error` | Do not send `level` |
+| New course without `level` | Every course list that includes it returns `internal_error`: search, category, best sellers, profile | Set `level` with an update right after creating a course |
+| `GET /courses/search`, `/courses/category/{name}`, `/courses/suggestions` | Also return courses that are not published | None in the card data. `status` is only in `GET /courses/{id}` |
+| `average_rating`, `rating_count` on courses | Always `0` | Use `GET /reviews/search/{courseId}` |
+| `discounted_price` | Equals `price`, or `0` for free courses. Promotions are not applied to prices or orders | Show `price` only |
+| `GET /courses/{slug}/learn` | Does not return saved progress | `percent_finished` in `GET /learning-course/student` is the only progress available |
+| `GET /courses/spec?category=` | The category filter does not work | Use `categoryName` in `/courses/search` |
+| `DELETE /admin/promotions/{promotionId}` | Always returns `internal_error` | None |
+| `GET /admin/reviews/paging` | Always returns `internal_error` | None |
+| `GET /admin/orders/paging` | `status` and `orderId` fail without `date` | Always send `date` with them |
+| `PUT /admin/sections/{id}` | Returns `bad_request` when the course id is above 127 | None |
+| `PUT /admin/questions/{id}` | Returns `bad_request` when the quiz id is above 127 | None |
+| `GET /statistic/time` | `total` is 100 times too small, and 100 times smaller again in the export | Multiply by 100 for display, and again before exporting |
+| Login with an unverified or deactivated account | Returns `internal_error`, not a specific code | Offer "resend code" when login fails with `internal_error` |

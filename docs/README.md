@@ -8,10 +8,10 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 
 | Document | Description |
 |---|---|
-| [Architecture](./architecture.md) | Spring Modulith 2.2 module map, dependency rules, package layout, outbox events, and verification |
-| [ERD & Database Schema](./erd.md) | Mermaid Entity-Relationship Diagrams for all 25 JPA entities, join tables, outbox table, and enums |
+| [Architecture](./system-design/architecture.md) | Spring Modulith 2.2 module map, dependency rules, package layout, outbox events, and verification |
+| [ERD & Database Schema](./system-design/erd.md) | Mermaid Entity-Relationship Diagrams for all 25 JPA entities, join tables, outbox table, and enums |
 | [Main Business Flows](./main-flows.md) | End-to-end sequence & workflow diagrams for auth, course publishing, VNPay checkout, learning, WebSocket Q&A, analytics, and media |
-| [API Reference](./api-reference.md) | Complete catalog of all 27 controllers (116 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
+| [API Reference](./system-design/api-reference.md) | Complete catalog of all 27 controllers (116 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
 
 ---
 
