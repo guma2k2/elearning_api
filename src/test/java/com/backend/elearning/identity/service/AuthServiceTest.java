@@ -3,6 +3,9 @@ package com.backend.elearning.identity.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -29,6 +32,7 @@ import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.VerifyStudentVM;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -82,6 +86,9 @@ public class AuthServiceTest {
     @Mock
     private PasswordPolicyService passwordPolicyService;
 
+    @Mock
+    private LoginLockService loginLockService;
+
     private AuthenticationService authenticationService;
 
     @BeforeEach
@@ -98,7 +105,11 @@ public class AuthServiceTest {
                 passwordResetTokenStore,
                 studentCredentialService,
                 mfaLoginService,
-                passwordPolicyService);
+                passwordPolicyService,
+                loginLockService);
+        lenient()
+                .when(loginLockService.attempt(any(), any()))
+                .thenAnswer(call -> call.<Supplier<?>>getArgument(1).get());
     }
 
     @Test
@@ -236,18 +247,19 @@ public class AuthServiceTest {
     }
 
     @Test
-    void login_shouldKeepTheAttemptCounted_whenPasswordIsWrong() {
+    void login_shouldFailAsPartOfTheAttempt_whenPasswordIsWrong() {
         String email = "student@example.com";
         when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
         when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student(email)));
         when(authenticationManager.authenticate(Mockito.any())).thenThrow(new BadCredentialsException("wrong"));
 
-        assertThrows(
-                BadCredentialsException.class,
+        ApplicationException ex = assertThrows(
+                ApplicationException.class,
                 () -> authenticationService.login(new AuthenticationPostVm(email, "wrong"), DEVICE));
 
-        verify(rateLimiter).consume(RateLimitRule.LOGIN, email);
-        verify(rateLimiter, never()).reset(RateLimitRule.LOGIN, email);
+        assertEquals(ErrorCode.AUTH_ERROR, ex.getErrorCode());
+        verify(loginLockService).attempt(eq(email), any());
+        verifyNoInteractions(loginSessionService, rateLimiter);
     }
 
     @Test

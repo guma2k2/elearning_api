@@ -166,7 +166,7 @@ class StaffAccountTest extends CourseApiTest {
         for (int i = 0; i < ATTEMPT_LIMIT; i++) {
             login(instructor.getEmail(), WRONG_PASSWORD);
         }
-        expectError(login(instructor.getEmail(), PASSWORD), "429", ErrorCode.TOO_MANY_REQUESTS);
+        expectError(login(instructor.getEmail(), PASSWORD), "429", ErrorCode.ACCOUNT_LOCKED);
 
         expectNoContent(send(Change.PASSWORD, token, PASSWORD));
     }

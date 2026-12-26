@@ -67,6 +67,9 @@ class AccountCodesTest {
     private PasswordPolicyService passwordPolicyService;
 
     @MockitoBean
+    private LoginLockService loginLockService;
+
+    @MockitoBean
     private AuthenticationManager authenticationManager;
 
     @MockitoBean
