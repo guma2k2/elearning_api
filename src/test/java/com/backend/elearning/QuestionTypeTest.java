@@ -3,6 +3,7 @@ package com.backend.elearning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -11,7 +12,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Answer;
 import com.backend.elearning.course.model.Question;
+import com.backend.elearning.course.model.Quiz;
+import com.backend.elearning.learning.model.LearningQuiz;
 import com.jayway.jsonpath.JsonPath;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -32,6 +36,7 @@ class QuestionTypeTest extends CourseApiTest {
 
     private static final String QUESTIONS = "/api/v1/admin/questions";
     private static final String QUESTION = QUESTIONS + "/{id}";
+    private static final String ANSWER = QUESTIONS + "/{questionId}/answers/{answerId}";
 
     private Long correctAnswer;
     private Long wrongAnswer;
@@ -219,6 +224,85 @@ class QuestionTypeTest extends CourseApiTest {
             }
             assertThat(correctAnswers()).hasSize(1);
         }
+    }
+
+    @Test
+    void questionIsDeletedWithItsAnswersAndTheQuizProgressIsKept() throws Exception {
+        LearningQuiz progress = LearningQuiz.builder()
+                .student(findStudent(enrolledStudent))
+                .quiz(entityManager.getReference(Quiz.class, quizId))
+                .finished(true)
+                .build();
+        transaction.executeWithoutResult(_ -> entityManager.persist(progress));
+
+        expectDeleted(remove(QUESTION, questionId));
+
+        assertThat(question()).isNull();
+        assertThat(answers()).isEmpty();
+        assertThat(questionsInQuiz()).isZero();
+        assertThat(entityManager.find(LearningQuiz.class, progress.getId()).isFinished())
+                .isTrue();
+        expectError(remove(QUESTION, questionId), "400", ErrorCode.QUESTION_NOT_FOUND);
+    }
+
+    @Test
+    void onlyAnswersThatAreNotNeededCanBeDeleted() throws Exception {
+        expectInvalidAnswers(remove(ANSWER, questionId, correctAnswer), "SINGLE_CHOICE");
+        assertThat(answers()).hasSize(2);
+
+        expectDeleted(remove(ANSWER, questionId, wrongAnswer));
+        assertThat(answers()).extracting(Answer::getId).containsExactly(correctAnswer);
+
+        expectOk(update("MULTIPLE_CHOICE", answer(null, true)));
+        expectInvalidAnswers(remove(ANSWER, questionId, correctAnswer), "MULTIPLE_CHOICE");
+        expectOk(update("MULTIPLE_CHOICE", answer(null, true)));
+        expectDeleted(remove(ANSWER, questionId, correctAnswer));
+        assertThat(correctAnswers()).hasSize(2);
+    }
+
+    @Test
+    void answerIsFoundOnlyInItsOwnQuestion() throws Exception {
+        Long otherAnswer = wrongAnswer;
+        createCourse();
+        addWrongAnswer();
+
+        expectError(remove(ANSWER, questionId, otherAnswer), "400", ErrorCode.ANSWER_NOT_FOUND);
+        expectError(remove(ANSWER, questionId, UNKNOWN_ID), "400", ErrorCode.ANSWER_NOT_FOUND);
+        expectError(remove(ANSWER, UNKNOWN_ID, wrongAnswer), "400", ErrorCode.QUESTION_NOT_FOUND);
+
+        assertThat(entityManager.find(Answer.class, otherAnswer)).isNotNull();
+        assertThat(answers()).hasSize(2);
+    }
+
+    @Test
+    void onlyOneOfTwoCorrectAnswersCanBeDeletedAtTheSameTime() throws Exception {
+        expectOk(update("MULTIPLE_CHOICE", answer(null, true), answer(null, true)));
+
+        for (int i = 0; i < 10; i++) {
+            List<Long> correct = correctAnswers();
+            assertThat(correct).hasSize(3);
+            try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                List<Future<ResultActions>> sent = List.of(
+                        executor.submit(() -> remove(ANSWER, questionId, correct.get(0))),
+                        executor.submit(() -> remove(ANSWER, questionId, correct.get(1))));
+                List<String> codes = new ArrayList<>();
+                for (Future<ResultActions> response : sent) {
+                    String body = response.get().andReturn().getResponse().getContentAsString();
+                    codes.add(JsonPath.<String>read(body, "$.data"));
+                }
+                assertThat(codes).containsExactlyInAnyOrder(null, ErrorCode.INVALID_CORRECT_ANSWERS.getCode());
+            }
+            assertThat(correctAnswers()).hasSize(2);
+            expectOk(update("MULTIPLE_CHOICE", answer(null, true)));
+        }
+    }
+
+    private ResultActions remove(String path, Object... ids) throws Exception {
+        return mockMvc.perform(delete(path, ids).with(as(owner, "INSTRUCTOR")));
+    }
+
+    private static void expectDeleted(ResultActions result) throws Exception {
+        result.andExpect(jsonPath("$.status").value("204"));
     }
 
     private ResultActions create(String type, String... answers) throws Exception {

@@ -57,7 +57,7 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 | Method | Path | Access | Description |
 |---|---|---|---|
 | `GET` | `/api/v1/courses/category/{categoryName}` | Public | Courses on sale by category |
-| `GET` | `/api/v1/courses/search` | Public | Multi-filter paginated search of courses on sale |
+| `GET` | `/api/v1/courses/search` | Public | Paginated search of courses on sale by `keyword`, `level`, `free`, `ratingStar` and `categoryName` |
 | `GET` | `/api/v1/courses/suggestions` | Public | Title suggestions from courses on sale |
 | `GET` | `/api/v1/courses/{id}` | Public | Outline of a course on sale |
 | `GET` | `/api/v1/courses/{slug}/learn` | Public | Course learning view by slug |
@@ -82,24 +82,26 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 | `POST` | `/api/v1/admin/sections` | Instructor / Admin | Create section |
 | `GET` | `/api/v1/admin/sections/{id}` | Instructor / Admin | Get section with curriculum items |
 | `PUT` | `/api/v1/admin/sections/{id}` | Instructor / Admin | Update section |
-| `DELETE` | `/api/v1/admin/sections/{id}` | Instructor / Admin | Delete section |
+| `DELETE` | `/api/v1/admin/sections/{id}` | Instructor / Admin | Delete section (fails if it has lectures or quizzes) |
 
 ### `LectureController` — `/api/v1`
 | Method | Path | Access | Description |
 |---|---|---|---|
 | `POST` | `/api/v1/admin/lectures` | Instructor / Admin | Create lecture |
 | `PUT` | `/api/v1/admin/lectures/{id}` | Instructor / Admin | Update lecture |
-| `DELETE` | `/api/v1/admin/lectures/{id}` | Instructor / Admin | Delete lecture (fails if students used it) |
+| `DELETE` | `/api/v1/admin/lectures/{id}` | Instructor / Admin | Delete lecture, keeping the students' data (fails for the last video of a course on sale) |
 
 ### `QuizController` & `QuestionController` — `/api/v1`
 | Method | Path | Access | Description |
 |---|---|---|---|
 | `POST` | `/api/v1/admin/quizzes` | Instructor / Admin | Create quiz |
 | `PUT` | `/api/v1/admin/quizzes/{id}` | Instructor / Admin | Update quiz |
-| `DELETE` | `/api/v1/admin/quizzes/{id}` | Instructor / Admin | Delete quiz (fails if it has questions or student progress) |
+| `DELETE` | `/api/v1/admin/quizzes/{id}` | Instructor / Admin | Delete quiz with its questions, keeping the students' data |
 | `POST` | `/api/v1/admin/questions` | Instructor / Admin | Create question with its `type` and answers |
 | `PUT` | `/api/v1/admin/questions/{id}` | Instructor / Admin | Update question |
 | `GET` | `/api/v1/admin/questions/{id}` | Instructor / Admin | Get question details |
+| `DELETE` | `/api/v1/admin/questions/{id}` | Instructor / Admin | Delete question with its answers |
+| `DELETE` | `/api/v1/admin/questions/{questionId}/answers/{answerId}` | Instructor / Admin | Delete answer (fails if the remaining answers do not fit the type) |
 
 ---
 
@@ -182,8 +184,8 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 | Method | Path | Access | Description |
 |---|---|---|---|
 | `POST` | `/api/v1/reviews` | Public / Student | Create review |
-| `PUT` | `/api/v1/reviews/{id}` | Public / Student | Update review |
-| `GET` | `/api/v1/reviews/search/{courseId}` | Public | Paginated reviews + star breakdown |
+| `PUT` | `/api/v1/reviews/{id}` | Public / Student | Update review. An approved one waits for approval again |
+| `GET` | `/api/v1/reviews/search/{courseId}` | Public | Paginated approved reviews + star breakdown |
 | `GET` | `/api/v1/admin/reviews/paging` | Admin | Paginated admin review moderation list |
 | `PUT` | `/api/v1/admin/reviews/{id}/status` | Admin | Moderate review status |
 

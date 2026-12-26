@@ -6,6 +6,8 @@ import jakarta.validation.ConstraintViolationException;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.MessageSourceResolvable;
+import org.springframework.core.convert.ConversionFailedException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -16,6 +18,8 @@ import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import tools.jackson.databind.exc.InvalidFormatException;
 
@@ -71,14 +75,33 @@ public class GlobalExceptionHandler {
                     ? "unknown"
                     : ife.getPath().getFirst().getPropertyName();
             String rejectedValue = String.valueOf(ife.getValue());
-            String allowed = Arrays.stream(ife.getTargetType().getEnumConstants())
-                    .map(Object::toString)
-                    .collect(Collectors.joining(", "));
-            String message = ErrorCode.INVALID_ENUM_VALUE.format(rejectedValue, field, allowed);
-            return errorResponse(ErrorCode.INVALID_ENUM_VALUE, message);
+            return invalidEnumValue(rejectedValue, field, ife.getTargetType());
         }
 
         String message = "Invalid request body: " + ex.getMostSpecificCause().getMessage();
+        return errorResponse(ErrorCode.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<String>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        // For a list, the cause describes the element that failed and the exception itself the whole list.
+        if (ex.getCause() instanceof ConversionFailedException cause
+                && cause.getTargetType().getType().isEnum()) {
+            return invalidEnumValue(
+                    String.valueOf(cause.getValue()),
+                    ex.getName(),
+                    cause.getTargetType().getType());
+        }
+        return errorResponse(ErrorCode.BAD_REQUEST, "Invalid value for parameter '%s'".formatted(ex.getName()));
+    }
+
+    /** Constraints on request parameters, such as the page size. */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ApiResponse<String>> handleParameterValidation(HandlerMethodValidationException ex) {
+        String message = ex.getAllErrors().stream()
+                .findFirst()
+                .map(MessageSourceResolvable::getDefaultMessage)
+                .orElse(ErrorCode.BAD_REQUEST.getMessage());
         return errorResponse(ErrorCode.BAD_REQUEST, message);
     }
 
@@ -108,6 +131,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<String>> handleRuntimeException(Exception ex) {
         log.error("Unhandled exception: ", ex);
         return errorResponse(ErrorCode.UNCATEGORIZED, ErrorCode.UNCATEGORIZED.getMessage());
+    }
+
+    private ResponseEntity<ApiResponse<String>> invalidEnumValue(String value, String field, Class<?> enumType) {
+        String allowed =
+                Arrays.stream(enumType.getEnumConstants()).map(Object::toString).collect(Collectors.joining(", "));
+        return errorResponse(ErrorCode.INVALID_ENUM_VALUE, ErrorCode.INVALID_ENUM_VALUE.format(value, field, allowed));
     }
 
     private ResponseEntity<ApiResponse<String>> errorResponse(ErrorCode errorCode, String message) {

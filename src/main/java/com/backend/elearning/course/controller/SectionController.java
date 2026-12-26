@@ -4,6 +4,7 @@ import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.course.model.SectionPostVM;
 import com.backend.elearning.course.model.SectionVM;
 import com.backend.elearning.course.service.SectionService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +26,7 @@ public class SectionController {
     }
 
     @PostMapping("/admin/sections")
-    public ResponseEntity<ApiResponse<SectionVM>> createCourse(@RequestBody SectionPostVM sectionPostVM) {
+    public ResponseEntity<ApiResponse<SectionVM>> createCourse(@Valid @RequestBody SectionPostVM sectionPostVM) {
         SectionVM sectionVM = sectionService.create(sectionPostVM);
         return ResponseEntity.ok(ApiResponse.success(sectionVM));
     }
@@ -38,7 +39,7 @@ public class SectionController {
 
     @PutMapping("/admin/sections/{id}")
     public ResponseEntity<ApiResponse<SectionVM>> updateCourse(
-            @RequestBody SectionPostVM sectionPostVM, @PathVariable("id") Long id) {
+            @Valid @RequestBody SectionPostVM sectionPostVM, @PathVariable("id") Long id) {
         SectionVM sectionVM = sectionService.update(sectionPostVM, id);
         return ResponseEntity.ok(ApiResponse.success(sectionVM));
     }

@@ -6,8 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.course.model.Answer;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
+import com.backend.elearning.course.model.Question;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -132,7 +134,9 @@ class CourseContentChangeTest extends CourseApiTest {
                 new Change(HttpMethod.DELETE, QUIZZES + emptyQuiz, ""),
                 new Change(HttpMethod.DELETE, SECTIONS + emptySection, ""),
                 new Change(HttpMethod.POST, QUESTIONS, questionBody(quizId, null)),
-                new Change(HttpMethod.PUT, QUESTIONS + questionId, questionBody(quizId, answerOf(questionId))))) {
+                new Change(HttpMethod.PUT, QUESTIONS + questionId, questionBody(quizId, answerOf(questionId))),
+                new Change(HttpMethod.DELETE, QUESTIONS + questionId + "/answers/" + saveWrongAnswer(), ""),
+                new Change(HttpMethod.DELETE, QUESTIONS + questionId, ""))) {
             LocalDateTime before = savedCourse().getContentUpdatedAt();
             expectStatus(change.method() == HttpMethod.DELETE ? "204" : "200", change, staff);
             assertThat(savedCourse().getStatus()).as(change.toString()).isEqualTo(status);
@@ -230,7 +234,9 @@ class CourseContentChangeTest extends CourseApiTest {
                 new Change(HttpMethod.PUT, QUIZZES + quizId, item),
                 new Change(HttpMethod.DELETE, QUIZZES + quizId, ""),
                 new Change(HttpMethod.POST, QUESTIONS, questionBody(quiz, null)),
-                new Change(HttpMethod.PUT, QUESTIONS + questionId, questionBody(quiz, null)));
+                new Change(HttpMethod.PUT, QUESTIONS + questionId, questionBody(quiz, null)),
+                new Change(HttpMethod.DELETE, QUESTIONS + questionId, ""),
+                new Change(HttpMethod.DELETE, QUESTIONS + questionId + "/answers/" + answerOf(questionId), ""));
     }
 
     private ResultActions send(Change change, RequestPostProcessor caller) throws Exception {
@@ -268,10 +274,10 @@ class CourseContentChangeTest extends CourseApiTest {
                 {"title": "Changed", "number": 2, "objective": "Changed", "course_id": %d}""".formatted(courseId);
     }
 
-    /** Fits lectures and quizzes. */
+    /** Fits lectures and quizzes. With a video, because the course is on sale. */
     private static String itemBody(Long sectionId) {
         return """
-                {"title": "Changed", "number": 2, "duration": 60, "section_id": %d}""".formatted(sectionId);
+                {"title": "Changed", "number": 2, "duration": 60, "video": "video", "section_id": %d}""".formatted(sectionId);
     }
 
     private static String questionBody(Long quizId, Long answerId) {
@@ -285,6 +291,17 @@ class CourseContentChangeTest extends CourseApiTest {
                 .createQuery("select a.id from Answer a where a.question.id = :id", Long.class)
                 .setParameter("id", questionId)
                 .getSingleResult();
+    }
+
+    private Long saveWrongAnswer() {
+        return transaction.execute(_ -> {
+            Answer answer = Answer.builder()
+                    .answerText("Wrong")
+                    .question(entityManager.getReference(Question.class, questionId))
+                    .build();
+            entityManager.persist(answer);
+            return answer.getId();
+        });
     }
 
     private String ownerOf(Long courseId) {

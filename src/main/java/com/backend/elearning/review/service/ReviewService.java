@@ -2,6 +2,7 @@ package com.backend.elearning.review.service;
 
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.review.model.PageableDataReview;
+import com.backend.elearning.review.model.PublicReviewVM;
 import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewGetListVM;
 import com.backend.elearning.review.model.ReviewPostVM;
@@ -17,7 +18,7 @@ public interface ReviewService {
 
     ReviewVM updateReview(ReviewPostVM reviewPostVM, Long reviewId);
 
-    PageableDataReview<ReviewVM> getByMultiQuery(
+    PageableDataReview<PublicReviewVM> getByMultiQuery(
             Long courseId, Integer pageNum, int pageSize, Integer ratingStar, String sortDir);
 
     List<Review> findByCourseId(Long courseId);
@@ -26,6 +27,7 @@ public interface ReviewService {
 
     void updateStatusReview(ReviewStatusPostVM statusPostVM, Long reviewId);
 
+    /** The student's newest review of the course, whatever its status. */
     Optional<Review> findByStudentAndCourse(String email, Long courseId);
 
     long findTotalReviews(String email);

@@ -15,6 +15,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +33,8 @@ import lombok.Setter;
 @Builder
 @Table(
         name = "course",
-        indexes = {@Index(name = "idx_course_title", columnList = "title")})
+        indexes = {@Index(name = "idx_course_title", columnList = "title")},
+        uniqueConstraints = {@UniqueConstraint(name = "uk_course_slug", columnNames = "slug")})
 public class Course extends AbstractAuditEntity {
 
     private static final long MIN_PRICE = 1;
@@ -88,6 +90,12 @@ public class Course extends AbstractAuditEntity {
     @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<Section> sections = new ArrayList<>();
+
+    public List<Section> getVisibleSections() {
+        return sections.stream()
+                .filter(section -> section.getDeletedAt() == null)
+                .toList();
+    }
 
     public static boolean isPriceValid(boolean free, Long price) {
         return free || (price != null && price >= MIN_PRICE);

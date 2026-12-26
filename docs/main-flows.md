@@ -168,7 +168,10 @@ flowchart LR
 - **Editing a course on sale** applies at once and keeps it `PUBLISHED`. Admins find these courses with `editedSinceReview=true` and recheck them.
 - **Approving or rechecking** needs the `content_updated_at` that the admin loaded. If the course was edited since then, the request is refused.
 - **Only `PUBLISHED` courses** can be found, added to the cart, ordered or joined for free. Enrolled students keep their access after a takedown, and an existing order can still be paid.
-- **Content that students have used** cannot be deleted. `learning`, `order` and `discussion` implement `ContentUseCheck` for this.
+- **Deleting a section, lecture or quiz** sets `deleted_at`. The queries skip these rows, but students' progress, notes and discussion questions stay. A section must be empty first. Questions and answers are deleted for good.
+- **A course on sale** keeps at least one lecture with a video.
+- **A course that students have used** cannot be deleted. `learning` and `order` implement `ContentUseCheck` for this.
+- **Slugs** are unique. Creating or renaming a course takes a PostgreSQL advisory lock, so that two requests cannot take the same title or slug.
 - **Questions** have a type: `SINGLE_CHOICE` needs exactly 1 correct answer, `MULTIPLE_CHOICE` at least 2.
 
 ---
@@ -226,7 +229,7 @@ sequenceDiagram
 2. **Track Video Lecture**: `POST /api/v1/learning-lectures` records `watching_second`, `finished`, and `access_time`.
 3. **Track Quiz**: `POST /api/v1/learning-quizzes` marks a quiz `finished` and updates `access_time`.
 4. **Timestamped Notes**: Students create, update, delete, and filter lecture notes by section (`/api/v1/notes/section/{sectionId}`) or course (`/api/v1/notes/course/{courseId}`).
-5. **Course Reviews**: Students submit/update reviews (`POST/PUT /api/v1/reviews`). Admins moderate via `PUT /api/v1/admin/reviews/{id}/status`. Public search `GET /api/v1/reviews/search/{courseId}` returns `PageableDataReview` including 1-star to 5-star percentage breakdowns.
+5. **Course Reviews**: Students submit/update reviews (`POST/PUT /api/v1/reviews`). Admins moderate via `PUT /api/v1/admin/reviews/{id}/status`. Editing an approved review sends it back for approval. Public search `GET /api/v1/reviews/search/{courseId}` returns only approved reviews, without the student's email, and the percentage per star. The ratings of a course count only approved reviews.
 
 ---
 

@@ -47,7 +47,7 @@ public class QuestionServiceImpl implements QuestionService {
                 .findCourseId(questionVM.quizId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.QUIZ_NOT_FOUND, questionVM.quizId())));
         Quiz quiz = quizRepository
-                .findById(questionVM.quizId())
+                .findByIdAndDeletedAtIsNull(questionVM.quizId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.QUIZ_NOT_FOUND, questionVM.quizId()));
         requireCorrectAnswers(
                 questionVM.type(),
@@ -77,12 +77,7 @@ public class QuestionServiceImpl implements QuestionService {
     @Override
     @Transactional
     public QuestionVM update(QuestionPostVM questionPostVM, Long questionId) {
-        courseEdits.startContentEdit(questionRepository
-                .findCourseId(questionId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_NOT_FOUND, questionId)));
-        Question question = questionRepository
-                .findByIdReturnAnswers(questionId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_NOT_FOUND, questionId));
+        Question question = startEdit(questionId);
         if (!Objects.equals(question.getQuiz().getId(), questionPostVM.quizId())) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
@@ -103,6 +98,33 @@ public class QuestionServiceImpl implements QuestionService {
                 .map(answer -> AnswerVM.fromModel(answerRepository.saveAndFlush(answer)))
                 .toList();
         return QuestionVM.fromModel(question, answerVMS);
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long questionId) {
+        questionRepository.delete(startEdit(questionId));
+    }
+
+    @Override
+    @Transactional
+    public void deleteAnswer(Long questionId, Long answerId) {
+        Question question = startEdit(questionId);
+        if (!question.getAnswers().removeIf(answer -> answer.getId().equals(answerId))) {
+            throw new ApplicationException(ErrorCode.ANSWER_NOT_FOUND, answerId);
+        }
+        requireCorrectAnswers(
+                question.getType(),
+                question.getAnswers().stream().filter(Answer::isCorrect).count());
+    }
+
+    private Question startEdit(Long questionId) {
+        courseEdits.startContentEdit(questionRepository
+                .findCourseId(questionId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_NOT_FOUND, questionId)));
+        return questionRepository
+                .findByIdReturnAnswers(questionId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_NOT_FOUND, questionId));
     }
 
     private static Answer toAnswer(AnswerVM answerVM, Question question, Map<Long, Answer> ownAnswers) {

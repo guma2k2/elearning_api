@@ -3,7 +3,6 @@ package com.backend.elearning.course.service;
 import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.model.SectionPostVM;
 import com.backend.elearning.course.model.SectionVM;
-import java.util.List;
 import java.util.Optional;
 
 public interface SectionService {
@@ -23,6 +22,4 @@ public interface SectionService {
     void delete(Long sectionId);
 
     Optional<Section> findEntityById(Long id);
-
-    List<Section> findByCourseId(Long courseId);
 }

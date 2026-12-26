@@ -9,8 +9,11 @@ import com.backend.elearning.course.model.CoursePostVM;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.CourseStatusPostVM;
 import com.backend.elearning.course.model.CourseVM;
+import com.backend.elearning.course.model.ELevel;
 import com.backend.elearning.course.model.StaffCourseVM;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface CourseService {
@@ -29,6 +32,9 @@ public interface CourseService {
 
     CourseListGetVM getCourseListGetVMById(Long id);
 
+    /** The same as {@link #getCourseListGetVMById} for many courses, by course id. */
+    Map<Long, CourseListGetVM> getCourseListGetVMsByIds(Collection<Long> ids);
+
     /** Full content without an access check. The caller must have checked access to the course. */
     CourseLearningVm getCourseBySlug(String slug);
 
@@ -38,8 +44,8 @@ public interface CourseService {
             int pageNum,
             int pageSize,
             String title,
-            Float rating,
-            List<String> level,
+            Double rating,
+            List<ELevel> level,
             List<Boolean> free,
             String categoryName);
 

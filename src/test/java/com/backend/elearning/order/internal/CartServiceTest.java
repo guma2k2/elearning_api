@@ -25,6 +25,7 @@ import com.backend.elearning.order.model.Cart;
 import com.backend.elearning.order.model.CartListGetVM;
 import com.backend.elearning.order.service.CartService;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -316,8 +317,8 @@ public class CartServiceTest {
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
         when(cartRepository.findByUserEmail(email)).thenReturn(carts);
-        when(courseService.getCourseListGetVMById(1L)).thenReturn(courseListGetVM1);
-        when(courseService.getCourseListGetVMById(2L)).thenReturn(courseListGetVM2);
+        when(courseService.getCourseListGetVMsByIds(List.of(1L, 2L)))
+                .thenReturn(Map.of(1L, courseListGetVM1, 2L, courseListGetVM2));
 
         // When
         List<CartListGetVM> result = cartService.listCartForUser();
@@ -330,7 +331,5 @@ public class CartServiceTest {
         assertEquals(cart2.isBuyLater(), result.get(1).buyLater());
 
         verify(cartRepository, times(1)).findByUserEmail(email);
-        verify(courseService, times(1)).getCourseListGetVMById(1L);
-        verify(courseService, times(1)).getCourseListGetVMById(2L);
     }
 }

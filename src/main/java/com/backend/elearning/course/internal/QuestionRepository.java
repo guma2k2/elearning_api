@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface QuestionRepository extends JpaRepository<Question, Long> {
 
-    @Query("select s.quiz.section.course.id from Question s where s.id = :id")
+    @Query("select s.quiz.section.course.id from Question s where s.id = :id and s.quiz.deletedAt is null")
     Optional<Long> findCourseId(@Param("id") Long id);
 
     @Query(value = """
@@ -28,7 +28,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             from Question q
             left join fetch q.quiz quiz
             left join fetch q.answers a
-            where q.id = :id
+            where q.id = :id and quiz.deletedAt is null
             """)
     Optional<Question> findByIdReturnAnswers(@Param("id") Long id);
 }

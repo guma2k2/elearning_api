@@ -29,7 +29,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long>, JpaSpecif
         select count(*)
         from Review r
         join r.course c
-        where c.id = :courseId and r.ratingStar = :ratingStar
+        where c.id = :courseId and r.ratingStar = :ratingStar and r.status = 'PUBLISHED'
     """)
     Long countByRatingAndCourse(@Param("ratingStar") int ratingStar, @Param("courseId") Long courseId);
 
@@ -38,7 +38,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long>, JpaSpecif
             from Review r
             left join fetch r.course c
             left join fetch r.student u
-            where c.id = :courseId and r.ratingStar = :ratingStar
+            where c.id = :courseId and r.ratingStar = :ratingStar and r.status = 'PUBLISHED'
             """)
     Page<Review> findByRatingStarAndCourseId(
             @Param("ratingStar") int ratingStar, @Param("courseId") Long courseId, Pageable pageable);
@@ -65,14 +65,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long>, JpaSpecif
             """)
     List<Review> findByCourseId(@Param("courseId") Long courseId);
 
-    @Query("""
-        select r
-        from Review r
-        left join fetch r.student s
-        left join fetch r.course c
-        where s.email = :email and c.id = :courseId
-""")
-    Optional<Review> findByStudentAndCourse(@Param("email") String email, @Param("courseId") Long courseId);
+    Optional<Review> findFirstByStudentEmailAndCourseIdOrderByCreatedAtDescIdDesc(String email, Long courseId);
 
     //    @Modifying
     //    @Query("""

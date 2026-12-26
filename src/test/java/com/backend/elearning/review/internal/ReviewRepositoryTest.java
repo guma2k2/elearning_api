@@ -8,6 +8,7 @@ import com.backend.elearning.course.model.Course;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.review.model.Review;
+import com.backend.elearning.review.model.ReviewStatus;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,7 @@ public class ReviewRepositoryTest {
         Review review1 = Review.builder()
                 .content("Great course!")
                 .ratingStar(5)
+                .status(ReviewStatus.PUBLISHED)
                 .course(course1)
                 .student(student1)
                 .build();
@@ -67,6 +69,7 @@ public class ReviewRepositoryTest {
         Review review2 = Review.builder()
                 .content("Good course, but could be better.")
                 .ratingStar(4)
+                .status(ReviewStatus.PUBLISHED)
                 .course(course1)
                 .student(student2)
                 .build();
@@ -74,6 +77,7 @@ public class ReviewRepositoryTest {
         Review review3 = Review.builder()
                 .content("Not worth the money.")
                 .ratingStar(2)
+                .status(ReviewStatus.PUBLISHED)
                 .course(course2)
                 .student(student1)
                 .build();

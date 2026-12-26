@@ -17,23 +17,6 @@ import org.springframework.stereotype.Component;
 public class LearningUseCheck implements ContentUseCheck {
 
     LearningCourseRepository learningCourseRepository;
-    LearningLectureRepository learningLectureRepository;
-    LearningQuizRepository learningQuizRepository;
-    NoteRepository noteRepository;
-
-    @Override
-    public void requireLectureUnused(Long lectureId) {
-        if (learningLectureRepository.existsByLectureId(lectureId) || noteRepository.existsByLectureId(lectureId)) {
-            throw new ApplicationException(ErrorCode.LECTURE_IN_USE, lectureId);
-        }
-    }
-
-    @Override
-    public void requireQuizUnused(Long quizId) {
-        if (learningQuizRepository.existsByQuizId(quizId)) {
-            throw new ApplicationException(ErrorCode.QUIZ_IN_USE, quizId);
-        }
-    }
 
     @Override
     public void requireCourseUnused(Long courseId) {

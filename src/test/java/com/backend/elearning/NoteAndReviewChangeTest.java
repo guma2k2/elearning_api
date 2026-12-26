@@ -2,6 +2,7 @@ package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,6 +29,7 @@ class NoteAndReviewChangeTest extends CourseApiTest {
     private static final String NOTES = "/api/v1/notes";
     private static final String REVIEWS = "/api/v1/reviews";
     private static final String REVIEW = "/api/v1/reviews/{id}";
+    private static final String PUBLIC_REVIEWS = "/api/v1/reviews/search/{courseId}";
     private static final String REVIEW_LIST = "/api/v1/admin/reviews/paging";
     private static final String REVIEW_STATUS = "/api/v1/admin/reviews/{id}/status";
 
@@ -162,6 +164,92 @@ class NoteAndReviewChangeTest extends CourseApiTest {
     }
 
     @Test
+    void editedReviewWaitsForApprovalAgain_onlyWhenItWasApproved() throws Exception {
+        RequestPostProcessor student = as(enrolledStudent, "STUDENT");
+        Long reviewId = saveReview(enrolledStudent);
+        send(put(REVIEW, reviewId), reviewBody(courseId), student)
+                .andExpect(jsonPath("$.data.status").value("UNPUBLISHED"));
+
+        approve(reviewId);
+        expectPublicReviews(null, 1);
+        send(put(REVIEW, reviewId), reviewBody(courseId), student)
+                .andExpect(jsonPath("$.data.status").value("UNDER_REVIEW"));
+
+        assertThat(reviews(enrolledStudent)).containsExactly("Changed 1 UNDER_REVIEW");
+        expectPublicReviews(null);
+        mockMvc.perform(get("/api/v1/courses/{id}", courseId))
+                .andExpect(jsonPath("$.data.rating_count").value(0));
+        approve(reviewId);
+        expectPublicReviews(null, 1);
+        mockMvc.perform(get("/api/v1/courses/{id}", courseId))
+                .andExpect(jsonPath("$.data.average_rating").value(1.0));
+    }
+
+    @Test
+    void ratingMustBeFromOneToFive() throws Exception {
+        RequestPostProcessor student = as(enrolledStudent, "STUDENT");
+        Long reviewId = saveReview(enrolledStudent);
+
+        for (int stars : List.of(0, 6, -1)) {
+            expectError(send(post(REVIEWS), reviewBody(courseId, stars), student), "400", ErrorCode.BAD_REQUEST);
+            expectError(
+                    send(put(REVIEW, reviewId), reviewBody(courseId, stars), student), "400", ErrorCode.BAD_REQUEST);
+        }
+        assertThat(reviews(enrolledStudent)).containsExactly("Before 5 UNPUBLISHED");
+        for (int stars : List.of(1, 5)) {
+            send(put(REVIEW, reviewId), reviewBody(courseId, stars), student)
+                    .andExpect(jsonPath("$.data.rating_star").value(stars));
+        }
+    }
+
+    @Test
+    void publicReviewsAreApprovedOnesWithoutEmailAndReason() throws Exception {
+        Long approved = saveReview(enrolledStudent);
+        send(put(REVIEW_STATUS, approved), """
+                {"status": "UNPUBLISHED", "reason": "Rude"}""", as("admin", "ADMIN"));
+        approve(approved);
+        Long waiting = saveReview(otherStudent);
+        transaction.executeWithoutResult(
+                _ -> entityManager.find(Review.class, waiting).setRatingStar(4));
+
+        expectPublicReviews(null, 5);
+        expectPublicReviews("5", 5);
+        expectPublicReviews("4");
+        for (RequestPostProcessor caller : List.of(anonymous(), as(enrolledStudent, "STUDENT"), as("admin", "ADMIN"))) {
+            for (MockHttpServletRequestBuilder request : List.of(
+                    get(PUBLIC_REVIEWS, courseId), get(PUBLIC_REVIEWS, courseId).param("ratingStar", "5"))) {
+                mockMvc.perform(request.with(caller))
+                        .andExpect(jsonPath("$.data.percent_five_star").value(100))
+                        .andExpect(jsonPath("$.data.percent_four_star").value(0))
+                        .andExpect(jsonPath("$.data.content[0].reason").value(""))
+                        .andExpect(jsonPath("$.data.content[0].student.email").doesNotExist())
+                        .andExpect(jsonPath("$.data.content[0].student.id")
+                                .value(findStudent(enrolledStudent).getId().intValue()))
+                        .andExpect(
+                                jsonPath("$.data.content[0].student.first_name").hasJsonPath())
+                        .andExpect(jsonPath("$.data.content[0].student.photo").hasJsonPath())
+                        .andExpect(jsonPath("$.data.content[0].student.role").value("ROLE_STUDENT"))
+                        .andExpect(jsonPath("$.data.content[0].created_at").isNotEmpty());
+            }
+        }
+    }
+
+    @Test
+    void myCoursesShowsTheNewestOwnReview_evenBeforeItIsApproved() throws Exception {
+        approve(saveReview(enrolledStudent));
+        Long newest = saveReview(enrolledStudent);
+        send(put(REVIEW_STATUS, newest), """
+                {"status": "UNPUBLISHED", "reason": "Rude"}""", as("admin", "ADMIN"));
+
+        mockMvc.perform(get("/api/v1/learning-course/student").with(as(enrolledStudent, "STUDENT")))
+                .andExpect(jsonPath("$.status").value("200"))
+                .andExpect(jsonPath("$.data[0].review.id").value(newest.intValue()))
+                .andExpect(jsonPath("$.data[0].review.status").value("UNPUBLISHED"))
+                .andExpect(jsonPath("$.data[0].review.reason").value("Rude"))
+                .andExpect(jsonPath("$.data[0].course.rating_count").value(1));
+    }
+
+    @Test
     void unknownIdsAndAnonymousCallersAreRefused() throws Exception {
         RequestPostProcessor student = as(enrolledStudent, "STUDENT");
         expectError(send(post(REVIEWS), reviewBody(UNKNOWN_ID), student), "400", ErrorCode.COURSE_NOT_FOUND);
@@ -188,8 +276,27 @@ class NoteAndReviewChangeTest extends CourseApiTest {
     }
 
     private static String reviewBody(Long courseId) {
+        return reviewBody(courseId, 1);
+    }
+
+    private static String reviewBody(Long courseId, int stars) {
         return """
-                {"course_id": %d, "content": "Changed", "rating_star": 1}""".formatted(courseId);
+                {"course_id": %d, "content": "Changed", "rating_star": %d}""".formatted(courseId, stars);
+    }
+
+    private void approve(Long reviewId) throws Exception {
+        send(put(REVIEW_STATUS, reviewId), statusBody(ReviewStatus.PUBLISHED), as("admin", "ADMIN"))
+                .andExpect(jsonPath("$.status").value("204"));
+    }
+
+    private void expectPublicReviews(String ratingStar, Integer... stars) throws Exception {
+        MockHttpServletRequestBuilder request = get(PUBLIC_REVIEWS, courseId);
+        if (ratingStar != null) {
+            request.param("ratingStar", ratingStar);
+        }
+        mockMvc.perform(request)
+                .andExpect(jsonPath("$.data.total_elements").value(stars.length))
+                .andExpect(jsonPath("$.data.content[*].rating_star").value(is(List.of(stars))));
     }
 
     private static String statusBody(ReviewStatus status) {

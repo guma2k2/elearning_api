@@ -6,6 +6,7 @@ import com.backend.elearning.course.model.QuestionVM;
 import com.backend.elearning.course.service.QuestionService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,6 +35,19 @@ public class QuestionController {
             @Valid @RequestBody QuestionPostVM questionPostVM, @PathVariable("id") Long questionId) {
         QuestionVM questionVM = questionService.update(questionPostVM, questionId);
         return ResponseEntity.ok(ApiResponse.success(questionVM));
+    }
+
+    @DeleteMapping("/admin/questions/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteQuestion(@PathVariable("id") Long questionId) {
+        questionService.delete(questionId);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    }
+
+    @DeleteMapping("/admin/questions/{questionId}/answers/{answerId}")
+    public ResponseEntity<ApiResponse<Void>> deleteAnswer(
+            @PathVariable("questionId") Long questionId, @PathVariable("answerId") Long answerId) {
+        questionService.deleteAnswer(questionId, answerId);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }
 
     @GetMapping("/admin/questions/{id}")
