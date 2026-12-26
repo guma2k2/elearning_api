@@ -4,6 +4,7 @@ import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.review.model.PageableDataReview;
+import com.backend.elearning.review.model.PublicReviewVM;
 import com.backend.elearning.review.model.ReviewGetListVM;
 import com.backend.elearning.review.model.ReviewPostVM;
 import com.backend.elearning.review.model.ReviewStatus;
@@ -11,6 +12,8 @@ import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
 import com.backend.elearning.review.service.ReviewService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -64,17 +67,22 @@ public class ReviewController {
     }
 
     @GetMapping("/reviews/search/{courseId}")
-    public ResponseEntity<ApiResponse<PageableDataReview<ReviewVM>>> getByBaseProductId(
+    public ResponseEntity<ApiResponse<PageableDataReview<PublicReviewVM>>> getByBaseProductId(
             @PathVariable("courseId") Long courseId,
             @RequestParam(
                             value = "pageNum",
                             defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER,
                             required = false)
+                    @Min(value = 0, message = Constants.PageableConstant.INVALID_PAGE_NUMBER)
                     int pageNum,
             @RequestParam(
                             value = "pageSize",
                             defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE_REVIEW,
                             required = false)
+                    @Min(value = 1, message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    @Max(
+                            value = Constants.PageableConstant.MAX_PAGE_SIZE,
+                            message = Constants.PageableConstant.INVALID_PAGE_SIZE)
                     int pageSize,
             @RequestParam(value = "ratingStar", required = false) Integer ratingStar,
             @RequestParam(

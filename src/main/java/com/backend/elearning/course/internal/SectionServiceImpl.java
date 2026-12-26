@@ -32,12 +32,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class SectionServiceImpl implements SectionService {
     private final SectionRepository sectionRepository;
+    private final LectureRepository lectureRepository;
+    private final QuizRepository quizRepository;
     private final CourseEdits courseEdits;
     private final QuestionService questionService;
 
     public SectionServiceImpl(
-            SectionRepository sectionRepository, CourseEdits courseEdits, QuestionService questionService) {
+            SectionRepository sectionRepository,
+            LectureRepository lectureRepository,
+            QuizRepository quizRepository,
+            CourseEdits courseEdits,
+            QuestionService questionService) {
         this.sectionRepository = sectionRepository;
+        this.lectureRepository = lectureRepository;
+        this.quizRepository = quizRepository;
         this.courseEdits = courseEdits;
         this.questionService = questionService;
     }
@@ -58,8 +66,8 @@ public class SectionServiceImpl implements SectionService {
 
     @Override
     public SectionVM getById(Long sectionId, String email) {
-        Section section = findWithItems(sectionId);
-        List<Curriculum> curriculumList = getBySectionAndEmail(section, email);
+        Section section = findVisible(sectionId);
+        List<Curriculum> curriculumList = getItems(sectionId);
         return SectionVM.fromModel(section, curriculumList);
     }
 
@@ -75,25 +83,20 @@ public class SectionServiceImpl implements SectionService {
 
     @Override
     public SectionVM getOutlineById(Long sectionId) {
-        Section section = findWithItems(sectionId);
+        Section section = findVisible(sectionId);
         List<Curriculum> items = new ArrayList<>();
-        section.getLectures()
+        lectureRepository
+                .findBySectionId(sectionId)
                 .forEach(lecture -> items.add(
                         new LectureOutlineVM(lecture, convertSecondToFormattedDuration(lecture.getDuration()))));
-        section.getQuizzes().forEach(quiz -> items.add(new QuizOutlineVM(quiz)));
+        quizRepository.findBySectionId(sectionId).forEach(quiz -> items.add(new QuizOutlineVM(quiz)));
         items.sort(Comparator.comparing(Curriculum::getNumber));
         return SectionVM.fromModel(section, items);
     }
 
-    private Section findWithItems(Long sectionId) {
-        // Hibernate throws MultipleBagFetchException - cannot simultaneously fetch multiple bags
-        // Vlad Mihalcea in his answer!
-        // https://stackoverflow.com/questions/4334970/hibernate-throws-multiplebagfetchexception-cannot-simultaneously-fetch-multipl/51055523#51055523
-        Section section = sectionRepository
-                .findByIdLectures(sectionId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId));
+    private Section findVisible(Long sectionId) {
         return sectionRepository
-                .findByIdQuizzes(section)
+                .findByIdAndDeletedAtIsNull(sectionId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId));
     }
 
@@ -119,16 +122,12 @@ public class SectionServiceImpl implements SectionService {
     @Transactional
     public void delete(Long sectionId) {
         startEdit(sectionId);
-        Section section = sectionRepository
-                .findByIdLectures(sectionId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId));
-        section = sectionRepository.findByIdQuizzes(section).orElseThrow();
-        boolean canDelete =
-                section.getLectures().isEmpty() && section.getQuizzes().isEmpty();
-        if (!canDelete) {
-            throw new ApplicationException(ErrorCode.BAD_REQUEST);
+        Section section = findVisible(sectionId);
+        if (!lectureRepository.findBySectionId(sectionId).isEmpty()
+                || !quizRepository.findBySectionId(sectionId).isEmpty()) {
+            throw new ApplicationException(ErrorCode.SECTION_HAS_ITEMS, sectionId);
         }
-        sectionRepository.delete(section);
+        section.setDeletedAt(CourseEdits.now());
     }
 
     private void startEdit(Long sectionId) {
@@ -139,18 +138,7 @@ public class SectionServiceImpl implements SectionService {
 
     @Override
     public Optional<Section> findEntityById(Long id) {
-        return sectionRepository.findById(id);
-    }
-
-    @Override
-    public List<Section> findByCourseId(Long courseId) {
-        List<Section> sections = sectionRepository.findSectionWithLecturesByCourseId(courseId);
-        sections = sections.stream()
-                .map((section -> sectionRepository
-                        .findByIdQuizzes(section)
-                        .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, section.getId()))))
-                .toList();
-        return sections;
+        return sectionRepository.findByIdAndDeletedAtIsNull(id);
     }
 
     private String convertSecondToFormattedDuration(int totalSeconds) {
@@ -159,9 +147,9 @@ public class SectionServiceImpl implements SectionService {
         return String.format("%02d:%02d", minutes, seconds);
     }
 
-    private List<Curriculum> getBySectionAndEmail(Section section, String email) {
+    private List<Curriculum> getItems(Long sectionId) {
         List<Curriculum> curriculumList = new ArrayList<>();
-        List<Lecture> lectures = section.getLectures();
+        List<Lecture> lectures = lectureRepository.findBySectionId(sectionId);
         for (Lecture lecture : lectures) {
             LectureVm lectureVm = new LectureVm();
             lectureVm.setId(lecture.getId());
@@ -182,7 +170,7 @@ public class SectionServiceImpl implements SectionService {
             curriculumList.add(lectureVm);
         }
 
-        List<Quiz> quizzes = section.getQuizzes();
+        List<Quiz> quizzes = quizRepository.findBySectionId(sectionId);
         for (Quiz quiz : quizzes) {
             QuizVM quizVM = new QuizVM();
             quizVM.setId(quiz.getId());

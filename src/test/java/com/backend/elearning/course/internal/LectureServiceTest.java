@@ -11,10 +11,8 @@ import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.Section;
-import com.backend.elearning.course.service.ContentUseCheck;
 import com.backend.elearning.course.service.LectureService;
 import com.backend.elearning.identity.model.ERole;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,15 +37,11 @@ public class LectureServiceTest {
     @Mock
     private CourseEdits courseEdits;
 
-    @Mock
-    private ContentUseCheck contentUseCheck;
-
     private LectureService lectureService;
 
     @BeforeEach
     void beforeEach() {
-        lectureService =
-                new LectureServiceImpl(lectureRepository, sectionRepository, courseEdits, List.of(contentUseCheck));
+        lectureService = new LectureServiceImpl(lectureRepository, sectionRepository, courseEdits);
         SecurityContextHolder.setContext(
                 new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
     }
@@ -76,7 +70,8 @@ public class LectureServiceTest {
         LecturePostVM lecturePostVM =
                 new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "VideoId", 1L);
         when(sectionRepository.findCourseId(lecturePostVM.sectionId())).thenReturn(Optional.of(1L));
-        when(sectionRepository.findById(lecturePostVM.sectionId())).thenReturn(Optional.of(section));
+        when(sectionRepository.findByIdAndDeletedAtIsNull(lecturePostVM.sectionId()))
+                .thenReturn(Optional.of(section));
         when(lectureRepository.save(Mockito.any(Lecture.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // When: create is called with the LecturePostVM.
@@ -143,12 +138,14 @@ public class LectureServiceTest {
     @Test
     void shouldDeleteLectureSuccessfully_whenLectureExists() {
         // Given: A lectureId for an existing lecture.
+        Lecture lecture = new Lecture();
         when(lectureRepository.findCourseId(1L)).thenReturn(Optional.of(1L));
+        when(lectureRepository.findByIdSection(1L)).thenReturn(Optional.of(lecture));
 
         // When: delete is called with the lectureId.
         lectureService.delete(1L);
 
-        // Then: The lecture is deleted from the repository.
-        verify(lectureRepository).deleteById(1L);
+        // Then: The lecture is hidden.
+        assertNotNull(lecture.getDeletedAt());
     }
 }

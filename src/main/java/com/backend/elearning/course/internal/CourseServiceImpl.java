@@ -15,8 +15,8 @@ import com.backend.elearning.course.model.CourseStatusPostVM;
 import com.backend.elearning.course.model.CourseVM;
 import com.backend.elearning.course.model.Curriculum;
 import com.backend.elearning.course.model.ECurriculumType;
+import com.backend.elearning.course.model.ELevel;
 import com.backend.elearning.course.model.Lecture;
-import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.SectionVM;
 import com.backend.elearning.course.model.StaffCourseVM;
 import com.backend.elearning.course.service.ContentUseCheck;
@@ -28,12 +28,16 @@ import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserProfileVM;
 import com.backend.elearning.identity.service.UserService;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -62,6 +66,8 @@ public class CourseServiceImpl implements CourseService {
     private static final String sortBy = "updatedAt";
     /** Students and visitors never see why an admin refused the course. */
     private static final String NO_REASON = "";
+    /** For a title without any letter or digit that a slug can contain. */
+    private static final String DEFAULT_SLUG = "course";
 
     public CourseServiceImpl(
             CourseRepository courseRepository,
@@ -93,8 +99,7 @@ public class CourseServiceImpl implements CourseService {
                 status,
                 editedSinceReview);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        Sort sort = Sort.by(sortBy);
-        sort.descending();
+        Sort sort = Sort.by(Sort.Direction.DESC, sortBy, "id");
         if (email != null) {
             log.info("email from token: {}", email);
             User user = userService
@@ -125,25 +130,30 @@ public class CourseServiceImpl implements CourseService {
     @CacheEvict(
             cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY},
             allEntries = true)
+    @Transactional
     public StaffCourseVM create(CoursePostVM coursePostVM) {
         log.info("received coursePostVM: {}", coursePostVM);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        if (courseRepository.countExistByTitle(coursePostVM.title(), null) > 0) {
-            throw new ApplicationException(ErrorCode.COURSE_TITLE_DUPLICATED);
-        }
+        requireFreeTitle(coursePostVM.title(), null);
         Category category = categoryRepository
                 .findById(coursePostVM.categoryId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, coursePostVM.categoryId()));
         User user = userService.getByEmail(email);
-        String slug = ConvertTitleToSlug.convertTitleToSlug(coursePostVM.title());
         Course course = Course.builder()
                 .title(coursePostVM.title())
+                .headline(coursePostVM.headline())
+                .description(coursePostVM.description())
+                .objectives(coursePostVM.objectives())
+                .requirements(coursePostVM.requirements())
+                .targetAudiences(coursePostVM.targetAudiences())
+                .imageId(Objects.equals(coursePostVM.image(), "") ? null : coursePostVM.image())
+                .level(coursePostVM.level())
                 .category(category)
                 .user(user)
                 .free(coursePostVM.free())
                 .price(coursePostVM.free() ? null : coursePostVM.price())
                 .status(CourseStatus.UNPUBLISHED)
-                .slug(slug)
+                .slug(freeSlug(coursePostVM.title()))
                 .contentUpdatedAt(CourseEdits.now())
                 .build();
         return toStaffSummary(courseRepository.save(course));
@@ -158,9 +168,7 @@ public class CourseServiceImpl implements CourseService {
         log.info("received coursePutVM: {}", coursePutVM);
         Course oldCourse = courseEdits.startCourseEdit(courseId);
 
-        if (courseRepository.countExistByTitle(coursePutVM.title(), courseId) > 0) {
-            throw new ApplicationException(ErrorCode.COURSE_TITLE_DUPLICATED);
-        }
+        requireFreeTitle(coursePutVM.title(), courseId);
         if (!Objects.equals(oldCourse.getCategory().getId(), coursePutVM.categoryId())) {
             Category category = categoryRepository
                     .findById(coursePutVM.categoryId())
@@ -185,6 +193,25 @@ public class CourseServiceImpl implements CourseService {
             oldCourse.setLevel(coursePutVM.level());
         }
         return toStaffSummary(courseRepository.save(oldCourse));
+    }
+
+    /** Also locks the titles and slugs, so call it before {@link #freeSlug}. */
+    private void requireFreeTitle(String title, Long courseId) {
+        courseRepository.lockTitlesAndSlugs();
+        if (courseRepository.countExistByTitle(title, courseId) > 0) {
+            throw new ApplicationException(ErrorCode.COURSE_TITLE_DUPLICATED);
+        }
+    }
+
+    private String freeSlug(String title) {
+        String converted = ConvertTitleToSlug.convertTitleToSlug(title);
+        String base = converted.isEmpty() ? DEFAULT_SLUG : converted;
+        Set<String> taken = courseRepository.findSlugsStartingWith(base);
+        String slug = base;
+        for (int number = 2; taken.contains(slug); number++) {
+            slug = base + "-" + number;
+        }
+        return slug;
     }
 
     private static StaffCourseVM toStaffSummary(Course course) {
@@ -222,13 +249,13 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private CourseVM toDetail(Course course, Function<Long, SectionVM> loadSection, String reason) {
-        Long courseId = course.getId();
-        int ratingCount = 0;
-        double roundedAverageRating = 0.0;
+        CourseRating rating = courseRepository.findRatings(List.of(course.getId())).stream()
+                .findFirst()
+                .orElse(CourseRating.NONE);
 
         AtomicInteger totalCurriculumCourse = new AtomicInteger();
         AtomicInteger totalDurationCourse = new AtomicInteger();
-        course.getSections().forEach(section -> {
+        course.getVisibleSections().forEach(section -> {
             Long sectionId = section.getId();
             List<Lecture> lectures = lectureRepository.findBySectionId(sectionId);
             int totalSeconds =
@@ -237,7 +264,7 @@ public class CourseServiceImpl implements CourseService {
         });
         String formattedHours = convertSeconds(totalDurationCourse.get());
 
-        List<SectionVM> sections = new ArrayList<>(course.getSections().stream()
+        List<SectionVM> sections = new ArrayList<>(course.getVisibleSections().stream()
                 .map(section -> loadSection.apply(section.getId()))
                 .toList());
 
@@ -257,8 +284,8 @@ public class CourseServiceImpl implements CourseService {
         return CourseVM.fromModel(
                 course,
                 sections,
-                ratingCount,
-                roundedAverageRating,
+                (int) rating.count(),
+                rating.average(),
                 totalCurriculumCourse.get(),
                 formattedHours,
                 userProfileVM,
@@ -276,7 +303,7 @@ public class CourseServiceImpl implements CourseService {
                 .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, slug));
 
         AtomicInteger totalCurriculumCourse = new AtomicInteger();
-        List<SectionVM> sections = new ArrayList<>(course.getSections().stream()
+        List<SectionVM> sections = new ArrayList<>(course.getVisibleSections().stream()
                 .map(section -> sectionService.getById(section.getId(), email))
                 .toList());
         sections.forEach(sectionVM -> {
@@ -302,11 +329,7 @@ public class CourseServiceImpl implements CourseService {
     @Override
     public List<CourseListGetVM> getByUserId(Long userId) {
         log.info("received userId: {}", userId);
-        List<Course> courses = courseRepository.findByUserIdReturnSections(userId);
-        List<CourseListGetVM> courseListGetVMS = courses.stream()
-                .map(course -> getCourseListGetVMById(course.getId()))
-                .toList();
-        return courseListGetVMS;
+        return toListVMs(courseRepository.findByUserIdReturnSections(userId));
     }
 
     @Override
@@ -315,8 +338,8 @@ public class CourseServiceImpl implements CourseService {
             int pageNum,
             int pageSize,
             String title,
-            Float rating,
-            List<String> level,
+            Double rating,
+            List<ELevel> level,
             List<Boolean> free,
             String categoryName) {
         log.info(
@@ -329,14 +352,23 @@ public class CourseServiceImpl implements CourseService {
                 free,
                 categoryName);
         Pageable pageable = PageRequest.of(pageNum, pageSize);
-        Page<Course> coursePage =
-                courseRepository.findByMultiQueryWithKeyword(pageable, title, rating, level, free, categoryName);
-        List<Course> courses = coursePage.getContent();
-        List<CourseListGetVM> courseListGetVMS = courses.stream()
-                .map(course -> getCourseListGetVMById(course.getId()))
-                .toList();
+        Page<Course> coursePage = courseRepository.findByMultiQueryWithKeyword(
+                pageable, title, rating, noFilterIfEmpty(level), noFilterIfEmpty(free), categoryName);
         return new PageResponse<>(
-                pageNum, pageSize, coursePage.getTotalPages(), coursePage.getTotalElements(), courseListGetVMS);
+                pageNum,
+                pageSize,
+                coursePage.getTotalPages(),
+                coursePage.getTotalElements(),
+                toListVMs(coursePage.getContent()));
+    }
+
+    /** A parameter sent without a value, as in "level=", arrives as an empty list or as nulls. */
+    private static <T> List<T> noFilterIfEmpty(List<T> values) {
+        if (values == null) {
+            return null;
+        }
+        List<T> sent = values.stream().filter(Objects::nonNull).toList();
+        return sent.isEmpty() ? null : sent;
     }
 
     @Override
@@ -347,7 +379,7 @@ public class CourseServiceImpl implements CourseService {
     public void delete(Long id) {
         log.info("received courseId: {}", id);
         Course course = courseEdits.startCourseEdit(id);
-        if (course.getSections().size() > 0) {
+        if (!course.getVisibleSections().isEmpty()) {
             throw new ApplicationException(ErrorCode.COURSE_HAS_SECTIONS, id);
         }
         contentUseChecks.forEach(check -> check.requireCourseUnused(id));
@@ -425,7 +457,7 @@ public class CourseServiceImpl implements CourseService {
             missing.add("price");
         }
         if (lectureRepository.findVideoIdsByCourseId(course.getId()).stream().allMatch(String::isBlank)) {
-            missing.add("lecture video");
+            missing.add(LectureServiceImpl.LECTURE_VIDEO);
         }
         if (!missing.isEmpty()) {
             throw new ApplicationException(ErrorCode.COURSE_NOT_READY, course.getId(), String.join(", ", missing));
@@ -446,11 +478,7 @@ public class CourseServiceImpl implements CourseService {
         Pageable pageable = PageRequest.of(pageNum, pageSize);
         Page<Course> coursePage =
                 courseRepository.findByMultiQueryWithKeyword(pageable, null, null, null, null, categoryName);
-        List<Course> courses = coursePage.getContent();
-        List<CourseListGetVM> courseListGetVMS = courses.stream()
-                .map(course -> getCourseListGetVMById(course.getId()))
-                .toList();
-        return courseListGetVMS;
+        return toListVMs(coursePage.getContent());
     }
 
     @Override
@@ -465,48 +493,53 @@ public class CourseServiceImpl implements CourseService {
     @Override
     public CourseListGetVM getCourseListGetVMById(Long id) {
         log.info("received id: {}", id);
-        Course course = courseRepository
-                .findByIdReturnSections(id)
+        return Optional.ofNullable(getCourseListGetVMsByIds(List.of(id)).get(id))
                 .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, id));
-        Long courseId = course.getId();
-        int ratingCount = 0;
-        double roundedAverageRating = 0.0;
-
-        // get totalCurriculum, total duration of course by section
-        AtomicInteger totalCurriculumCourse = new AtomicInteger();
-        AtomicInteger totalDurationCourse = new AtomicInteger();
-
-        course.getSections().forEach(section -> {
-            Long sectionId = section.getId();
-            List<Lecture> lectures = lectureRepository.findBySectionId(sectionId);
-            List<Quiz> quizzes = quizRepository.findBySectionId(sectionId);
-            totalCurriculumCourse.addAndGet(lectures.size());
-            totalCurriculumCourse.addAndGet(quizzes.size());
-            int totalSeconds =
-                    lectures.stream().mapToInt(lecture -> lecture.getDuration()).sum();
-            totalDurationCourse.addAndGet(totalSeconds);
-        });
-        String formattedHours = convertSeconds(totalDurationCourse.get());
-
-        Long discountedPrice = course.isFree() ? null : course.getPrice();
-
-        return CourseListGetVM.fromModel(
-                course,
-                formattedHours,
-                totalCurriculumCourse.get(),
-                roundedAverageRating,
-                ratingCount,
-                discountedPrice);
     }
 
-    private String convertSeconds(int seconds) {
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, CourseListGetVM> getCourseListGetVMsByIds(Collection<Long> ids) {
+        return toListVMs(courseRepository.findAllWithUserAndCategory(ids)).stream()
+                .collect(Collectors.toMap(CourseListGetVM::id, Function.identity()));
+    }
+
+    /** Uses the same number of queries for any number of courses. */
+    private List<CourseListGetVM> toListVMs(List<Course> courses) {
+        List<Long> ids = courses.stream().map(Course::getId).toList();
+        Map<Long, CourseRating> ratings = byCourse(courseRepository.findRatings(ids), CourseRating::courseId);
+        Map<Long, LectureTotals> lectures = byCourse(lectureRepository.findTotals(ids), LectureTotals::courseId);
+        Map<Long, QuizTotals> quizzes = byCourse(quizRepository.findTotals(ids), QuizTotals::courseId);
+        return courses.stream()
+                .map(course -> {
+                    Long id = course.getId();
+                    CourseRating rating = ratings.getOrDefault(id, CourseRating.NONE);
+                    LectureTotals lectureTotals = lectures.getOrDefault(id, LectureTotals.NONE);
+                    long items = lectureTotals.count()
+                            + quizzes.getOrDefault(id, QuizTotals.NONE).count();
+                    return CourseListGetVM.fromModel(
+                            course,
+                            convertSeconds(lectureTotals.seconds()),
+                            (int) items,
+                            rating.average(),
+                            (int) rating.count(),
+                            course.isFree() ? null : course.getPrice());
+                })
+                .toList();
+    }
+
+    private static <T> Map<Long, T> byCourse(List<T> rows, Function<T, Long> courseId) {
+        return rows.stream().collect(Collectors.toMap(courseId, Function.identity()));
+    }
+
+    private String convertSeconds(long seconds) {
         if (seconds < 3600) {
-            int minutes = seconds / 60;
-            int remainingSeconds = seconds % 60;
+            long minutes = seconds / 60;
+            long remainingSeconds = seconds % 60;
             return minutes + " phút " + remainingSeconds + " giây";
         } else {
-            int hours = seconds / 3600;
-            int minutes = (seconds % 3600) / 60;
+            long hours = seconds / 3600;
+            long minutes = (seconds % 3600) / 60;
             return hours + " giờ " + minutes + " phút";
         }
     }

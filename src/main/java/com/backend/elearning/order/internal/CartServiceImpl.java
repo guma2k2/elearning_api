@@ -13,6 +13,7 @@ import com.backend.elearning.order.model.Cart;
 import com.backend.elearning.order.model.CartListGetVM;
 import com.backend.elearning.order.service.CartService;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -90,13 +91,11 @@ public class CartServiceImpl implements CartService {
     public List<CartListGetVM> listCartForUser() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         List<Cart> carts = cartRepository.findByUserEmail(email);
-        List<CartListGetVM> cartListGetVMS = carts.stream()
-                .map(cart -> {
-                    Course course = cart.getCourse();
-                    CourseListGetVM courseListGetVM = courseService.getCourseListGetVMById(course.getId());
-                    return new CartListGetVM(cart.getId(), courseListGetVM, cart.isBuyLater());
-                })
+        Map<Long, CourseListGetVM> courses = courseService.getCourseListGetVMsByIds(
+                carts.stream().map(cart -> cart.getCourse().getId()).toList());
+        return carts.stream()
+                .map(cart -> new CartListGetVM(
+                        cart.getId(), courses.get(cart.getCourse().getId()), cart.isBuyLater()))
                 .toList();
-        return cartListGetVMS;
     }
 }

@@ -51,7 +51,7 @@ erDiagram
     course {
         bigint id PK
         varchar title UK "NOT NULL, max 60"
-        varchar slug
+        varchar slug UK
         varchar headline
         text description
         varchar image_id
@@ -71,6 +71,7 @@ erDiagram
         varchar title
         float number
         varchar objective
+        timestamp deleted_at "hidden when set"
         bigint course_id FK
     }
 
@@ -79,8 +80,9 @@ erDiagram
         varchar title "NOT NULL, max 80"
         float number
         varchar video_id
-        varchar lecture_details
+        text lecture_details
         int duration "seconds"
+        timestamp deleted_at "hidden when set"
         bigint section_id FK
     }
 
@@ -88,21 +90,22 @@ erDiagram
         bigint id PK
         varchar title
         float number
-        varchar description
+        text description
+        timestamp deleted_at "hidden when set"
         bigint section_id FK
     }
 
     question {
         bigint id PK
-        varchar title
+        text title
         varchar type "QuestionType, NOT NULL"
         bigint quiz_id FK
     }
 
     answer {
         bigint id PK
-        varchar answer_text
-        varchar reason
+        text answer_text
+        text reason
         boolean correct
         bigint question_id FK
     }

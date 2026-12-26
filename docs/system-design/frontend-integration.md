@@ -88,6 +88,8 @@ Paged endpoints accept:
 | `pageNum` | integer | `0` | Starts at 0. Negative values fail |
 | `pageSize` | integer | `20` unless stated | At least 1 |
 
+The course lists (`/courses/search`, `/courses/category/{categoryName}`, `/admin/courses/paging`) and `/reviews/search/{courseId}` accept a `pageSize` of 1 to 50. An invalid page returns `bad_request`. In the other lists it returns `internal_error`.
+
 They return this object in `data`, called **Page of X** below:
 
 ```json
@@ -119,18 +121,21 @@ The request and response timestamp formats differ, so convert before sending a v
 - **Required** below means the request fails or produces unusable data without the field.
 - Numbers and booleans marked required must be present and not `null`. Otherwise the result is `bad_request` with a technical message that is not suitable for display.
 - An unknown enum value in a **body** returns `invalid_enum_value` with the allowed values. Enum values are case-sensitive.
-- A missing or badly typed **path or query** value returns `internal_error`.
+- An unknown enum value in the **path or query** returns `invalid_enum_value` too. Any other badly typed value there returns `bad_request`, and a missing one returns `internal_error`.
 - Rules marked **client-side** are not checked by the server. Enforce them in the UI.
-- Text longer than these limits returns `internal_error`:
+- Text longer than these limits returns `internal_error`. For courses, sections, lectures, quizzes and questions it returns `bad_request`:
 
 | Field | Max length |
 |---|---|
 | `email` | 50 |
 | `first_name`, `last_name` | 20 |
 | Category name | 40 |
+| Course title | 60 |
 | Lecture title | 80 |
 | Note content | 500 |
 | Course description | Unlimited |
+| `lecture_details` | 20,000 |
+| Quiz description, question title, `answer_text`, answer `reason` | 2,000 |
 | All other text | 255 |
 
 ### Enums
@@ -213,7 +218,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "title": "Spring Boot",
   "headline": "Build REST APIs",
   "level": "Beginner",
-  "slug": "Spring-Boot",
+  "slug": "spring-boot",
   "total_duration_course": "2 phút 5 giây",
   "total_lectures": 2,
   "average_rating": 0.0,
@@ -230,7 +235,8 @@ Instructors/admins and students are stored separately, so the same `id` can exis
 - `total_lectures` counts lectures and quizzes.
 - `headline` and `image` can be `null`.
 - `price` is in VND.
-- `average_rating`, `rating_count` and `discounted_price` are not calculated yet. See [Known issues](#21-known-issues).
+- `average_rating` (1 decimal) and `rating_count` count only `PUBLISHED` reviews. Both are `0` for a course without any. Lists can be up to 5 minutes behind.
+- `discounted_price` is not calculated yet. See [Known issues](#21-known-issues).
 
 ### CourseBrief
 
@@ -252,7 +258,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "id": 1,
   "title": "Spring Boot",
   "headline": "Build REST APIs",
-  "slug": "Spring-Boot",
+  "slug": "spring-boot",
   "objectives": ["Build an API"],
   "requirements": ["Basic Java"],
   "target_audiences": ["Backend developers"],
@@ -295,7 +301,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   - `content_updated_at`: the last change to the course or its content, for example `"2026-12-26T10:15:30.123456"`. Keep the exact text, because an admin sends it back to approve the course.
   - `reviewed_at`: the last approval or recheck by an admin.
 - A new course has `null` for `headline`, `objectives`, `requirements`, `target_audiences`, `description` and `image`, and `""` for `level`.
-- **Reduced form:** only `GET /courses/{id}` and `GET /admin/courses/{id}` fill everything. Create, update and the admin list return `sections: []`, `user: null`, `discounted_price: 0`, `total_lecture_course: 0` and `total_duration_course: ""`.
+- **Reduced form:** only `GET /courses/{id}` and `GET /admin/courses/{id}` fill everything. Create, update and the admin list return `sections: []`, `user: null`, `discounted_price: 0`, `total_lecture_course: 0`, `total_duration_course: ""` and a rating of `0`. The rating is also `0` in `GET /courses/{slug}/learn`.
 
 ### Section
 
@@ -727,7 +733,7 @@ Profile with courses. **Access:** Admin
         "title": "Spring Boot",
         "headline": "Build REST APIs",
         "level": "Beginner",
-        "slug": "Spring-Boot",
+        "slug": "spring-boot",
         "total_duration_course": "2 phút 5 giây",
         "total_lectures": 2,
         "average_rating": 0.0,
@@ -1145,12 +1151,14 @@ Main catalogue search, newest first. Only `PUBLISHED` courses. **Access:** Publi
 | Query | Type | Required | Notes |
 |---|---|---|---|
 | `pageNum` | integer | No | Default `0` |
-| `pageSize` | integer | No | Default `10` |
+| `pageSize` | integer | No | Default `10`, at most `50` |
 | `keyword` | string | No | Part of the title, case-insensitive |
-| `ratingStar` | number | No | Minimum average rating, for example `4.5` |
+| `ratingStar` | number | No | Minimum `average_rating`, for example `4.5` |
 | `free` | boolean | No | Repeatable: `free=true&free=false` |
 | `categoryName` | string | No | Exact name. Also matches the parent category |
-| `level` | string | No | **Not usable now**, see [Known issues](#21-known-issues) |
+| `level` | enum | No | `Beginner`, `Intermediate`, `Expert` or `AllLevel`. Repeatable: `level=Beginner&level=Expert` |
+
+An empty `level=` or `free=` applies no filter.
 
 **Response:** Page of [CourseCard](#coursecard)
 
@@ -1169,7 +1177,7 @@ Main catalogue search, newest first. Only `PUBLISHED` courses. **Access:** Publi
         "title": "Spring Boot",
         "headline": "Build REST APIs",
         "level": "Beginner",
-        "slug": "Spring-Boot",
+        "slug": "spring-boot",
         "total_duration_course": "2 phút 5 giây",
         "total_lectures": 2,
         "average_rating": 0.0,
@@ -1201,7 +1209,7 @@ Main catalogue search, newest first. Only `PUBLISHED` courses. **Access:** Publi
       "title": "Spring Boot",
       "headline": "Build REST APIs",
       "level": "Beginner",
-      "slug": "Spring-Boot",
+      "slug": "spring-boot",
       "total_duration_course": "2 phút 5 giây",
       "total_lectures": 2,
       "average_rating": 0.0,
@@ -1242,7 +1250,7 @@ Only `PUBLISHED` courses, for every caller. Staff use `GET /admin/courses/{id}` 
     "id": 1,
     "title": "Spring Boot",
     "headline": "Build REST APIs",
-    "slug": "Spring-Boot",
+    "slug": "spring-boot",
     "objectives": ["Build an API"],
     "requirements": ["Basic Java"],
     "target_audiences": ["Backend developers"],
@@ -1311,7 +1319,7 @@ Only `PUBLISHED` courses, for every caller. Staff use `GET /admin/courses/{id}` 
 
 ### GET `/api/v1/courses/{slug}/learn`
 
-Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as returned by the API. It is case-sensitive (`Spring-Boot`, not `spring-boot`).
+Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as returned by the API. It is case-sensitive, and older courses can have capital letters and accents in their slug.
 
 **Response:** the course and the item to open first
 
@@ -1324,7 +1332,7 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
       "id": 1,
       "title": "Spring Boot",
       "headline": "Build REST APIs",
-      "slug": "Spring-Boot",
+      "slug": "spring-boot",
       "objectives": ["Build an API"],
       "requirements": ["Basic Java"],
       "target_audiences": ["Backend developers"],
@@ -1419,6 +1427,8 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
 
 `editedSinceReview=true` returns only `PUBLISHED` courses that were edited after the last approval or recheck.
 
+The course whose own fields or status changed last comes first. Editing its sections, lectures, quizzes or questions does not move it.
+
 **Response:** Page of [CourseDetail](#coursedetail) in reduced form
 
 ```json
@@ -1435,7 +1445,7 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
         "id": 1,
         "title": "Spring Boot",
         "headline": "Build REST APIs",
-        "slug": "Spring-Boot",
+        "slug": "spring-boot",
         "objectives": ["Build an API"],
         "requirements": ["Basic Java"],
         "target_audiences": ["Backend developers"],
@@ -1477,10 +1487,13 @@ Creates a draft. **Access:** Admin, Instructor
 | `category_id` | integer | Yes | Existing category |
 | `free` | boolean | Yes | |
 | `price` | integer | When `free` is `false` | VND, at least 1. Not saved for a free course |
+| `headline`, `objectives`, `requirements`, `target_audiences`, `description`, `image`, `level` | | No | Same as in the update. An empty `image` is saved as `null` |
 
 ```json
 { "title": "Spring Boot", "category_id": 2, "free": false, "price": 200000 }
 ```
+
+The slug is made from the title: `a-z`, `0-9` and `-` only, without accents. If it is taken, `-2`, `-3` and so on is added.
 
 **Response:** [CourseDetail](#coursedetail) in reduced form, with `status` = `UNPUBLISHED`
 
@@ -1492,7 +1505,7 @@ Creates a draft. **Access:** Admin, Instructor
     "id": 1,
     "title": "Spring Boot",
     "headline": null,
-    "slug": "Spring-Boot",
+    "slug": "spring-boot",
     "objectives": null,
     "requirements": null,
     "target_audiences": null,
@@ -1533,15 +1546,15 @@ Other fields are ignored here. Save them with the update endpoint, and **set `le
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `title` | string | Yes | Not blank, max 60, unique |
-| `headline` | string | No | |
-| `objectives` | string[] | No | |
-| `requirements` | string[] | No | |
-| `target_audiences` | string[] | No | |
+| `headline` | string | No | Max 255 |
+| `objectives` | string[] | No | Each line max 255 |
+| `requirements` | string[] | No | Each line max 255 |
+| `target_audiences` | string[] | No | Each line max 255 |
 | `description` | string | No | |
 | `level` | enum | Yes | Course level. Omitting it keeps the current one |
 | `free` | boolean | Yes | |
 | `price` | integer | When `free` is `false` | VND, at least 1. Not saved for a free course |
-| `image` | string | No | Image URL. Send `""` to keep the current one |
+| `image` | string | No | Image URL, max 255. Send `""` to keep the current one |
 | `category_id` | integer | Yes | Existing category |
 
 ```json
@@ -1572,7 +1585,7 @@ This is a full update: optional fields that are omitted are cleared, including `
     "id": 1,
     "title": "Spring Boot",
     "headline": "Build REST APIs",
-    "slug": "Spring-Boot",
+    "slug": "spring-boot",
     "objectives": ["Build an API"],
     "requirements": ["Basic Java"],
     "target_audiences": ["Backend developers"],
@@ -1716,6 +1729,10 @@ Courses that are not in another promotion running now. **Access:** Admin
 
 `number` is the sort position and may be a decimal. Within a section, lectures and quizzes share one sequence.
 
+Deleted lectures, quizzes and sections disappear from every screen, and using their id returns the not-found error. Students' progress, notes and discussion questions stay in the database. Notes of a deleted lecture are still returned, with a `lecture_id` that is no longer in the outline.
+
+A course on sale keeps at least one lecture with a video. Deleting the last one or clearing its `video` returns `course_not_ready`, so the owner stops selling the course first.
+
 Every create, update and delete in this section returns `course_under_review` while the course is `UNDER_REVIEW`. The owner cancels the submission first.
 
 ### Sections
@@ -1724,9 +1741,9 @@ Every create, update and delete in this section returns `course_under_review` wh
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `title` | string | Yes | Not empty (client-side) |
+| `title` | string | Yes | Not blank, max 255 |
 | `number` | number | Yes | |
-| `objective` | string | No | |
+| `objective` | string | No | Max 255 |
 | `course_id` | integer | Yes | Existing course |
 
 ```json
@@ -1835,7 +1852,7 @@ Every create, update and delete in this section returns `course_under_review` wh
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `section_not_found`, `bad_request` (the section still has lectures or quizzes)
+**Errors:** `section_not_found`, `section_has_items` (the section still has lectures or quizzes)
 
 ### Lectures
 
@@ -1843,16 +1860,18 @@ Every create, update and delete in this section returns `course_under_review` wh
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `title` | string | Yes | Not empty (client-side), max 80 |
+| `title` | string | Yes | Not blank, max 80 |
 | `number` | number | Yes | |
-| `duration` | integer | Yes | Must be sent, but is not saved on create. Send `0` |
+| `video` | string | No | Video URL, max 255. Returned as `video_id` |
+| `duration` | integer | Yes | Seconds, 0 or more |
+| `lecture_details` | string | No | Max 20,000 |
 | `section_id` | integer | Yes | Existing section |
 
 ```json
 { "title": "What is Spring?", "number": 1.1, "duration": 0, "section_id": 1 }
 ```
 
-Only `title`, `number` and `section_id` are saved. Add the video and text with the update endpoint.
+The video and the text can also be added later with the update endpoint.
 
 **Response:** [Lecture](#lecture).
 
@@ -1882,11 +1901,11 @@ Only `title`, `number` and `section_id` are saved. Add the video and text with t
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `title` | string | Yes | Not empty (client-side), max 80 |
+| `title` | string | Yes | Not blank, max 80 |
 | `number` | number | Yes | |
-| `video` | string | No | Video URL. Returned as `video_id` |
-| `duration` | integer | Yes | Seconds, 0 or more (client-side) |
-| `lecture_details` | string | No | Max 255 |
+| `video` | string | No | Video URL, max 255. Returned as `video_id` |
+| `duration` | integer | Yes | Seconds, 0 or more |
+| `lecture_details` | string | No | Max 20,000 |
 | `section_id` | integer | Yes | Must be the lecture's current section |
 
 ```json
@@ -1924,7 +1943,7 @@ This is a full update: omitting `video` or `lecture_details` clears it.
 }
 ```
 
-**Errors:** `lecture_not_found`, `lecture_section_mismatch`
+**Errors:** `lecture_not_found`, `lecture_section_mismatch`, `course_not_ready` (it clears the last video of a course on sale)
 
 #### DELETE `/api/v1/admin/lectures/{id}`
 
@@ -1934,7 +1953,7 @@ This is a full update: omitting `video` or `lecture_details` clears it.
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `lecture_in_use` (it has student progress, notes or questions)
+**Errors:** `course_not_ready` (it has the last video of a course on sale)
 
 ### Quizzes
 
@@ -1942,9 +1961,9 @@ This is a full update: omitting `video` or `lecture_details` clears it.
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `title` | string | Yes | Not empty (client-side) |
+| `title` | string | Yes | Not blank, max 255 |
 | `number` | number | Yes | |
-| `description` | string | No | |
+| `description` | string | No | Max 2,000 |
 | `section_id` | integer | Yes | Existing section |
 
 ```json
@@ -1970,7 +1989,7 @@ This is a full update: omitting `video` or `lecture_details` clears it.
 }
 ```
 
-**Errors:** `lecture_not_found` (this means the section was not found)
+**Errors:** `section_not_found`
 
 #### PUT `/api/v1/admin/quizzes/{id}`
 
@@ -1995,9 +2014,11 @@ This is a full update: omitting `video` or `lecture_details` clears it.
 }
 ```
 
-**Errors:** `lecture_not_found` (this means the quiz was not found), `lecture_section_mismatch`
+**Errors:** `quiz_not_found`, `lecture_section_mismatch`
 
 #### DELETE `/api/v1/admin/quizzes/{id}`
+
+Deletes the quiz with its questions.
 
 **Response:** No content.
 
@@ -2005,9 +2026,7 @@ This is a full update: omitting `video` or `lecture_details` clears it.
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `lecture_not_found` (quiz not found), `bad_request` (the quiz still has questions), `quiz_in_use` (it has student progress)
-
-There is no endpoint to delete a question or an answer, so a quiz with questions cannot be deleted.
+**Errors:** `quiz_not_found`
 
 ### Questions
 
@@ -2015,12 +2034,12 @@ There is no endpoint to delete a question or an answer, so a quiz with questions
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `title` | string | Yes | Not empty (client-side) |
+| `title` | string | Yes | Not blank, max 2,000 |
 | `type` | enum | Yes | `SINGLE_CHOICE` or `MULTIPLE_CHOICE` |
 | `quiz_id` | integer | Yes | Existing quiz |
 | `answers` | object[] | Yes | Must contain the correct answers |
-| `answers[].answer_text` | string | Yes | Not empty (client-side) |
-| `answers[].reason` | string | No | Explanation shown to the student |
+| `answers[].answer_text` | string | Yes | Not blank, max 2,000 |
+| `answers[].reason` | string | No | Explanation shown to the student, max 2,000 |
 | `answers[].correct` | boolean | Yes | `SINGLE_CHOICE`: exactly one `true`. `MULTIPLE_CHOICE`: at least two |
 
 ```json
@@ -2053,7 +2072,7 @@ There is no endpoint to delete a question or an answer, so a quiz with questions
 }
 ```
 
-**Errors:** `quiz_not_found`, `invalid_correct_answers`, `invalid_enum_value` (unknown `type`), `bad_request` (missing `title`, `type`, `quiz_id` or `answers`)
+**Errors:** `quiz_not_found`, `invalid_correct_answers`, `invalid_enum_value` (unknown `type`), `bad_request` (a field is missing, blank or too long)
 
 #### GET `/api/v1/admin/questions/{id}`
 
@@ -2083,7 +2102,7 @@ There is no endpoint to delete a question or an answer, so a quiz with questions
 
 - With `id`: updates that answer.
 - Without `id`: adds a new answer.
-- Answers left out are kept, not deleted. They also count as correct answers, so to choose another correct answer, send the old one with `correct: false` in the same request.
+- Answers left out are kept, not deleted. To delete one, use the endpoint below. They also count as correct answers, so to choose another correct answer, send the old one with `correct: false` in the same request.
 - `answers: []` keeps every answer.
 
 **Response:** [Question](#question), containing only the answers that were sent
@@ -2106,6 +2125,30 @@ There is no endpoint to delete a question or an answer, so a quiz with questions
 
 **Errors:** `question_not_found`, `answer_not_found`, `invalid_correct_answers`, `invalid_enum_value`, `bad_request` (wrong `quiz_id`; see also [Known issues](#21-known-issues))
 
+#### DELETE `/api/v1/admin/questions/{id}`
+
+Deletes the question and its answers for good. A quiz can be left without questions.
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `question_not_found`
+
+#### DELETE `/api/v1/admin/questions/{questionId}/answers/{answerId}`
+
+Deletes one answer for good. The remaining answers must still fit the `type`, so to delete the only correct answer, mark another one as correct first.
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `question_not_found`, `answer_not_found` (also for an answer of another question), `invalid_correct_answers`
+
 ---
 
 ## 8. Cart
@@ -2122,7 +2165,7 @@ There is no endpoint to delete a question or an answer, so a quiz with questions
     "title": "Spring Boot",
     "headline": "Build REST APIs",
     "level": "Beginner",
-    "slug": "Spring-Boot",
+    "slug": "spring-boot",
     "total_duration_course": "2 phút 5 giây",
     "total_lectures": 2,
     "average_rating": 0.0,
@@ -2155,7 +2198,7 @@ There is no endpoint to delete a question or an answer, so a quiz with questions
         "title": "Spring Boot",
         "headline": "Build REST APIs",
         "level": "Beginner",
-        "slug": "Spring-Boot",
+        "slug": "spring-boot",
         "total_duration_course": "2 phút 5 giây",
         "total_lectures": 2,
         "average_rating": 0.0,
@@ -2189,7 +2232,7 @@ No body.
       "title": "Spring Boot",
       "headline": "Build REST APIs",
       "level": "Beginner",
-      "slug": "Spring-Boot",
+      "slug": "spring-boot",
       "total_duration_course": "2 phút 5 giây",
       "total_lectures": 2,
       "average_rating": 0.0,
@@ -2648,7 +2691,7 @@ Best-selling courses on sale. A course that was taken down can stay in the list 
       "title": "Spring Boot",
       "headline": "Build REST APIs",
       "level": "Beginner",
-      "slug": "Spring-Boot",
+      "slug": "spring-boot",
       "total_duration_course": "2 phút 5 giây",
       "total_lectures": 2,
       "average_rating": 0.0,
@@ -2831,7 +2874,7 @@ Enrolled courses.
         "title": "Spring Boot",
         "headline": "Build REST APIs",
         "level": "Beginner",
-        "slug": "Spring-Boot",
+        "slug": "spring-boot",
         "total_duration_course": "2 phút 5 giây",
         "total_lectures": 2,
         "average_rating": 0.0,
@@ -2850,7 +2893,7 @@ Enrolled courses.
 
 - `course` is a [CourseCard](#coursecard).
 - `review` is the student's own review, or `null`.
-- `percent_finished` is 0 to 100.
+- `percent_finished` is 0 to 100. It counts finished lectures and quizzes, without deleted ones.
 
 ### POST `/api/v1/learning-course`
 
@@ -3038,11 +3081,11 @@ The id goes in the body, not in the path. The lecture cannot be changed.
 | Query | Type | Required | Notes |
 |---|---|---|---|
 | `pageNum` | integer | No | Default `0` |
-| `pageSize` | integer | No | Default `4` |
+| `pageSize` | integer | No | Default `4`, at most `50` |
 | `ratingStar` | integer | No | 1 to 5, exact match |
 | `sortDir` | string | No | By creation date. `desc` (default) or `asc` |
 
-**Response:** a page of Review with the rating distribution
+**Response:** a page of Review with the rating distribution. `student` has no `email`, and `reason` is always `""`
 
 ```json
 {
@@ -3062,7 +3105,6 @@ The id goes in the body, not in the path. The lecture cannot be changed.
           "id": 1,
           "first_name": "An",
           "last_name": "Tran",
-          "email": "student@example.com",
           "photo": "",
           "role": "ROLE_STUDENT"
         },
@@ -3081,7 +3123,7 @@ The id goes in the body, not in the path. The lecture cannot be changed.
 }
 ```
 
-Without `ratingStar`, only `PUBLISHED` reviews are returned. With `ratingStar`, reviews of every status are returned, so filter on `status`. The percentages count reviews of every status.
+Only `PUBLISHED` reviews are returned and counted in the percentages. To recognise the student's own review, compare `student.id`.
 
 ### POST `/api/v1/reviews`
 
@@ -3091,7 +3133,7 @@ Without `ratingStar`, only `PUBLISHED` reviews are returned. With `ratingStar`, 
 |---|---|---|---|
 | `course_id` | integer | Yes | Existing course |
 | `content` | string | No | Max 255 |
-| `rating_star` | integer | Yes | Not null. 1 to 5 (client-side) |
+| `rating_star` | integer | Yes | 1 to 5 |
 
 ```json
 { "course_id": 1, "content": "Great course", "rating_star": 5 }
@@ -3125,7 +3167,7 @@ Without `ratingStar`, only `PUBLISHED` reviews are returned. With `ratingStar`, 
 
 **Errors:** `bad_request`. An unknown course, or a caller who is not a student, returns `internal_error`.
 
-The server does not prevent a second review of the same course. Check `review` in `GET /learning-course/student` first, and update it if it exists.
+The server does not prevent a second review of the same course, and all approved ones count in the rating. `review` in `GET /learning-course/student` is the newest one. Check it first, and update it if it exists.
 
 ### PUT `/api/v1/reviews/{id}`
 
@@ -3134,13 +3176,13 @@ The server does not prevent a second review of the same course. Check `review` i
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `content` | string | No | Max 255. Omitting it clears the text |
-| `rating_star` | integer | Yes | Not null. 1 to 5 (client-side) |
+| `rating_star` | integer | Yes | 1 to 5 |
 
 ```json
 { "content": "Great course", "rating_star": 4 }
 ```
 
-**Response:** Review. The status does not change: call the status endpoint to send it for review again.
+**Response:** Review. Editing a `PUBLISHED` review sets it to `UNDER_REVIEW`, so it is hidden until an admin approves it again. An `UNPUBLISHED` review stays refused: call the status endpoint to send it for review again.
 
 ```json
 {
@@ -3802,9 +3844,7 @@ Current server behaviour that affects the UI.
 
 | Area | Behaviour | Workaround |
 |---|---|---|
-| `GET /courses/search?level=` | Always returns `internal_error` | Do not send `level` |
 | New course without `level` | Every course list that includes it returns `internal_error`: search, category, best sellers, profile | Set `level` with an update right after creating a course |
-| `average_rating`, `rating_count` on courses | Always `0` | Use `GET /reviews/search/{courseId}` |
 | `discounted_price` | Equals `price`, or `0` for free courses. Promotions are not applied to prices or orders | Show `price` only |
 | `GET /courses/{slug}/learn` | Does not return saved progress | `percent_finished` in `GET /learning-course/student` is the only progress available |
 | `DELETE /admin/promotions/{promotionId}` | Always returns `internal_error` | None |

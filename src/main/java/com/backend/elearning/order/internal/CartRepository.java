@@ -23,11 +23,11 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
             """)
     Optional<Cart> findByEmailAndCourseId(@Param("courseId") Long courseId, @Param("email") String email);
 
+    // Without the course, because fetching it would load its category and user with separate queries.
     @Query("""
             select c
             from Cart c
             left join fetch c.student u
-            left join fetch c.course co
             where u.email = :email
             """)
     List<Cart> findByUserEmail(@Param("email") String email);

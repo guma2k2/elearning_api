@@ -47,6 +47,10 @@ public final class Constants {
         public static final String DEFAULT_PAGE_SIZE_REVIEW = "4";
         public static final String DEFAULT_PAGE_NUMBER = "0";
 
+        public static final int MAX_PAGE_SIZE = 50;
+        public static final String INVALID_PAGE_NUMBER = "pageNum must be at least 0";
+        public static final String INVALID_PAGE_SIZE = "pageSize must be from 1 to 50";
+
         public static final String DEFAULT_SORT_DIR = "desc";
     }
 }

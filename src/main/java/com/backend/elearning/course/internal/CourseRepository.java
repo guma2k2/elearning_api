@@ -2,11 +2,13 @@ package com.backend.elearning.course.internal;
 
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
+import com.backend.elearning.course.model.ELevel;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -24,6 +26,16 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Course c where c.id = :id")
     Optional<Course> findByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * Held until the transaction ends, so that two courses cannot take the same title or slug at the same time. A row
+     * lock is not enough, because a new course has no row yet.
+     */
+    @Query(value = "select 1 from pg_advisory_xact_lock(hashtext('course.title_and_slug'))", nativeQuery = true)
+    Integer lockTitlesAndSlugs();
+
+    @Query("select c.slug from Course c where c.slug = :slug or c.slug like concat(:slug, '-%')")
+    Set<String> findSlugsStartingWith(@Param("slug") String slug);
 
     @Modifying
     @Query("update Course c set c.contentUpdatedAt = :time where c.id = :id")
@@ -54,6 +66,26 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
             where c.id = :id
             """)
     Optional<Course> findByIdReturnSections(@Param("id") Long courseId);
+
+    @Query("""
+            select c
+            from Course c
+            join fetch c.category ca
+            left join fetch ca.parent
+            join fetch c.user
+            where c.id in :ids
+            """)
+    List<Course> findAllWithUserAndCategory(@Param("ids") Collection<Long> ids);
+
+    // Review belongs to a module that depends on this one, so it is used by its entity name only.
+    @Query("""
+            select new com.backend.elearning.course.internal.CourseRating(
+                r.course.id, round(avg(r.ratingStar), 1), count(r))
+            from Review r
+            where r.course.id in :courseIds and r.status = 'PUBLISHED'
+            group by r.course.id
+            """)
+    List<CourseRating> findRatings(@Param("courseIds") Collection<Long> courseIds);
 
     @Query(value = """
             select c
@@ -247,9 +279,9 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
               AND (:categoryName IS NULL OR cat.name = :categoryName OR p.name = :categoryName)
               AND (
                 :ratingStar IS NULL OR
-                (SELECT COALESCE(AVG(r.ratingStar), 0)
+                (SELECT COALESCE(ROUND(AVG(r.ratingStar), 1), 0)
                  FROM Review r
-                 WHERE r.course = c) >= :ratingStar
+                 WHERE r.course = c AND r.status = 'PUBLISHED') >= :ratingStar
               )
               AND c.status = 'PUBLISHED'
             ORDER BY c.createdAt DESC, c.id DESC
@@ -265,17 +297,17 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
               AND (:categoryName IS NULL OR cat.name = :categoryName OR p.name = :categoryName)
               AND (
                 :ratingStar IS NULL OR
-                (SELECT COALESCE(AVG(r.ratingStar), 0)
+                (SELECT COALESCE(ROUND(AVG(r.ratingStar), 1), 0)
                  FROM Review r
-                 WHERE r.course = c) >= :ratingStar
+                 WHERE r.course = c AND r.status = 'PUBLISHED') >= :ratingStar
               )
               AND c.status = 'PUBLISHED'
             """)
     Page<Course> findByMultiQueryWithKeyword(
             Pageable pageable,
             @Param("title") String title,
-            @Param("ratingStar") Float ratingStar,
-            @Param("levels") Collection<String> levels,
+            @Param("ratingStar") Double ratingStar,
+            @Param("levels") Collection<ELevel> levels,
             @Param("freeFlags") Collection<Boolean> freeFlags,
             @Param("categoryName") String categoryName);
 

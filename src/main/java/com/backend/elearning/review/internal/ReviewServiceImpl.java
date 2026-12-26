@@ -11,6 +11,7 @@ import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.review.model.PageableDataReview;
+import com.backend.elearning.review.model.PublicReviewVM;
 import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewGetListVM;
 import com.backend.elearning.review.model.ReviewPostVM;
@@ -79,7 +80,7 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    public PageableDataReview<ReviewVM> getByMultiQuery(
+    public PageableDataReview<PublicReviewVM> getByMultiQuery(
             Long courseId, Integer pageNum, int pageSize, Integer ratingStar, String sortDir) {
         Sort sort = Sort.by(sortField);
         sort = sortDir.equals("desc") ? sort.descending() : sort.ascending();
@@ -112,12 +113,8 @@ public class ReviewServiceImpl implements ReviewService {
         }
         List<Review> reviews = reviewPage.getContent();
 
-        List<ReviewVM> reviewFilterVMS = reviews.stream()
-                .map(review -> {
-                    ReviewVM reviewFilterVM = ReviewVM.fromModel(review);
-                    return reviewFilterVM;
-                })
-                .toList();
+        List<PublicReviewVM> reviewFilterVMS =
+                reviews.stream().map(PublicReviewVM::fromModel).toList();
 
         return new PageableDataReview<>(
                 pageNum,
@@ -143,6 +140,9 @@ public class ReviewServiceImpl implements ReviewService {
         review.setRatingStar(reviewPostVM.ratingStar());
         review.setContent(reviewPostVM.content());
         review.setUpdatedAt(LocalDateTime.now());
+        if (review.getStatus() == ReviewStatus.PUBLISHED) {
+            review.setStatus(ReviewStatus.UNDER_REVIEW);
+        }
         Review updatedReview = reviewRepository.save(review);
         return ReviewVM.fromModel(updatedReview);
     }
@@ -198,7 +198,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     public Optional<Review> findByStudentAndCourse(String email, Long courseId) {
-        return reviewRepository.findByStudentAndCourse(email, courseId);
+        return reviewRepository.findFirstByStudentEmailAndCourseIdOrderByCreatedAtDescIdDesc(email, courseId);
     }
 
     @Override

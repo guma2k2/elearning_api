@@ -4,6 +4,7 @@ import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.course.model.QuizPostVM;
 import com.backend.elearning.course.model.QuizVM;
 import com.backend.elearning.course.service.QuizService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,14 +24,14 @@ public class QuizController {
     }
 
     @PostMapping("/admin/quizzes")
-    public ResponseEntity<ApiResponse<QuizVM>> createCourse(@RequestBody QuizPostVM quizPostVM) {
+    public ResponseEntity<ApiResponse<QuizVM>> createCourse(@Valid @RequestBody QuizPostVM quizPostVM) {
         QuizVM quizVM = quizService.create(quizPostVM);
         return ResponseEntity.ok(ApiResponse.success(quizVM));
     }
 
     @PutMapping("/admin/quizzes/{id}")
     public ResponseEntity<ApiResponse<QuizVM>> update(
-            @RequestBody QuizPostVM quizPostVM, @PathVariable("id") Long quizId) {
+            @Valid @RequestBody QuizPostVM quizPostVM, @PathVariable("id") Long quizId) {
         QuizVM quizVM = quizService.update(quizPostVM, quizId);
         return ResponseEntity.ok(ApiResponse.success(quizVM));
     }

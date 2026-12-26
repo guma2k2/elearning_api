@@ -13,11 +13,9 @@ import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.QuizPostVM;
 import com.backend.elearning.course.model.QuizVM;
 import com.backend.elearning.course.model.Section;
-import com.backend.elearning.course.service.ContentUseCheck;
 import com.backend.elearning.course.service.QuizService;
 import com.backend.elearning.identity.model.ERole;
 import java.util.Collections;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,14 +40,11 @@ public class QuizServiceTest {
     @Mock
     private CourseEdits courseEdits;
 
-    @Mock
-    private ContentUseCheck contentUseCheck;
-
     private QuizService quizService;
 
     @BeforeEach
     void beforeEach() {
-        quizService = new QuizServiceImpl(quizRepository, sectionRepository, courseEdits, List.of(contentUseCheck));
+        quizService = new QuizServiceImpl(quizRepository, sectionRepository, courseEdits);
         SecurityContextHolder.setContext(
                 new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
     }
@@ -67,7 +62,8 @@ public class QuizServiceTest {
         section.setId(quizPostVM.sectionId());
 
         when(sectionRepository.findCourseId(quizPostVM.sectionId())).thenReturn(Optional.of(1L));
-        when(sectionRepository.findById(quizPostVM.sectionId())).thenReturn(Optional.of(section));
+        when(sectionRepository.findByIdAndDeletedAtIsNull(quizPostVM.sectionId()))
+                .thenReturn(Optional.of(section));
         when(quizRepository.save(Mockito.any(Quiz.class))).thenAnswer(invocation -> {
             Quiz quiz = invocation.getArgument(0);
             quiz.setId(1L);
@@ -162,7 +158,7 @@ public class QuizServiceTest {
         assertDoesNotThrow(() -> quizService.delete(1L));
 
         // Then
-        verify(quizRepository).delete(quiz);
+        assertNotNull(quiz.getDeletedAt());
     }
 
     @Test
@@ -175,7 +171,7 @@ public class QuizServiceTest {
     }
 
     @Test
-    void shouldThrowBadRequestExceptionWhenQuizHasQuestionsForDelete() {
+    void shouldDeleteQuizWithQuestions() {
         // Given
         Quiz quiz = new Quiz();
         quiz.setSection(new Section());
@@ -186,7 +182,10 @@ public class QuizServiceTest {
         when(quizRepository.findCourseId(1L)).thenReturn(Optional.of(1L));
         when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.of(quiz));
 
-        // When & Then
-        assertThrows(ApplicationException.class, () -> quizService.delete(1L));
+        // When
+        quizService.delete(1L);
+
+        // Then
+        assertNotNull(quiz.getDeletedAt());
     }
 }

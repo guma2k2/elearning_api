@@ -9,9 +9,12 @@ import com.backend.elearning.course.model.CoursePostVM;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.CourseStatusPostVM;
 import com.backend.elearning.course.model.CourseVM;
+import com.backend.elearning.course.model.ELevel;
 import com.backend.elearning.course.model.StaffCourseVM;
 import com.backend.elearning.course.service.CourseService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,8 +39,15 @@ public class CourseController {
 
     @GetMapping("/admin/courses/paging")
     public ResponseEntity<ApiResponse<PageResponse<StaffCourseVM>>> getPageableCourse(
-            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
-            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
+            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER)
+                    @Min(value = 0, message = Constants.PageableConstant.INVALID_PAGE_NUMBER)
+                    int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE)
+                    @Min(value = 1, message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    @Max(
+                            value = Constants.PageableConstant.MAX_PAGE_SIZE,
+                            message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    int pageSize,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) CourseStatus status,
             @RequestParam(value = "editedSinceReview", defaultValue = "false") boolean editedSinceReview) {
@@ -50,8 +60,14 @@ public class CourseController {
     @GetMapping("/courses/category/{categoryName}")
     public ResponseEntity<ApiResponse<List<CourseListGetVM>>> getPageableCourse(
             @PathVariable("categoryName") String categoryName,
-            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
+            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER)
+                    @Min(value = 0, message = Constants.PageableConstant.INVALID_PAGE_NUMBER)
+                    int pageNum,
             @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE)
+                    @Min(value = 1, message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    @Max(
+                            value = Constants.PageableConstant.MAX_PAGE_SIZE,
+                            message = Constants.PageableConstant.INVALID_PAGE_SIZE)
                     int pageSize) {
         List<CourseListGetVM> courseListGetVMS = courseService.getCoursesByCategory(categoryName, pageNum, pageSize);
         return ResponseEntity.ok(ApiResponse.success(courseListGetVMS));
@@ -63,15 +79,20 @@ public class CourseController {
                             value = "pageNum",
                             defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER,
                             required = false)
+                    @Min(value = 0, message = Constants.PageableConstant.INVALID_PAGE_NUMBER)
                     int pageNum,
             @RequestParam(
                             value = "pageSize",
                             defaultValue = Constants.PageableConstant.DEFAULT_COURSE_PAGE_SIZE,
                             required = false)
+                    @Min(value = 1, message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    @Max(
+                            value = Constants.PageableConstant.MAX_PAGE_SIZE,
+                            message = Constants.PageableConstant.INVALID_PAGE_SIZE)
                     int pageSize,
             @RequestParam(value = "keyword", required = false) String keyword,
-            @RequestParam(value = "ratingStar", required = false) Float rating,
-            @RequestParam(value = "level", required = false) List<String> level,
+            @RequestParam(value = "ratingStar", required = false) Double rating,
+            @RequestParam(value = "level", required = false) List<ELevel> level,
             @RequestParam(value = "free", required = false) List<Boolean> free,
             @RequestParam(value = "categoryName", required = false) String categoryName) {
         PageResponse<CourseListGetVM> pageableCourses =

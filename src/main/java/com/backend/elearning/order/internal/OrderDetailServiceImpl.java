@@ -7,6 +7,7 @@ import com.backend.elearning.order.api.OrderStatisticDto;
 import com.backend.elearning.order.service.OrderDetailService;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -33,11 +34,8 @@ public class OrderDetailServiceImpl implements OrderDetailService {
         Pageable pageable = PageRequest.of(pageNum, pageSize);
         Page<Long> bestSellerCourses = orderDetailRepository.getBestSellerCourses(pageable);
         List<Long> courseIds = bestSellerCourses.getContent();
-        // convert id to list of CourseListGetVM
-        List<CourseListGetVM> courseListGetVMS = courseIds.stream()
-                .map(id -> courseService.getCourseListGetVMById(id))
-                .toList();
-        return courseListGetVMS;
+        Map<Long, CourseListGetVM> courses = courseService.getCourseListGetVMsByIds(courseIds);
+        return courseIds.stream().map(courses::get).toList();
     }
 
     @Override

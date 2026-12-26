@@ -10,8 +10,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface LearningQuizRepository extends JpaRepository<LearningQuiz, Long> {
 
-    boolean existsByQuizId(Long quizId);
-
     @Query("""
            select ll
            from LearningQuiz ll
@@ -32,13 +30,13 @@ public interface LearningQuizRepository extends JpaRepository<LearningQuiz, Long
             @Param("email") String email, @Param("slug") String slug);
 
     @Query("""
-        select count(ll)
+        select count(distinct l.id)
         from LearningQuiz ll
         join ll.student st
         join ll.quiz l
         join l.section s
         join s.course c
-        where st.email = :email and c.id = :courseId
+        where st.email = :email and c.id = :courseId and ll.finished = true and l.deletedAt is null
     """)
     Long countByCourseAndStudent(@Param("email") String email, @Param("courseId") Long courseId);
 

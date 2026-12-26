@@ -9,15 +9,13 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface QuestionLectureRepo extends JpaRepository<QuestionLecture, Long> {
 
-    boolean existsByLectureId(Long lectureId);
-
     @Query("""
         select ql
         from QuestionLecture ql
         join ql.lecture l
         join ql.student s
         join l.section se
-        where l.id = :lectureId
+        where l.id = :lectureId and l.deletedAt is null
     """)
     List<QuestionLecture> getByLectureId(@Param("lectureId") Long lectureId);
 
@@ -28,7 +26,7 @@ public interface QuestionLectureRepo extends JpaRepository<QuestionLecture, Long
         join ql.student s
         join l.section se
         join se.course c
-        where c.id = :courseId
+        where c.id = :courseId and l.deletedAt is null
     """)
     List<QuestionLecture> getByCourse(@Param("courseId") Long courseId);
 
@@ -38,7 +36,7 @@ public interface QuestionLectureRepo extends JpaRepository<QuestionLecture, Long
         join ql.lecture l
         join ql.student s
         join l.section se
-        where se.id = :sectionId
+        where se.id = :sectionId and l.deletedAt is null
     """)
     List<QuestionLecture> getBySection(@Param("sectionId") Long sectionId);
 }

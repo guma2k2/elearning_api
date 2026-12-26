@@ -1,6 +1,7 @@
 package com.backend.elearning.course.internal;
 
 import com.backend.elearning.course.model.Quiz;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,14 +12,16 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface QuizRepository extends JpaRepository<Quiz, Long> {
 
-    @Query("select s.section.course.id from Quiz s where s.id = :id")
+    @Query("select s.section.course.id from Quiz s where s.id = :id and s.deletedAt is null")
     Optional<Long> findCourseId(@Param("id") Long id);
+
+    Optional<Quiz> findByIdAndDeletedAtIsNull(Long id);
 
     @Query(value = """
             select q
             from Quiz q
             left join fetch q.section
-            where q.id = :id
+            where q.id = :id and q.deletedAt is null
             """)
     Optional<Quiz> findByIdReturnSection(@Param("id") Long id);
 
@@ -26,9 +29,18 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
             select l
             from Quiz l
             left join fetch l.section s
-            where s.id = :sectionId
+            where s.id = :sectionId and l.deletedAt is null
             """)
     List<Quiz> findBySectionId(@Param("sectionId") Long sectionId);
+
+    @Query("""
+            select new com.backend.elearning.course.internal.QuizTotals(s.course.id, count(q))
+            from Quiz q
+            join q.section s
+            where s.course.id in :courseIds and q.deletedAt is null
+            group by s.course.id
+            """)
+    List<QuizTotals> findTotals(@Param("courseIds") Collection<Long> courseIds);
 
     @Query(value = """
             select q

@@ -12,14 +12,13 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.Lecture;
-import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.model.SectionPostVM;
 import com.backend.elearning.course.model.SectionVM;
 import com.backend.elearning.course.service.QuestionService;
 import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.identity.model.ERole;
-import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +37,12 @@ public class SectionServiceTest {
     private SectionRepository sectionRepository;
 
     @Mock
+    private LectureRepository lectureRepository;
+
+    @Mock
+    private QuizRepository quizRepository;
+
+    @Mock
     private CourseEdits courseEdits;
 
     @Mock
@@ -47,7 +52,8 @@ public class SectionServiceTest {
 
     @BeforeEach
     void beforeEach() {
-        sectionService = new SectionServiceImpl(sectionRepository, courseEdits, questionService);
+        sectionService = new SectionServiceImpl(
+                sectionRepository, lectureRepository, quizRepository, courseEdits, questionService);
         SecurityContextHolder.setContext(
                 new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
     }
@@ -145,11 +151,9 @@ public class SectionServiceTest {
     void shouldThrowBadRequestException_whenDeleteSectionHasLecturesOrQuizzes() {
         // Given: A section with existing lectures or quizzes.
         Section section = new Section();
-        section.setLectures(Collections.singletonList(new Lecture()));
-        section.setQuizzes(Collections.singletonList(new Quiz()));
         when(sectionRepository.findCourseId(anyLong())).thenReturn(Optional.of(1L));
-        when(sectionRepository.findByIdLectures(anyLong())).thenReturn(Optional.of(section));
-        when(sectionRepository.findByIdQuizzes(any(Section.class))).thenReturn(Optional.of(section));
+        when(sectionRepository.findByIdAndDeletedAtIsNull(anyLong())).thenReturn(Optional.of(section));
+        when(lectureRepository.findBySectionId(anyLong())).thenReturn(List.of(new Lecture()));
 
         // When: delete is called with the sectionId.
         // Then: A ApplicationException is thrown with an appropriate error message.
@@ -160,16 +164,13 @@ public class SectionServiceTest {
     void shouldDeleteSectionSuccessfully_whenDeleteWithNoLecturesOrQuizzes() {
         // Given: A section with no lectures or quizzes.
         Section section = new Section();
-        section.setLectures(Collections.emptyList());
-        section.setQuizzes(Collections.emptyList());
         when(sectionRepository.findCourseId(anyLong())).thenReturn(Optional.of(1L));
-        when(sectionRepository.findByIdLectures(anyLong())).thenReturn(Optional.of(section));
-        when(sectionRepository.findByIdQuizzes(any(Section.class))).thenReturn(Optional.of(section));
+        when(sectionRepository.findByIdAndDeletedAtIsNull(anyLong())).thenReturn(Optional.of(section));
 
         // When: delete is called with the sectionId.
         sectionService.delete(1L);
 
-        // Then: The section is deleted from the repository.
-        verify(sectionRepository).delete(section);
+        // Then: The section is hidden.
+        assertNotNull(section.getDeletedAt());
     }
 }

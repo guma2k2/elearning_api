@@ -16,6 +16,7 @@ import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewGetVM;
 import com.backend.elearning.review.service.ReviewService;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -57,17 +58,21 @@ public class LearningCourseServiceImpl implements LearningCourseService {
     public List<LearningCourseVM> getByStudent() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         List<LearningCourse> learningCourses = learningCourseRepository.findByStudentEmail(email);
+        Map<Long, CourseListGetVM> courses = courseService.getCourseListGetVMsByIds(learningCourses.stream()
+                .map(learningCourse -> learningCourse.getCourse().getId())
+                .toList());
         List<LearningCourseVM> learningCourseVMS = learningCourses.stream()
                 .map(learningCourse -> {
                     Course course = learningCourse.getCourse();
                     Long courseId = course.getId();
                     Optional<Review> reviewOptional = reviewService.findByStudentAndCourse(email, courseId);
-                    CourseListGetVM courseListGetVM = courseService.getCourseListGetVMById(courseId);
+                    CourseListGetVM courseListGetVM = courses.get(courseId);
                     int totalCurriculumCourse = courseListGetVM.totalLectures();
                     Long learningLecture = learningLectureRepository.countByCourseAndStudent(email, courseId);
                     Long learningQuiz = learningQuizRepository.countByCourseAndStudent(email, courseId);
-                    int percentFinished =
-                            (int) (((double) (learningLecture + learningQuiz) / totalCurriculumCourse) * 100);
+                    int percentFinished = totalCurriculumCourse == 0
+                            ? 0
+                            : (int) ((learningLecture + learningQuiz) * 100 / totalCurriculumCourse);
                     if (!reviewOptional.isPresent()) {
                         return new LearningCourseVM(learningCourse.getId(), null, courseListGetVM, percentFinished);
                     }
