@@ -1,6 +1,6 @@
 # E-Learning API
 
-Backend REST & WebSocket API for an Udemy-style e-learning platform built as a **strictly acyclic 12-module Modular Monolith** with **Spring Boot 4.2.1**, **Java 25 (Virtual Threads)**, and **Spring Modulith 2.2.0**.
+Backend REST & WebSocket API for an Udemy-style e-learning platform built as a **strictly acyclic 11-module Modular Monolith** with **Spring Boot 4.2.1**, **Java 25 (Virtual Threads)**, and **Spring Modulith 2.2.0**.
 
 ![Java 25](https://img.shields.io/badge/Java-25%20LTS-orange?logo=openjdk&logoColor=white)
 ![Spring Boot 4.2.1](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F?logo=springboot&logoColor=white)
@@ -14,7 +14,7 @@ Backend REST & WebSocket API for an Udemy-style e-learning platform built as a *
 
 ## Key Engineering Highlights
 
-- **12-Module Acyclic Modular Monolith** — Enforced by `spring-modulith-starter-core` and verified automatically by `ModulithStructureTest` (zero dependency cycles, zero `internal/` package leakage).
+- **11-Module Acyclic Modular Monolith** — Enforced by `spring-modulith-starter-core` and verified automatically by `ModulithStructureTest` (zero dependency cycles, zero `internal/` package leakage).
 - **Transactional Outbox Event Flows** — `spring-modulith-starter-jpa` reliably delivers `PaymentCompletedEvent` → `OrderCompletedEvent` across `payment`, `order`, and `learning` via the `event_publication` table.
 - **Java 25 Virtual Threads** — Enabled globally (`spring.threads.virtual.enabled: true`) so blocking JDBC, SMTP, Cloudinary, and Google OAuth2 (`RestClient`) calls run without platform-thread bottlenecks.
 - **Unified API Contract & Global `snake_case`** — Standardized `ApiResponse<T>`, `PageResponse<T>`, and `GlobalExceptionHandler` with Jackson 3 `SNAKE_CASE` naming across 25 REST controllers (116 endpoints), plus 3 binary `byte[]` endpoints.
@@ -44,7 +44,6 @@ flowchart TD
     discussion["discussion (L7): Q&A & WebSocket"]
 
     analytics["analytics (L8): Dashboard & Exports"]
-    composition["composition (L8): Cross-Module Reads"]
 
     identity --> notification
     course --> identity
@@ -74,12 +73,6 @@ flowchart TD
     analytics --> review
     analytics --> learning
 
-    composition --> identity
-    composition --> course
-    composition --> order
-    composition --> review
-    composition --> learning
-
     payment -. "PaymentCompletedEvent" .-> order
     order -. "OrderCompletedEvent" .-> learning
 
@@ -93,7 +86,6 @@ flowchart TD
     learning -.-> common
     discussion -.-> common
     analytics -.-> common
-    composition -.-> common
 ```
 
 Explore the full documentation suite:
@@ -259,5 +251,5 @@ Run service and controller test suites:
 
 - [ ] **Testcontainers PostgreSQL integration suite** — Replace deferred test DB setup with ephemeral PostgreSQL containers for repository and full-stack tests.
 - [ ] **Redis caching & token store** — Enable the commented Redis starter in `pom.xml` for catalog caching, rate limiting, and JWT revocation.
-- [ ] **`CourseCompositionService` live enrichment** — Aggregate live discounted price, average rating, and learner completion flags in `composition` so `course` (L3) stays strictly decoupled from `order`, `review`, and `learning`.
+- [ ] **`CourseCompositionService` live enrichment** — Aggregate live discounted price, average rating, and learner completion flags in a module above them so `course` (L3) stays strictly decoupled from `order`, `review`, and `learning`.
 - [ ] **CI workflow status badge** — Wire automated build, test, and `ModulithStructureTest` checks into `.github/workflows/cicd.yml` and surface a live status badge.

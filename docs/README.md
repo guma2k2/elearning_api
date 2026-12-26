@@ -42,13 +42,12 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | `media` | L1 | Cloudinary file upload/update/delete, URL lookup, binary download |
 | `payment` | L1 | VNPay web/mobile checkout URL generation, callback handling, payment persistence, `PaymentCompletedEvent` |
 | `identity` | L2 | Login, register, email OTP verification & resend, Google OAuth2 (web/mobile), forgot/update password, user & student management |
-| `course` | L3 | Categories, topics, courses, sections, lectures, quizzes, questions, answers, admin approval workflow, search & suggestions |
+| `course` | L3 | Categories, topics, courses, sections, lectures, quizzes, questions, answers, admin approval workflow, search & suggestions, user profile with courses (`GET /api/v1/users/{id}`) |
 | `order` | L4 | Shopping cart (`buy_later`), coupons, time-bounded promotions, orders & order details, best-sellers, `OrderCompletedEvent` |
 | `review` | L5 | Course ratings & reviews, student CRUD, admin moderation (`PUBLISHED` / `UNPUBLISHED` / `UNDER_REVIEW`), star breakdown |
 | `learning` | L6 | Course enrollments (event-driven + manual), lecture video progress, quiz completion, timestamped notes |
 | `discussion` | L7 | Lecture Q&A threads, student/instructor answers, real-time STOMP WebSocket chat broadcast |
 | `analytics` | L8 | Admin/instructor dashboard metrics, yearly/monthly revenue series, course revenue report, Excel `.xlsx` exports |
-| `composition` | L8 | Cross-module read aggregation (`GET /api/v1/users/{id}` profile enriched with instructor courses) |
 
 ---
 

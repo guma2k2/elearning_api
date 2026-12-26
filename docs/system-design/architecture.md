@@ -1,6 +1,6 @@
 # Architecture — Spring Modulith 2.2 Modular Monolith
 
-`elearning_api` is organized as a **strictly acyclic 12-module Modular Monolith** powered by **Spring Modulith 2.2.0** on **Spring Boot 4.2.1** and **Java 25 (Virtual Threads)**.
+`elearning_api` is organized as a **strictly acyclic 11-module Modular Monolith** powered by **Spring Modulith 2.2.0** on **Spring Boot 4.2.1** and **Java 25 (Virtual Threads)**.
 
 ---
 
@@ -26,7 +26,6 @@ flowchart TD
     discussion["discussion (L7): Q&A & WebSocket"]
 
     analytics["analytics (L8): Dashboard & Exports"]
-    composition["composition (L8): Cross-Module Reads"]
 
     identity --> notification
     course --> identity
@@ -56,12 +55,6 @@ flowchart TD
     analytics --> review
     analytics --> learning
 
-    composition --> identity
-    composition --> course
-    composition --> order
-    composition --> review
-    composition --> learning
-
     payment -. "PaymentCompletedEvent" .-> order
     order -. "OrderCompletedEvent" .-> learning
 
@@ -75,7 +68,6 @@ flowchart TD
     learning -.-> common
     discussion -.-> common
     analytics -.-> common
-    composition -.-> common
 ```
 
 ---
@@ -95,7 +87,6 @@ flowchart TD
 | L6 | `learning` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **` | `controller`, `service`, `model` |
 | L7 | `discussion` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `learning :: **` | `controller`, `service`, `model` |
 | L8 | `analytics` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `payment :: **`, `review :: **`, `learning :: **` | `controller`, `service`, `model` |
-| L8 | `composition` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **`, `learning :: **` | `controller` |
 
 ---
 

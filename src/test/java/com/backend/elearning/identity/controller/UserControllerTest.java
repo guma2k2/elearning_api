@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.common.security.TokenSessions;
-import com.backend.elearning.composition.controller.UserProfileCompositionController;
+import com.backend.elearning.course.controller.UserProfileController;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
@@ -39,7 +39,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(
-        controllers = {UserController.class, UserProfileCompositionController.class},
+        controllers = {UserController.class, UserProfileController.class},
         excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class UserControllerTest {
 
