@@ -170,7 +170,7 @@ public class UserControllerTest {
                 "03/03/1993",
                 "ROLE_STUDENT");
 
-        when(userService.update(userPutVm, userId)).thenReturn(updatedUser);
+        when(staffAccountService.update(userPutVm, userId)).thenReturn(updatedUser);
 
         // When & Then
         mockMvc.perform(put("/api/v1/admin/users/{id}", userId)

@@ -25,6 +25,7 @@ public class StudentAccountService {
     StudentCredentialService studentCredentialService;
     EmailChangeService emailChangeService;
     PasswordPolicyService passwordPolicyService;
+    LoginLockService loginLockService;
     RateLimiter rateLimiter;
 
     public AuthenticationVm changePassword(PasswordChangeVM request, ClientDevice device) {
@@ -34,6 +35,7 @@ public class StudentAccountService {
         AuthenticationVm changed = studentCredentialService.changePassword(
                 email, request.currentPassword(), request.newPassword(), device);
         rateLimiter.reset(RateLimitRule.STUDENT_PASSWORD_CHANGE, email);
+        loginLockService.removeLock(email);
         return changed;
     }
 

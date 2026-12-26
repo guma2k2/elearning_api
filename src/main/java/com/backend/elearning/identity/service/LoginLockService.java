@@ -6,6 +6,7 @@ import com.backend.elearning.common.ratelimit.RateLimitRule;
 import com.backend.elearning.common.ratelimit.RateLimiter;
 import com.backend.elearning.identity.internal.LoginAttemptStore;
 import com.backend.elearning.identity.model.AccountLockout;
+import com.backend.elearning.identity.model.AccountRef;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -26,6 +27,7 @@ public class LoginLockService {
     SecuritySettingsService securitySettingsService;
     LoginAttemptStore loginAttemptStore;
     RateLimiter rateLimiter;
+    TotpService totpService;
 
     /**
      * Runs the password step of a login. An {@link ApplicationException} from it counts as a failure. The count is reset
@@ -58,8 +60,13 @@ public class LoginLockService {
         return result;
     }
 
+    /** For an admin, who must learn when it fails. */
+    public void unlock(AccountRef account) {
+        loginAttemptStore.clear(totpService.findOwnerEmail(account));
+    }
+
     /** Does not fail when Redis is unavailable, because the login or the new password is already saved. */
-    private void removeLock(String email) {
+    public void removeLock(String email) {
         try {
             loginAttemptStore.clear(email);
         } catch (DataAccessException e) {

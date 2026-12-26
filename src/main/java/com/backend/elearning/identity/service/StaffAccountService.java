@@ -2,15 +2,21 @@ package com.backend.elearning.identity.service;
 
 import com.backend.elearning.common.ratelimit.RateLimitRule;
 import com.backend.elearning.common.ratelimit.RateLimiter;
+import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.identity.internal.CurrentStaff;
 import com.backend.elearning.identity.model.PasswordChangeVM;
 import com.backend.elearning.identity.model.StaffEmailChangeVM;
+import com.backend.elearning.identity.model.UserPutVm;
+import com.backend.elearning.identity.model.UserVm;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
 
-/** Changes to the logged-in staff user's own password and email. Both count towards the same attempt limit. */
+/**
+ * Changes to the password and email of staff users. Changes to the own ones need the current password, and both count
+ * towards the same attempt limit.
+ */
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -18,6 +24,8 @@ public class StaffAccountService {
 
     StaffCredentialService staffCredentialService;
     PasswordPolicyService passwordPolicyService;
+    LoginLockService loginLockService;
+    UserService userService;
     RateLimiter rateLimiter;
 
     public void changePassword(PasswordChangeVM request) {
@@ -26,6 +34,16 @@ public class StaffAccountService {
         countAttempt(userId);
         staffCredentialService.changePassword(userId, request.currentPassword(), request.newPassword());
         resetAttempts(userId);
+        loginLockService.removeLock(SecurityUtils.currentUserEmail());
+    }
+
+    /** The staff update. It accepts a password only from an admin, for another staff user. */
+    public UserVm update(UserPutVm request, Long userId) {
+        UserVm updated = userService.update(request, userId);
+        if (request.password() != null && !request.password().isBlank()) {
+            loginLockService.removeLock(updated.email());
+        }
+        return updated;
     }
 
     public void changeEmail(StaffEmailChangeVM request) {

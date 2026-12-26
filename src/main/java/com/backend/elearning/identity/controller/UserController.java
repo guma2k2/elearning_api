@@ -77,7 +77,7 @@ public class UserController {
             description = "Send a request via API to update user")
     public ResponseEntity<ApiResponse<UserVm>> update(
             @Valid @RequestBody UserPutVm userPostVm, @PathVariable("id") Long id) {
-        UserVm userVm = userService.update(userPostVm, id);
+        UserVm userVm = staffAccountService.update(userPostVm, id);
         return ResponseEntity.ok(ApiResponse.success(userVm));
     }
 

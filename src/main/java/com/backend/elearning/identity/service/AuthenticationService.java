@@ -176,6 +176,7 @@ public class AuthenticationService {
                 .redeem(request.email())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.INVALID_CODE));
         studentCredentialService.resetPassword(email, request.password());
+        loginLockService.removeLock(email);
     }
 
     public void resendVerificationCode(String email) {

@@ -100,6 +100,9 @@ class StudentAccountServiceTest {
     private PasswordPolicyService passwordPolicyService;
 
     @MockitoBean
+    private LoginLockService loginLockService;
+
+    @MockitoBean
     private HandlerExceptionResolver handlerExceptionResolver;
 
     @Autowired

@@ -46,6 +46,9 @@ class LoginLockServiceTest {
     private RateLimiter rateLimiter;
 
     @Mock
+    private TotpService totpService;
+
+    @Mock
     private Supplier<String> login;
 
     @InjectMocks
