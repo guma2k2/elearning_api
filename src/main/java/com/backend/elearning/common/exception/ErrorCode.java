@@ -11,6 +11,7 @@ public enum ErrorCode {
     BAD_REQUEST("bad_request", "Bad request"),
     TOO_MANY_REQUESTS("too_many_requests", "Too many requests. Try again in %s seconds", HttpStatus.TOO_MANY_REQUESTS),
     INVALID_TOKEN("invalid_token", "Invalid token", HttpStatus.UNAUTHORIZED),
+    SESSION_NOT_FOUND("session_not_found", "This device is not logged in"),
     INVALID_EMAIL("invalid_email", "Invalid email"),
     INVALID_CODE("invalid_code", "Invalid verification code"),
     ACCOUNT_NOT_VERIFIED(

@@ -14,6 +14,7 @@ import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentPutVM;
+import com.backend.elearning.identity.service.LoginSessionService;
 import com.backend.elearning.identity.service.StudentService;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -36,11 +37,14 @@ public class StudentServiceTest {
     @Mock
     private StudentRepository studentRepository;
 
+    @Mock
+    private LoginSessionService loginSessionService;
+
     private StudentService studentService;
 
     @BeforeEach
     void beforeEach() {
-        studentService = new StudentServiceImpl(studentRepository);
+        studentService = new StudentServiceImpl(studentRepository, loginSessionService);
         SecurityContextHolder.getContext()
                 .setAuthentication(new TestingAuthenticationToken(CURRENT_EMAIL, null, ERole.ROLE_STUDENT.name()));
     }

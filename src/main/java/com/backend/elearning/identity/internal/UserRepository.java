@@ -1,10 +1,12 @@
 package com.backend.elearning.identity.internal;
 
 import com.backend.elearning.identity.model.User;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +16,14 @@ import org.springframework.stereotype.Repository;
 public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
+
+    // Locked because an update writes the whole row and would undo a change saved at the same time.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("select u.email, u.password, u.active from User u where u.id = :id")
+    Optional<AccountCredentials> findCredentials(@Param("id") Long id);
 
     @Query(value = """
             SELECT COUNT(1)

@@ -4,7 +4,6 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.ratelimit.RateLimitRule;
 import com.backend.elearning.common.ratelimit.RateLimiter;
-import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.identity.internal.PasswordResetTokenStore;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserRepository;
@@ -12,6 +11,7 @@ import com.backend.elearning.identity.internal.VerificationCodeIssuer;
 import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.ResetPasswordVM;
 import com.backend.elearning.identity.model.Student;
@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -33,7 +34,7 @@ public class AuthenticationService {
 
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
-    private final JWTUtil jwtUtil;
+    private final LoginSessionService loginSessionService;
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
     private final VerificationCodeIssuer verificationCodeIssuer;
@@ -49,7 +50,7 @@ public class AuthenticationService {
 
     public AuthenticationService(
             UserRepository userRepository,
-            JWTUtil jwtUtil,
+            LoginSessionService loginSessionService,
             StudentRepository studentRepository,
             AuthenticationManager authenticationManager,
             PasswordEncoder passwordEncoder,
@@ -59,7 +60,7 @@ public class AuthenticationService {
             PasswordResetTokenStore passwordResetTokenStore,
             StudentCredentialService studentCredentialService) {
         this.userRepository = userRepository;
-        this.jwtUtil = jwtUtil;
+        this.loginSessionService = loginSessionService;
         this.studentRepository = studentRepository;
         this.authenticationManager = authenticationManager;
         this.passwordEncoder = passwordEncoder;
@@ -70,29 +71,27 @@ public class AuthenticationService {
         this.studentCredentialService = studentCredentialService;
     }
 
-    public AuthenticationVm login(AuthenticationPostVm request) {
+    public AuthenticationVm login(AuthenticationPostVm request, ClientDevice device) {
         rateLimiter.consume(RateLimitRule.LOGIN, request.email());
         Optional<User> user = userRepository.findByEmail(request.email());
         Optional<Student> student = studentRepository.findByEmail(request.email());
         if (!user.isPresent() && !student.isPresent()) {
             throw new ApplicationException(ErrorCode.AUTH_ERROR);
         }
+        // The account that the password was checked against. The ones above may have changed since they were loaded.
+        UserDetails account;
         try {
-            authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(request.email(), request.password()));
+            account = (UserDetails) authenticationManager
+                    .authenticate(new UsernamePasswordAuthenticationToken(request.email(), request.password()))
+                    .getPrincipal();
         } catch (DisabledException _) {
             boolean unverified = user.isEmpty() && !student.get().isEmailVerified();
             throw new ApplicationException(unverified ? ErrorCode.ACCOUNT_NOT_VERIFIED : ErrorCode.ACCOUNT_DISABLED);
         }
         rateLimiter.reset(RateLimitRule.LOGIN, request.email());
-        if (user.isPresent()) {
-            String token =
-                    jwtUtil.issueToken(request.email(), user.get().getRole().name());
-            UserVm userVm = UserVm.fromModel(user.get());
-            return new AuthenticationVm(token, userVm);
-        }
-        String token = jwtUtil.issueToken(student.get());
-        UserVm userVm = UserVm.fromModelStudent(student.get());
+        String token = loginSessionService.openWithPassword(account, device);
+        UserVm userVm =
+                account instanceof User staff ? UserVm.fromModel(staff) : UserVm.fromModelStudent((Student) account);
         return new AuthenticationVm(token, userVm);
     }
 

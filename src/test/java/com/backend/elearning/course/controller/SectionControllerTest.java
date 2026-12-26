@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.common.security.TokenSessions;
 import com.backend.elearning.course.model.SectionPostVM;
 import com.backend.elearning.course.model.SectionVM;
 import com.backend.elearning.course.service.SectionService;
@@ -39,6 +40,9 @@ public class SectionControllerTest {
 
     @MockitoBean
     private UserDetailsService userDetailsService;
+
+    @MockitoBean
+    private TokenSessions tokenSessions;
 
     @MockitoBean
     private SectionService sectionService;

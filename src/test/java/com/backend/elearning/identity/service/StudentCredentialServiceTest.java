@@ -3,6 +3,7 @@ package com.backend.elearning.identity.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.identity.api.VerificationCodeRequestedEvent;
@@ -33,6 +34,9 @@ class StudentCredentialServiceTest {
     private VerificationCodeStore verificationCodeStore;
 
     @Mock
+    private LoginSessionService loginSessionService;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
@@ -41,7 +45,6 @@ class StudentCredentialServiceTest {
     void generatedPasswordIsSavedOnlyInEncryptedForm() {
         Student student = Student.builder().id(7L).email(EMAIL).build();
         when(studentRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(student));
-        String stamp = student.getTokenStamp();
 
         StudentSecret secret = service().generatePassword(7L);
 
@@ -50,8 +53,8 @@ class StudentCredentialServiceTest {
         assertThat(passwordEncoder.matches(secret.value(), student.getPassword()))
                 .isTrue();
         assertThat(secret.toString()).doesNotContain(secret.value());
-        assertThat(student.getTokenStamp()).isEqualTo(stamp);
         verify(studentRepository).save(student);
+        verifyNoInteractions(loginSessionService);
     }
 
     @Test
@@ -83,6 +86,7 @@ class StudentCredentialServiceTest {
     }
 
     private StudentCredentialService service() {
-        return new StudentCredentialService(studentRepository, verificationCodeStore, passwordEncoder);
+        return new StudentCredentialService(
+                studentRepository, verificationCodeStore, passwordEncoder, loginSessionService);
     }
 }

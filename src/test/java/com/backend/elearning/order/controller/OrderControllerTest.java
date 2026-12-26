@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.common.security.TokenSessions;
 import com.backend.elearning.course.model.CourseGetVM;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.OrderDetailPostDto;
@@ -44,6 +45,9 @@ public class OrderControllerTest {
 
     @MockitoBean
     private UserDetailsService userDetailsService;
+
+    @MockitoBean
+    private TokenSessions tokenSessions;
 
     @Autowired
     private MockMvc mockMvc;

@@ -49,6 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
     VerificationCodeIssuer.class,
     VerificationCodeStore.class,
     PasswordResetTokenStore.class,
+    LoginSessionService.class,
     JWTUtil.class
 })
 @TestPropertySource(properties = "jwt.secret=test-secret-test-secret-test-secret-test-secret")
