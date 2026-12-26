@@ -8,7 +8,7 @@ Backend REST & WebSocket API for an Udemy-style e-learning platform built as a *
 ![PostgreSQL 15](https://img.shields.io/badge/PostgreSQL-15-4169E1?logo=postgresql&logoColor=white)
 ![OpenAPI 3](https://img.shields.io/badge/OpenAPI-3.2.0-85EA2D?logo=openapiinitiative&logoColor=black)
 
-[Documentation Hub](./docs/README.md) · [Architecture](./docs/architecture.md) · [ERD & Schema](./docs/erd.md) · [Main Flows](./docs/main-flows.md) · [API Reference](./docs/api-reference.md)
+[Documentation Hub](./docs/README.md) · [Architecture](./docs/system-design/architecture.md) · [ERD & Schema](./docs/system-design/erd.md) · [Main Flows](./docs/main-flows.md) · [API Reference](./docs/system-design/api-reference.md)
 
 ---
 
@@ -99,10 +99,10 @@ flowchart TD
 Explore the full documentation suite:
 
 - [Documentation Index](./docs/README.md) — Tech stack, module overview, API conventions, and RBAC matrix.
-- [Architecture](./docs/architecture.md) — Layer/boundary matrix, package layout, outbox pattern, and verification rules.
-- [ERD & Database Schema](./docs/erd.md) — Mermaid ER diagrams for all 25 JPA entities, join tables, outbox table, and enums.
+- [Architecture](./docs/system-design/architecture.md) — Layer/boundary matrix, package layout, outbox pattern, and verification rules.
+- [ERD & Database Schema](./docs/system-design/erd.md) — Mermaid ER diagrams for all 25 JPA entities, join tables, outbox table, and enums.
 - [Main Business Flows](./docs/main-flows.md) — Sequence & workflow diagrams for auth, publishing, VNPay checkout, learning, Q&A, and exports.
-- [API Reference](./docs/api-reference.md) — Complete catalog of all 27 controllers (116 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
+- [API Reference](./docs/system-design/api-reference.md) — Complete catalog of all 27 controllers (116 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
 
 ---
 
@@ -214,7 +214,7 @@ All JSON REST endpoints use `snake_case` naming and return `ApiResponse<T>` with
 }
 ```
 
-See the full [API Reference](./docs/api-reference.md) for all endpoints, role-based access rules, and WebSocket destinations.
+See the full [API Reference](./docs/system-design/api-reference.md) for all endpoints, role-based access rules, and WebSocket destinations.
 
 ---
 

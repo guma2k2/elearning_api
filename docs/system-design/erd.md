@@ -2,7 +2,7 @@
 
 All 25 JPA entities, 2 `@ManyToMany` join tables (`category_topic`, `course_promotion`), and Spring Modulith's outbox table (`event_publication`) grouped into 3 readable domain diagrams.
 
-> Most business entities extend `AbstractAuditEntity` (`created_at`, `updated_at`, `created_by`, `updated_by`) defined in [`AbstractAuditEntity.java`](../src/main/java/com/backend/elearning/common/entity/AbstractAuditEntity.java).
+> Most business entities extend `AbstractAuditEntity` (`created_at`, `updated_at`, `created_by`, `updated_by`) defined in [`AbstractAuditEntity.java`](../../src/main/java/com/backend/elearning/common/entity/AbstractAuditEntity.java).
 
 ---
 

@@ -142,7 +142,7 @@ With `spring-modulith-starter-jpa`, domain events published via `ApplicationEven
 
 ## Virtual Threads & Concurrency
 
-Virtual threads are enabled globally in [`application.yml`](../src/main/resources/application.yml):
+Virtual threads are enabled globally in [`application.yml`](../../src/main/resources/application.yml):
 
 ```yaml
 spring:
@@ -157,7 +157,7 @@ Blocking I/O (JDBC, SMTP, Cloudinary uploads, Google OAuth2 via `RestClient`) ex
 
 ## Automated Architecture Verification
 
-[`ModulithStructureTest`](../src/test/java/com/backend/elearning/ModulithStructureTest.java) runs as part of the Maven test suite:
+[`ModulithStructureTest`](../../src/test/java/com/backend/elearning/ModulithStructureTest.java) runs as part of the Maven test suite:
 
 - `ApplicationModules.of(ElearningApplication.class).verify()` — fails the build on any cycle, undeclared module dependency, or access to another module's `internal/` package.
 - `new Documenter(modules)` — auto-generates PlantUML component diagrams and AsciiDoc module canvases in `target/spring-modulith-docs/`.
