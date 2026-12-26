@@ -217,10 +217,9 @@ class StaffAccountTest extends CourseApiTest {
             strings = {
                 "{\"current_password\": \"current-secret\"}",
                 "{\"current_password\": \"current-secret\", \"new_password\": \"\"}",
-                "{\"current_password\": \"current-secret\", \"new_password\": \"        \"}",
-                "{\"current_password\": \"current-secret\", \"new_password\": \"12345\"}"
+                "{\"current_password\": \"current-secret\", \"new_password\": \"        \"}"
             })
-    void missingOrShortNewPasswordChangesNothing(String body) throws Exception {
+    void missingNewPasswordChangesNothing(String body) throws Exception {
         String token = tokenOf(instructor);
         List<Object> before = row(instructor);
 

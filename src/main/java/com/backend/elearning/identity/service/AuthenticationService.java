@@ -43,6 +43,7 @@ public class AuthenticationService {
     private final PasswordResetTokenStore passwordResetTokenStore;
     private final StudentCredentialService studentCredentialService;
     private final MfaLoginService mfaLoginService;
+    private final PasswordPolicyService passwordPolicyService;
 
     @Value("${ui.forgot-password.url}")
     protected String FORGOTPASSWORD_LINK;
@@ -60,7 +61,8 @@ public class AuthenticationService {
             RateLimiter rateLimiter,
             PasswordResetTokenStore passwordResetTokenStore,
             StudentCredentialService studentCredentialService,
-            MfaLoginService mfaLoginService) {
+            MfaLoginService mfaLoginService,
+            PasswordPolicyService passwordPolicyService) {
         this.userRepository = userRepository;
         this.loginSessionService = loginSessionService;
         this.studentRepository = studentRepository;
@@ -72,6 +74,7 @@ public class AuthenticationService {
         this.passwordResetTokenStore = passwordResetTokenStore;
         this.studentCredentialService = studentCredentialService;
         this.mfaLoginService = mfaLoginService;
+        this.passwordPolicyService = passwordPolicyService;
     }
 
     public AuthenticationVm login(AuthenticationPostVm request, ClientDevice device) {
@@ -100,6 +103,8 @@ public class AuthenticationService {
     }
 
     public AuthenticationVm register(RegistrationPostVm request) {
+        // Checked first, so a weak password uses up none of the few code requests.
+        passwordPolicyService.requireAcceptable(request.password());
         rateLimiter.consume(RateLimitRule.SEND_CODE, request.email());
         Optional<User> userOptional = userRepository.findByEmail(request.email());
         if (userOptional.isPresent()) {
@@ -157,6 +162,8 @@ public class AuthenticationService {
     }
 
     public void updatePassword(ResetPasswordVM request) {
+        // Checked first, because the token works only once.
+        passwordPolicyService.requireAcceptable(request.password());
         String email = passwordResetTokenStore
                 .redeem(request.email())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.INVALID_CODE));

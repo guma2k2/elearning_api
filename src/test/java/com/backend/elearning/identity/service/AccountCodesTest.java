@@ -64,6 +64,9 @@ class AccountCodesTest {
     private RateLimiter rateLimiter;
 
     @MockitoBean
+    private PasswordPolicyService passwordPolicyService;
+
+    @MockitoBean
     private AuthenticationManager authenticationManager;
 
     @MockitoBean

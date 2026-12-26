@@ -17,10 +17,12 @@ import org.springframework.stereotype.Service;
 public class StaffAccountService {
 
     StaffCredentialService staffCredentialService;
+    PasswordPolicyService passwordPolicyService;
     RateLimiter rateLimiter;
 
     public void changePassword(PasswordChangeVM request) {
         Long userId = CurrentStaff.id();
+        passwordPolicyService.requireAcceptable(request.newPassword());
         countAttempt(userId);
         staffCredentialService.changePassword(userId, request.currentPassword(), request.newPassword());
         resetAttempts(userId);

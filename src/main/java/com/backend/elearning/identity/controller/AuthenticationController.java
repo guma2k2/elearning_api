@@ -121,7 +121,7 @@ public class AuthenticationController {
             method = "POST",
             summary = "Send request to create new user",
             description = "Send a request via this API to create new user")
-    public ResponseEntity<ApiResponse<AuthenticationVm>> register(@RequestBody RegistrationPostVm request) {
+    public ResponseEntity<ApiResponse<AuthenticationVm>> register(@Valid @RequestBody RegistrationPostVm request) {
         AuthenticationVm response = authenticationService.register(request);
         return ResponseEntity.ok(ApiResponse.success(response));
     }

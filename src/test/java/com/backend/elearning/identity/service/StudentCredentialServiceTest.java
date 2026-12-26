@@ -37,6 +37,9 @@ class StudentCredentialServiceTest {
     private LoginSessionService loginSessionService;
 
     @Mock
+    private PasswordPolicyService passwordPolicyService;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
@@ -46,9 +49,11 @@ class StudentCredentialServiceTest {
         Student student = Student.builder().id(7L).email(EMAIL).build();
         when(studentRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(student));
 
+        when(passwordPolicyService.generate()).thenReturn("generated-secret");
+
         StudentSecret secret = service().generatePassword(7L);
 
-        assertThat(secret.value()).hasSize(16);
+        assertThat(secret.value()).isEqualTo("generated-secret");
         assertThat(student.getPassword()).isNotEqualTo(secret.value());
         assertThat(passwordEncoder.matches(secret.value(), student.getPassword()))
                 .isTrue();
@@ -87,6 +92,6 @@ class StudentCredentialServiceTest {
 
     private StudentCredentialService service() {
         return new StudentCredentialService(
-                studentRepository, verificationCodeStore, passwordEncoder, loginSessionService);
+                studentRepository, verificationCodeStore, passwordEncoder, loginSessionService, passwordPolicyService);
     }
 }

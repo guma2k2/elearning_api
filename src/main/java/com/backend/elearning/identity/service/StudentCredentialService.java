@@ -9,9 +9,7 @@ import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentSecret;
 import com.backend.elearning.identity.model.UserVm;
-import java.security.SecureRandom;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -24,15 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class StudentCredentialService {
 
-    // Without characters that look alike, such as 0 and O.
-    static final String PASSWORD_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-    static final int PASSWORD_LENGTH = 16;
-
-    SecureRandom secureRandom = new SecureRandom();
     StudentRepository studentRepository;
     VerificationCodeStore verificationCodeStore;
     PasswordEncoder passwordEncoder;
     LoginSessionService loginSessionService;
+    PasswordPolicyService passwordPolicyService;
 
     /** Empty when the code has been used or has expired. */
     @Transactional(readOnly = true)
@@ -46,10 +40,7 @@ public class StudentCredentialService {
         Student student = studentRepository
                 .findByIdForUpdate(studentId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, studentId));
-        String password = secureRandom
-                .ints(PASSWORD_LENGTH, 0, PASSWORD_CHARACTERS.length())
-                .mapToObj(index -> String.valueOf(PASSWORD_CHARACTERS.charAt(index)))
-                .collect(Collectors.joining());
+        String password = passwordPolicyService.generate();
         student.setPassword(passwordEncoder.encode(password));
         studentRepository.save(student);
         return new StudentSecret(student.getEmail(), password);

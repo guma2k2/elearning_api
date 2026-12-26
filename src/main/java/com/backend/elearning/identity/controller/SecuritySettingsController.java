@@ -3,6 +3,8 @@ package com.backend.elearning.identity.controller;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.identity.model.AccountLockout;
 import com.backend.elearning.identity.model.PasswordPolicy;
+import com.backend.elearning.identity.model.PasswordRequirements;
+import com.backend.elearning.identity.service.PasswordPolicyService;
 import com.backend.elearning.identity.service.SecuritySettingsService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -23,6 +25,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class SecuritySettingsController {
 
     SecuritySettingsService securitySettingsService;
+    PasswordPolicyService passwordPolicyService;
+
+    // Under /auth, because people who register or forgot their password are not logged in.
+    @GetMapping("/auth/password-policy")
+    @Operation(
+            method = "GET",
+            summary = "Get the requirements for new passwords",
+            description = "Send a request via this API to show the requirements that apply right now")
+    public ResponseEntity<ApiResponse<PasswordRequirements>> getPasswordRequirements() {
+        return ResponseEntity.ok(ApiResponse.success(passwordPolicyService.getRequirements()));
+    }
 
     @GetMapping("/admin/settings/password-policy")
     @Operation(
