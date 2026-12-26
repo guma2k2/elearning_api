@@ -145,10 +145,9 @@ public class StudentControllerTest {
                 "{\"new_password\": \"secret-2\"}",
                 "{\"current_password\": \"\", \"new_password\": \"secret-2\"}",
                 "{\"current_password\": \"secret-1\"}",
-                "{\"current_password\": \"secret-1\", \"new_password\": \"      \"}",
-                "{\"current_password\": \"secret-1\", \"new_password\": \"12345\"}"
+                "{\"current_password\": \"secret-1\", \"new_password\": \"      \"}"
             })
-    void changePassword_ShouldRejectMissingOrShortPasswords(String body) throws Exception {
+    void changePassword_ShouldRejectMissingPasswords(String body) throws Exception {
         assertBadRequest(put("/api/v1/students/password"), body);
     }
 

@@ -13,6 +13,7 @@ import com.backend.elearning.identity.model.UserProfileVM;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.service.LoginSessionService;
+import com.backend.elearning.identity.service.PasswordPolicyService;
 import com.backend.elearning.identity.service.UserService;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -35,13 +36,18 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final LoginSessionService loginSessionService;
+    private final PasswordPolicyService passwordPolicyService;
     private static final String sortBy = "updatedAt";
 
     public UserServiceImpl(
-            UserRepository userRepository, PasswordEncoder passwordEncoder, LoginSessionService loginSessionService) {
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            LoginSessionService loginSessionService,
+            PasswordPolicyService passwordPolicyService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.loginSessionService = loginSessionService;
+        this.passwordPolicyService = passwordPolicyService;
     }
 
     @Override
@@ -78,6 +84,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserVm create(UserPostVm userPostVm) {
+        passwordPolicyService.requireAcceptable(userPostVm.password());
         if (userRepository.countByExistedEmail(userPostVm.email(), null) > 0L) {
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPostVm.email());
         }
@@ -117,6 +124,7 @@ public class UserServiceImpl implements UserService {
         if (ownAccount && (emailChanged || newPassword.isPresent())) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
+        newPassword.ifPresent(passwordPolicyService::requireAcceptable);
         if (userRepository.countByExistedEmail(email, userId) > 0) {
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, email);
         }

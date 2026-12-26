@@ -24,14 +24,18 @@ public class StudentAccountService {
 
     StudentCredentialService studentCredentialService;
     EmailChangeService emailChangeService;
+    PasswordPolicyService passwordPolicyService;
+    LoginLockService loginLockService;
     RateLimiter rateLimiter;
 
     public AuthenticationVm changePassword(PasswordChangeVM request, ClientDevice device) {
         String email = SecurityUtils.currentUserEmail();
+        passwordPolicyService.requireAcceptable(request.newPassword());
         rateLimiter.consume(RateLimitRule.STUDENT_PASSWORD_CHANGE, email);
         AuthenticationVm changed = studentCredentialService.changePassword(
                 email, request.currentPassword(), request.newPassword(), device);
         rateLimiter.reset(RateLimitRule.STUDENT_PASSWORD_CHANGE, email);
+        loginLockService.removeLock(email);
         return changed;
     }
 

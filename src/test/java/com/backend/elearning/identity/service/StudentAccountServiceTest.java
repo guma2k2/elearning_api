@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.backend.elearning.RedisTestConfig;
 import com.backend.elearning.TestConfig;
@@ -96,6 +97,12 @@ class StudentAccountServiceTest {
     private RateLimiter rateLimiter;
 
     @MockitoBean
+    private PasswordPolicyService passwordPolicyService;
+
+    @MockitoBean
+    private LoginLockService loginLockService;
+
+    @MockitoBean
     private HandlerExceptionResolver handlerExceptionResolver;
 
     @Autowired
@@ -153,6 +160,7 @@ class StudentAccountServiceTest {
 
     @BeforeEach
     void logIn() {
+        when(passwordPolicyService.generate()).thenReturn("generated-secret");
         student = saveStudent(EMAIL);
         oldToken = loginSessionService.openWithPassword(student, DEVICE);
         logInAs(EMAIL);

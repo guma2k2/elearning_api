@@ -18,6 +18,7 @@ import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.service.LoginSessionService;
+import com.backend.elearning.identity.service.PasswordPolicyService;
 import com.backend.elearning.identity.service.UserService;
 import java.time.LocalDate;
 import java.util.List;
@@ -46,11 +47,14 @@ public class UserServiceTest {
     @Mock
     private LoginSessionService loginSessionService;
 
+    @Mock
+    private PasswordPolicyService passwordPolicyService;
+
     private UserService userService;
 
     @BeforeEach
     void beforeEach() {
-        userService = new UserServiceImpl(userRepository, passwordEncoder, loginSessionService);
+        userService = new UserServiceImpl(userRepository, passwordEncoder, loginSessionService, passwordPolicyService);
         authenticateAs(9L, ERole.ROLE_ADMIN);
     }
 

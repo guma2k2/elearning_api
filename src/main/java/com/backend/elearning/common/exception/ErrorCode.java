@@ -28,6 +28,8 @@ public enum ErrorCode {
     OAUTH_EMAIL_NOT_VERIFIED("oauth_email_not_verified", "Your %s account has no verified email"),
     STAFF_PASSWORD_LOGIN_REQUIRED("staff_password_login_required", "Please log in with your email and password"),
     AUTH_ERROR("auth_error", "Email or password is incorrect"),
+    PASSWORD_POLICY_VIOLATED("password_policy_violated", "Password must %s"),
+    ACCOUNT_LOCKED("account_locked", "Too many failed logins. Try again in %s seconds", HttpStatus.TOO_MANY_REQUESTS),
     CURRENT_PASSWORD_INCORRECT("current_password_incorrect", "Current password is incorrect"),
     INVALID_ENUM_VALUE("invalid_enum_value", "Invalid value '%s' for field '%s'. Allowed values: %s"),
     MAX_UPLOAD_SIZE_EXCEEDED("max_upload_size_exceeded", "Maximum upload size exceeded"),

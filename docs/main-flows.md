@@ -93,6 +93,52 @@ sequenceDiagram
 - A password reset or change, an email change and a status change leave MFA on.
 - When Redis is down, accounts with MFA cannot log in. The code is never skipped.
 
+### Password requirements and login lockout
+
+Admins set the requirements for new passwords and the lockout after failed logins. Each group is one row of JSON in the table `setting` and applies from the next request. A group without a row has the default values. The full rules are in [spec 008](./specs/008-system-settings.md).
+
+| Group | Admin API (`GET` and `PUT`) | Default | When turned off |
+|---|---|---|---|
+| `PASSWORD_POLICY` | `/api/v1/admin/settings/password-policy` | 8 to 64 characters of any type | At least 8 characters and at most 72 bytes |
+| `ACCOUNT_LOCKOUT` | `/api/v1/admin/settings/account-lockout` | 10 failures lock the email for 15 minutes | The `login` rate limit, 10 per 15 minutes |
+
+**New passwords**: registration, reset, own password changes and passwords set by an admin all go through `PasswordPolicyService`. A password that does not meet the requirements returns `password_policy_violated`. It is checked first, so it uses up no code request, attempt or reset token. Generated passwords follow the policy too. The website reads the requirements from the public `GET /api/v1/auth/password-policy`.
+
+**Password login with lockout on**
+
+```mermaid
+sequenceDiagram
+    actor Client
+    participant Auth as AuthenticationService
+    participant Lock as LoginLockService
+    participant Redis
+    participant DB as PostgreSQL
+
+    Client->>Auth: POST /api/v1/auth/login
+    Auth->>Lock: attempt(email)
+    Lock->>DB: Read the lockout settings
+    Lock->>Redis: Stop if locked, otherwise count the attempt
+    alt The email is locked
+        Lock-->>Client: account_locked, without checking the password
+    else The login is refused
+        Lock->>Auth: Check the password and the account status
+        Lock->>Redis: Lock the email if this was the last allowed failure
+        Lock-->>Client: auth_error, account_not_verified, account_disabled or account_locked
+    else The login continues
+        Lock->>Auth: Check the password, then create the session or the MFA challenge
+        Lock->>Redis: Remove the count and the lock
+        Lock-->>Client: ApiResponse(token, user) or ApiResponse(mfa_required = true, challenge_id)
+    end
+```
+
+**Unlocking**: a lock ends by itself. A password reset, an own password change and a new password from an admin remove it at once. An admin can also remove it with `DELETE /api/v1/admin/students/{id}/login-lock` or `DELETE /api/v1/admin/users/{id}/login-lock`.
+
+**Good to know**
+
+- Emails without an account are counted and locked like real ones.
+- A lock does not affect sessions, Google and GitHub logins, or MFA codes.
+- When Redis is down, the lockout is skipped. The password requirements still apply.
+
 ---
 
 ## 2. Course Authoring & Admin Publishing Workflow

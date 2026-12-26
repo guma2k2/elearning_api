@@ -3,13 +3,12 @@ package com.backend.elearning.identity.model;
 import com.backend.elearning.common.validation.EnumPattern;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 
 public record UserPostVm(
         @Email(message = "invalid format") String email,
         @NotBlank(message = "first name must not be blank") String firstName,
         @NotBlank(message = "last name must not be blank") String lastName,
-        @NotNull(message = "password must not be null") String password,
+        @NotBlank(message = "password must not be blank") String password,
 
         @EnumPattern(name = "gender", regexp = "MALE|FEMALE")
         EGender gender,

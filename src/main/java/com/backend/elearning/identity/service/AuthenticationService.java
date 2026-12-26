@@ -23,6 +23,7 @@ import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -43,6 +44,8 @@ public class AuthenticationService {
     private final PasswordResetTokenStore passwordResetTokenStore;
     private final StudentCredentialService studentCredentialService;
     private final MfaLoginService mfaLoginService;
+    private final PasswordPolicyService passwordPolicyService;
+    private final LoginLockService loginLockService;
 
     @Value("${ui.forgot-password.url}")
     protected String FORGOTPASSWORD_LINK;
@@ -60,7 +63,9 @@ public class AuthenticationService {
             RateLimiter rateLimiter,
             PasswordResetTokenStore passwordResetTokenStore,
             StudentCredentialService studentCredentialService,
-            MfaLoginService mfaLoginService) {
+            MfaLoginService mfaLoginService,
+            PasswordPolicyService passwordPolicyService,
+            LoginLockService loginLockService) {
         this.userRepository = userRepository;
         this.loginSessionService = loginSessionService;
         this.studentRepository = studentRepository;
@@ -72,10 +77,15 @@ public class AuthenticationService {
         this.passwordResetTokenStore = passwordResetTokenStore;
         this.studentCredentialService = studentCredentialService;
         this.mfaLoginService = mfaLoginService;
+        this.passwordPolicyService = passwordPolicyService;
+        this.loginLockService = loginLockService;
     }
 
     public AuthenticationVm login(AuthenticationPostVm request, ClientDevice device) {
-        rateLimiter.consume(RateLimitRule.LOGIN, request.email());
+        return loginLockService.attempt(request.email(), () -> checkPasswordAndLogIn(request, device));
+    }
+
+    private AuthenticationVm checkPasswordAndLogIn(AuthenticationPostVm request, ClientDevice device) {
         Optional<User> user = userRepository.findByEmail(request.email());
         Optional<Student> student = studentRepository.findByEmail(request.email());
         if (!user.isPresent() && !student.isPresent()) {
@@ -87,11 +97,12 @@ public class AuthenticationService {
             account = (MfaAccount) authenticationManager
                     .authenticate(new UsernamePasswordAuthenticationToken(request.email(), request.password()))
                     .getPrincipal();
+        } catch (BadCredentialsException _) {
+            throw new ApplicationException(ErrorCode.AUTH_ERROR);
         } catch (DisabledException _) {
             boolean unverified = user.isEmpty() && !student.get().isEmailVerified();
             throw new ApplicationException(unverified ? ErrorCode.ACCOUNT_NOT_VERIFIED : ErrorCode.ACCOUNT_DISABLED);
         }
-        rateLimiter.reset(RateLimitRule.LOGIN, request.email());
         if (account.isMfaOn()) {
             return mfaLoginService.challengeAfterPassword(account);
         }
@@ -100,6 +111,8 @@ public class AuthenticationService {
     }
 
     public AuthenticationVm register(RegistrationPostVm request) {
+        // Checked first, so a weak password uses up none of the few code requests.
+        passwordPolicyService.requireAcceptable(request.password());
         rateLimiter.consume(RateLimitRule.SEND_CODE, request.email());
         Optional<User> userOptional = userRepository.findByEmail(request.email());
         if (userOptional.isPresent()) {
@@ -157,10 +170,13 @@ public class AuthenticationService {
     }
 
     public void updatePassword(ResetPasswordVM request) {
+        // Checked first, because the token works only once.
+        passwordPolicyService.requireAcceptable(request.password());
         String email = passwordResetTokenStore
                 .redeem(request.email())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.INVALID_CODE));
         studentCredentialService.resetPassword(email, request.password());
+        loginLockService.removeLock(email);
     }
 
     public void resendVerificationCode(String email) {

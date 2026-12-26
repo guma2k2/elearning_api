@@ -38,11 +38,6 @@ Complete catalog of all **27 controllers** (**116 REST endpoints**, including 3 
 | `PUT` | `/api/v1/admin/students/{id}/status/{status}` | Admin | Toggle student active status |
 | `PUT` | `/api/v1/students/profile` | Authenticated | Update student profile |
 
-### `UserProfileCompositionController` (`composition`) — `/api/v1`
-| Method | Path | Access | Description |
-|---|---|---|---|
-| `GET` | `/api/v1/users/{id}` | Admin / Public per rule | Public instructor profile enriched with courses |
-
 ---
 
 ## 2. Course Catalog (`course`)
@@ -83,6 +78,11 @@ Complete catalog of all **27 controllers** (**116 REST endpoints**, including 3 
 | `PUT` | `/api/v1/admin/courses/{id}/status` | Admin | Approve/reject course status |
 | `DELETE` | `/api/v1/admin/courses/{id}` | Instructor / Admin | Delete course (fails if sections exist) |
 | `GET` | `/api/v1/admin/courses/promotions/{promotionId}` | Instructor / Admin | List courses eligible for promotion assignment |
+
+### `UserProfileController` — `/api/v1`
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/users/{id}` | Admin / Public per rule | Public instructor profile enriched with courses |
 
 ### `SectionController` — `/api/v1`
 | Method | Path | Access | Description |

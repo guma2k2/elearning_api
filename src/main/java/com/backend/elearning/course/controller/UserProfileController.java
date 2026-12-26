@@ -1,4 +1,4 @@
-package com.backend.elearning.composition.controller;
+package com.backend.elearning.course.controller;
 
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.course.model.CourseListGetVM;
@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
-public class UserProfileCompositionController {
+public class UserProfileController {
 
     private final UserService userService;
     private final CourseService courseService;

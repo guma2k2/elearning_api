@@ -166,7 +166,7 @@ class StaffAccountTest extends CourseApiTest {
         for (int i = 0; i < ATTEMPT_LIMIT; i++) {
             login(instructor.getEmail(), WRONG_PASSWORD);
         }
-        expectError(login(instructor.getEmail(), PASSWORD), "429", ErrorCode.TOO_MANY_REQUESTS);
+        expectError(login(instructor.getEmail(), PASSWORD), "429", ErrorCode.ACCOUNT_LOCKED);
 
         expectNoContent(send(Change.PASSWORD, token, PASSWORD));
     }
@@ -217,10 +217,9 @@ class StaffAccountTest extends CourseApiTest {
             strings = {
                 "{\"current_password\": \"current-secret\"}",
                 "{\"current_password\": \"current-secret\", \"new_password\": \"\"}",
-                "{\"current_password\": \"current-secret\", \"new_password\": \"        \"}",
-                "{\"current_password\": \"current-secret\", \"new_password\": \"12345\"}"
+                "{\"current_password\": \"current-secret\", \"new_password\": \"        \"}"
             })
-    void missingOrShortNewPasswordChangesNothing(String body) throws Exception {
+    void missingNewPasswordChangesNothing(String body) throws Exception {
         String token = tokenOf(instructor);
         List<Object> before = row(instructor);
 
