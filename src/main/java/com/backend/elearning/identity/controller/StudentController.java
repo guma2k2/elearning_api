@@ -4,6 +4,7 @@ import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.EmailChangeConfirmVM;
 import com.backend.elearning.identity.model.EmailChangeRequestVM;
 import com.backend.elearning.identity.model.PasswordChangeVM;
@@ -12,6 +13,7 @@ import com.backend.elearning.identity.model.StudentPutVM;
 import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.service.StudentAccountService;
 import com.backend.elearning.identity.service.StudentService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -65,12 +67,15 @@ public class StudentController {
 
     @PutMapping("/students/email")
     public ResponseEntity<ApiResponse<AuthenticationVm>> confirmEmailChange(
-            @Valid @RequestBody EmailChangeConfirmVM request) {
-        return ResponseEntity.ok(ApiResponse.success(studentAccountService.confirmEmailChange(request)));
+            @Valid @RequestBody EmailChangeConfirmVM request, HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(
+                ApiResponse.success(studentAccountService.confirmEmailChange(request, ClientDevice.from(httpRequest))));
     }
 
     @PutMapping("/students/password")
-    public ResponseEntity<ApiResponse<AuthenticationVm>> changePassword(@Valid @RequestBody PasswordChangeVM request) {
-        return ResponseEntity.ok(ApiResponse.success(studentAccountService.changePassword(request)));
+    public ResponseEntity<ApiResponse<AuthenticationVm>> changePassword(
+            @Valid @RequestBody PasswordChangeVM request, HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(
+                ApiResponse.success(studentAccountService.changePassword(request, ClientDevice.from(httpRequest))));
     }
 }

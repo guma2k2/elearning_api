@@ -9,6 +9,7 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentListGetVM;
 import com.backend.elearning.identity.model.StudentPutVM;
 import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.LoginSessionService;
 import com.backend.elearning.identity.service.StudentService;
 import java.time.LocalDate;
 import java.util.List;
@@ -23,9 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class StudentServiceImpl implements StudentService {
 
     private final StudentRepository studentRepository;
+    private final LoginSessionService loginSessionService;
 
-    public StudentServiceImpl(StudentRepository studentRepository) {
+    public StudentServiceImpl(StudentRepository studentRepository, LoginSessionService loginSessionService) {
         this.studentRepository = studentRepository;
+        this.loginSessionService = loginSessionService;
     }
 
     @Override
@@ -46,6 +49,9 @@ public class StudentServiceImpl implements StudentService {
     @Transactional
     public void updateStatusStudent(boolean status, Long studentId) {
         studentRepository.updateStatusStudent(status, studentId);
+        if (!status) {
+            loginSessionService.endAllOfStudent(studentId);
+        }
     }
 
     @Override

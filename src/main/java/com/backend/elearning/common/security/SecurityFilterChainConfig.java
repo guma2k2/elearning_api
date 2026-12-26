@@ -29,16 +29,19 @@ public class SecurityFilterChainConfig {
     private final JWTAuthenticationFilter jwtAuthenticationFilter;
     private final AuthEntryPointException authenticationEntryPoint;
     private final HandlerExceptionResolver handlerExceptionResolver;
+    private final SessionLogoutHandler sessionLogoutHandler;
 
     public SecurityFilterChainConfig(
             AuthenticationProvider authenticationProvider,
             JWTAuthenticationFilter jwtAuthenticationFilter,
             AuthEntryPointException authenticationEntryPoint,
-            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver) {
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver,
+            SessionLogoutHandler sessionLogoutHandler) {
         this.authenticationProvider = authenticationProvider;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.handlerExceptionResolver = handlerExceptionResolver;
+        this.sessionLogoutHandler = sessionLogoutHandler;
     }
 
     @Bean
@@ -111,6 +114,7 @@ public class SecurityFilterChainConfig {
                                 handlerExceptionResolver.resolveException(request, response, null, ex)))
                 .logout(httpSecurityLogoutConfigurer -> httpSecurityLogoutConfigurer
                         .logoutUrl("/api/v1/auth/logout")
+                        .addLogoutHandler(sessionLogoutHandler)
                         .logoutSuccessHandler(
                                 (request, response, authentication) -> SecurityContextHolder.clearContext()));
         return http.build();

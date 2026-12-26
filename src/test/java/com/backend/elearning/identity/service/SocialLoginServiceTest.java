@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,13 +13,13 @@ import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.identity.api.SocialStudentRegisteredEvent;
 import com.backend.elearning.identity.internal.SocialStudentRegistrar;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.oauth.OauthClient;
 import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
+import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.OauthProvider;
 import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
@@ -43,6 +44,7 @@ class SocialLoginServiceTest {
 
     private static final String EMAIL = "student@example.com";
     private static final String STATE = "state-1";
+    private static final ClientDevice DEVICE = new ClientDevice("Browser", "203.0.113.7");
 
     @Mock
     private OauthClient githubClient;
@@ -60,18 +62,20 @@ class SocialLoginServiceTest {
     private ApplicationEventPublisher eventPublisher;
 
     @Mock
-    private JWTUtil jwtUtil;
+    private LoginSessionService loginSessionService;
 
     private SocialLoginService socialLoginService;
 
     @BeforeEach
     void setUp() {
         lenient().when(githubClient.provider()).thenReturn(OauthProvider.GITHUB);
-        lenient().when(jwtUtil.issueToken(any(Student.class))).thenReturn("token");
+        lenient()
+                .when(loginSessionService.openWithProvider(any(Student.class), eq(DEVICE)))
+                .thenReturn("token");
         SocialStudentRegistrar registrar =
                 new SocialStudentRegistrar(studentRepository, passwordEncoder, eventPublisher);
-        socialLoginService =
-                new SocialLoginService(List.of(githubClient), userRepository, studentRepository, registrar, jwtUtil);
+        socialLoginService = new SocialLoginService(
+                List.of(githubClient), userRepository, studentRepository, registrar, loginSessionService);
     }
 
     @Test
@@ -95,7 +99,8 @@ class SocialLoginServiceTest {
     @NullSource
     @ValueSource(strings = {"", "another-state"})
     void loginStartedElsewhereIsRejected(String savedState) {
-        assertFails(() -> socialLoginService.authenticate(request(), savedState), ErrorCode.INVALID_OAUTH_STATE);
+        assertFails(
+                () -> socialLoginService.authenticate(request(), savedState, DEVICE), ErrorCode.INVALID_OAUTH_STATE);
         verify(githubClient, never()).fetchUser(any());
     }
 
@@ -109,7 +114,8 @@ class SocialLoginServiceTest {
             return student;
         });
 
-        assertThat(socialLoginService.authenticate(request(), STATE).token()).isEqualTo("token");
+        assertThat(socialLoginService.authenticate(request(), STATE, DEVICE).token())
+                .isEqualTo("token");
 
         ArgumentCaptor<Student> saved = ArgumentCaptor.forClass(Student.class);
         verify(studentRepository).save(saved.capture());
@@ -126,7 +132,10 @@ class SocialLoginServiceTest {
         givenGithubUser(verifiedUser());
         givenStudent(true, true);
 
-        assertThat(socialLoginService.authenticate(request(), STATE).user().email())
+        assertThat(socialLoginService
+                        .authenticate(request(), STATE, DEVICE)
+                        .user()
+                        .email())
                 .isEqualTo(EMAIL);
 
         verify(studentRepository, never()).save(any());
@@ -136,13 +145,15 @@ class SocialLoginServiceTest {
     @Test
     void unverifiedEmailIsRejected() {
         givenGithubUser(new OauthUserInfo(EMAIL, false, "A", "B", null));
-        assertFails(() -> socialLoginService.authenticate(request(), STATE), ErrorCode.OAUTH_EMAIL_NOT_VERIFIED);
+        assertFails(
+                () -> socialLoginService.authenticate(request(), STATE, DEVICE), ErrorCode.OAUTH_EMAIL_NOT_VERIFIED);
     }
 
     @Test
     void missingEmailIsRejected() {
         givenGithubUser(new OauthUserInfo(null, false, "A", "B", null));
-        assertFails(() -> socialLoginService.authenticate(request(), STATE), ErrorCode.OAUTH_EMAIL_NOT_VERIFIED);
+        assertFails(
+                () -> socialLoginService.authenticate(request(), STATE, DEVICE), ErrorCode.OAUTH_EMAIL_NOT_VERIFIED);
     }
 
     @Test
@@ -150,21 +161,23 @@ class SocialLoginServiceTest {
         givenGithubUser(verifiedUser());
         when(userRepository.findByEmail(EMAIL))
                 .thenReturn(Optional.of(User.builder().email(EMAIL).build()));
-        assertFails(() -> socialLoginService.authenticate(request(), STATE), ErrorCode.STAFF_PASSWORD_LOGIN_REQUIRED);
+        assertFails(
+                () -> socialLoginService.authenticate(request(), STATE, DEVICE),
+                ErrorCode.STAFF_PASSWORD_LOGIN_REQUIRED);
     }
 
     @Test
     void studentWhoNeverVerifiedIsRejected() {
         givenGithubUser(verifiedUser());
         givenStudent(false, false);
-        assertFails(() -> socialLoginService.authenticate(request(), STATE), ErrorCode.ACCOUNT_NOT_VERIFIED);
+        assertFails(() -> socialLoginService.authenticate(request(), STATE, DEVICE), ErrorCode.ACCOUNT_NOT_VERIFIED);
     }
 
     @Test
     void deactivatedStudentIsRejected() {
         givenGithubUser(verifiedUser());
         givenStudent(false, true);
-        assertFails(() -> socialLoginService.authenticate(request(), STATE), ErrorCode.ACCOUNT_DISABLED);
+        assertFails(() -> socialLoginService.authenticate(request(), STATE, DEVICE), ErrorCode.ACCOUNT_DISABLED);
     }
 
     private OutboundAuthenticationVM request() {

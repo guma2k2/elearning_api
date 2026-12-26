@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.common.security.TokenSessions;
 import com.backend.elearning.order.model.CouponPostVM;
 import com.backend.elearning.order.model.CouponVM;
 import com.backend.elearning.order.service.CouponService;
@@ -41,6 +42,9 @@ public class CouponControllerTest {
 
     @MockitoBean
     private UserDetailsService userDetailsService;
+
+    @MockitoBean
+    private TokenSessions tokenSessions;
 
     @Autowired
     private MockMvc mockMvc;

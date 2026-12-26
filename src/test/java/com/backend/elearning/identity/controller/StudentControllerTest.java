@@ -11,7 +11,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.common.security.TokenSessions;
 import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.EmailChangeConfirmVM;
 import com.backend.elearning.identity.model.StudentListGetVM;
 import com.backend.elearning.identity.model.StudentPutVM;
@@ -44,6 +46,9 @@ public class StudentControllerTest {
 
     @MockitoBean
     private UserDetailsService userDetailsService;
+
+    @MockitoBean
+    private TokenSessions tokenSessions;
 
     @Autowired
     private MockMvc mockMvc;
@@ -160,7 +165,8 @@ public class StudentControllerTest {
 
     @Test
     void confirmEmailChange_ShouldReturnTheNewToken() throws Exception {
-        when(studentAccountService.confirmEmailChange(new EmailChangeConfirmVM("111111", "222222")))
+        when(studentAccountService.confirmEmailChange(
+                        new EmailChangeConfirmVM("111111", "222222"), new ClientDevice(null, "127.0.0.1")))
                 .thenReturn(new AuthenticationVm("new-token", null));
 
         mockMvc.perform(put("/api/v1/students/email")

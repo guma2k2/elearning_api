@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.common.security.TokenSessions;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
@@ -38,6 +39,9 @@ public class LectureControllerTest {
 
     @MockitoBean
     private UserDetailsService userDetailsService;
+
+    @MockitoBean
+    private TokenSessions tokenSessions;
 
     @Autowired
     private MockMvc mockMvc;

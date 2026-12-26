@@ -1,6 +1,7 @@
 package com.backend.elearning.common.security;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -23,6 +24,7 @@ import com.backend.elearning.identity.controller.AuthenticationController;
 import com.backend.elearning.identity.controller.StudentController;
 import com.backend.elearning.identity.controller.UserController;
 import com.backend.elearning.identity.internal.oauth.OauthStateCookie;
+import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
 import com.backend.elearning.identity.service.AuthenticationService;
@@ -38,6 +40,7 @@ import com.backend.elearning.payment.service.PaymentService;
 import io.jsonwebtoken.MalformedJwtException;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -66,8 +69,12 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
             MediaController.class,
             PaymentController.class
         })
-@Import({SecurityFilterChainConfig.class, AuthEntryPointException.class, CorsConfig.class})
+@Import({SecurityFilterChainConfig.class, SessionLogoutHandler.class, AuthEntryPointException.class, CorsConfig.class})
 class SecurityRulesTest {
+
+    // What a MockMvc request without a User-Agent header comes from.
+    private static final ClientDevice DEVICE = new ClientDevice(null, "127.0.0.1");
+    private static final UUID SESSION_ID = UUID.randomUUID();
 
     @Autowired
     private MockMvc mockMvc;
@@ -77,6 +84,9 @@ class SecurityRulesTest {
 
     @MockitoBean
     private UserDetailsService userDetailsService;
+
+    @MockitoBean
+    private TokenSessions tokenSessions;
 
     @MockitoBean
     private AuthenticationProvider authenticationProvider;
@@ -148,7 +158,8 @@ class SecurityRulesTest {
                                 """))
                 .andExpect(jsonPath("$.status").value("200"))
                 .andExpect(cookie().maxAge(OauthStateCookie.NAME, 0));
-        verify(socialLoginService).authenticate(new OutboundAuthenticationVM("code-1", "state-1", "github"), "state-1");
+        verify(socialLoginService)
+                .authenticate(new OutboundAuthenticationVM("code-1", "state-1", "github"), "state-1", DEVICE);
     }
 
     @ParameterizedTest
@@ -264,6 +275,8 @@ class SecurityRulesTest {
     private void authenticateTokenAs(String email, boolean disabled) {
         when(jwtUtil.getSubject("token")).thenReturn(email);
         when(jwtUtil.isTokenValid("token", email)).thenReturn(true);
+        when(jwtUtil.getSessionId("token")).thenReturn(SESSION_ID);
+        when(tokenSessions.use(eq(SESSION_ID), any())).thenReturn(true);
         when(userDetailsService.loadUserByUsername(email))
                 .thenReturn(User.withUsername(email)
                         .password("")

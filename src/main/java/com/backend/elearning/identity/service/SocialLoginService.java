@@ -2,13 +2,13 @@ package com.backend.elearning.identity.service;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.identity.internal.SocialStudentRegistrar;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.oauth.OauthClient;
 import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
 import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.OauthProvider;
 import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
@@ -35,7 +35,7 @@ public class SocialLoginService {
     UserRepository userRepository;
     StudentRepository studentRepository;
     SocialStudentRegistrar socialStudentRegistrar;
-    JWTUtil jwtUtil;
+    LoginSessionService loginSessionService;
 
     public SocialLoginStart start(String registrationId) {
         byte[] randomBytes = new byte[STATE_BYTES];
@@ -44,19 +44,20 @@ public class SocialLoginService {
         return new SocialLoginStart(findClient(registrationId).buildAuthorizationUrl(state), state);
     }
 
-    public AuthenticationVm authenticate(OutboundAuthenticationVM request, @Nullable String savedState) {
+    public AuthenticationVm authenticate(
+            OutboundAuthenticationVM request, @Nullable String savedState, ClientDevice device) {
         if (!request.state().equals(savedState)) {
             throw new ApplicationException(ErrorCode.INVALID_OAUTH_STATE);
         }
-        return signIn(findClient(request.registrationId()), request.code());
+        return signIn(findClient(request.registrationId()), request.code(), device);
     }
 
     /** Used by the current UI, which sends no state. Remove it once the UI calls {@link #authenticate}. */
-    public AuthenticationVm authenticateWithGoogle(String code) {
-        return signIn(findClient(OauthProvider.GOOGLE.name()), code);
+    public AuthenticationVm authenticateWithGoogle(String code, ClientDevice device) {
+        return signIn(findClient(OauthProvider.GOOGLE.name()), code, device);
     }
 
-    private AuthenticationVm signIn(OauthClient client, String code) {
+    private AuthenticationVm signIn(OauthClient client, String code, ClientDevice device) {
         OauthUserInfo userInfo = client.fetchUser(code);
         if (userInfo.email() == null || !userInfo.emailVerified()) {
             throw new ApplicationException(ErrorCode.OAUTH_EMAIL_NOT_VERIFIED, client.provider());
@@ -68,7 +69,7 @@ public class SocialLoginService {
                 .findByEmail(userInfo.email())
                 .orElseGet(() -> socialStudentRegistrar.register(userInfo, client.provider()));
         requireActive(student);
-        String token = jwtUtil.issueToken(student);
+        String token = loginSessionService.openWithProvider(student, device);
         return new AuthenticationVm(token, UserVm.fromModelStudent(student));
     }
 

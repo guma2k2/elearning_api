@@ -6,7 +6,7 @@ public final class Constants {
         public static final String AUTHORIZATION_HEADER = "Authorization";
         public static final String BEARER_TOKEN = "Bearer ";
         public static final String SCOPES = "scopes";
-        public static final String TOKEN_STAMP = "stamp";
+        public static final String SESSION_ID = "sid";
     }
 
     public final class ERROR_CODE {

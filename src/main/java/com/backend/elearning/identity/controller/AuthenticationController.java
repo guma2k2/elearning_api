@@ -4,6 +4,7 @@ import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.identity.internal.oauth.OauthStateCookie;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.ResetPasswordVM;
@@ -12,6 +13,7 @@ import com.backend.elearning.identity.model.VerifyStudentVM;
 import com.backend.elearning.identity.service.AuthenticationService;
 import com.backend.elearning.identity.service.SocialLoginService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.data.repository.query.Param;
@@ -88,15 +90,18 @@ public class AuthenticationController {
     public ResponseEntity<ApiResponse<AuthenticationVm>> socialLogin(
             @CookieValue(value = OauthStateCookie.NAME, required = false) String savedState,
             @Valid @RequestBody OutboundAuthenticationVM request,
+            HttpServletRequest httpRequest,
             HttpServletResponse response) {
         // Set before signing in, so a failed attempt clears the cookie too.
         response.addHeader(HttpHeaders.SET_COOKIE, oauthStateCookie.clear().toString());
-        return ResponseEntity.ok(ApiResponse.success(socialLoginService.authenticate(request, savedState)));
+        return ResponseEntity.ok(ApiResponse.success(
+                socialLoginService.authenticate(request, savedState, ClientDevice.from(httpRequest))));
     }
 
     @PostMapping("/outbound/authentication")
-    ResponseEntity<ApiResponse<AuthenticationVm>> outboundAuthenticate(@RequestParam("code") String code) {
-        AuthenticationVm result = socialLoginService.authenticateWithGoogle(code);
+    ResponseEntity<ApiResponse<AuthenticationVm>> outboundAuthenticate(
+            @RequestParam("code") String code, HttpServletRequest httpRequest) {
+        AuthenticationVm result = socialLoginService.authenticateWithGoogle(code, ClientDevice.from(httpRequest));
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
@@ -105,8 +110,9 @@ public class AuthenticationController {
             method = "POST",
             summary = "Send request to sign in system",
             description = "Send a request via this API to login")
-    public ResponseEntity<ApiResponse<AuthenticationVm>> login(@RequestBody AuthenticationPostVm request) {
-        AuthenticationVm response = authenticationService.login(request);
+    public ResponseEntity<ApiResponse<AuthenticationVm>> login(
+            @RequestBody AuthenticationPostVm request, HttpServletRequest httpRequest) {
+        AuthenticationVm response = authenticationService.login(request, ClientDevice.from(httpRequest));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

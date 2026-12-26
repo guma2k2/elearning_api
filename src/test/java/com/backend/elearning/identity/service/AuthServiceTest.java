@@ -13,7 +13,6 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.ratelimit.RateLimitRule;
 import com.backend.elearning.common.ratelimit.RateLimiter;
-import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.identity.internal.PasswordResetTokenStore;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserRepository;
@@ -21,6 +20,7 @@ import com.backend.elearning.identity.internal.VerificationCodeIssuer;
 import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.ResetPasswordVM;
@@ -37,11 +37,14 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 public class AuthServiceTest {
+
+    private static final ClientDevice DEVICE = new ClientDevice("Browser", "203.0.113.7");
 
     @Mock
     private UserRepository userRepository;
@@ -50,7 +53,7 @@ public class AuthServiceTest {
     private StudentRepository studentRepository;
 
     @Mock
-    private JWTUtil jwtUtil;
+    private LoginSessionService loginSessionService;
 
     @Mock
     private AuthenticationManager authenticationManager;
@@ -79,7 +82,7 @@ public class AuthServiceTest {
     void beforeEach() {
         authenticationService = new AuthenticationService(
                 userRepository,
-                jwtUtil,
+                loginSessionService,
                 studentRepository,
                 authenticationManager,
                 passwordEncoder,
@@ -106,13 +109,13 @@ public class AuthServiceTest {
                 .build();
 
         when(authenticationManager.authenticate(Mockito.any(UsernamePasswordAuthenticationToken.class)))
-                .thenReturn(null);
+                .thenReturn(new TestingAuthenticationToken(user, null));
         when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
         when(studentRepository.findByEmail(email)).thenReturn(Optional.empty());
-        when(jwtUtil.issueToken(email, role.name())).thenReturn("mocked-token");
+        when(loginSessionService.openWithPassword(user, DEVICE)).thenReturn("mocked-token");
 
         // When
-        AuthenticationVm result = authenticationService.login(request);
+        AuthenticationVm result = authenticationService.login(request, DEVICE);
 
         // Then
         assertNotNull(result);
@@ -135,13 +138,13 @@ public class AuthServiceTest {
                 .build();
 
         when(authenticationManager.authenticate(Mockito.any(UsernamePasswordAuthenticationToken.class)))
-                .thenReturn(null);
+                .thenReturn(new TestingAuthenticationToken(student, null));
         when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
         when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
-        when(jwtUtil.issueToken(student)).thenReturn("mocked-token");
+        when(loginSessionService.openWithPassword(student, DEVICE)).thenReturn("mocked-token");
 
         // When
-        AuthenticationVm result = authenticationService.login(request);
+        AuthenticationVm result = authenticationService.login(request, DEVICE);
 
         // Then
         assertNotNull(result);
@@ -165,9 +168,9 @@ public class AuthServiceTest {
                 .dateOfBirth(LocalDate.of(2002, 12, 12))
                 .build();
 
-        // When the authentication process is called, it does not throw any exceptions
+        // When the authentication process is called, it returns the checked account
         when(authenticationManager.authenticate(Mockito.any(UsernamePasswordAuthenticationToken.class)))
-                .thenReturn(null);
+                .thenReturn(new TestingAuthenticationToken(user, null));
 
         // When the user repository is queried, it returns a valid user
         when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
@@ -175,11 +178,11 @@ public class AuthServiceTest {
         // When the student repository is queried, it returns an empty result
         when(studentRepository.findByEmail(email)).thenReturn(Optional.empty());
 
-        // When the JWT utility is called to issue a token, it returns a mocked token
-        when(jwtUtil.issueToken(email, role.name())).thenReturn("mocked-token");
+        // When a session is opened for the checked account, it returns a mocked token
+        when(loginSessionService.openWithPassword(user, DEVICE)).thenReturn("mocked-token");
 
         // When
-        AuthenticationVm result = authenticationService.login(request);
+        AuthenticationVm result = authenticationService.login(request, DEVICE);
 
         // Then
         assertNotNull(result);
@@ -201,9 +204,9 @@ public class AuthServiceTest {
                 .dateOfBirth(LocalDate.of(2002, 12, 12))
                 .build();
 
-        // When the authentication process is called, it does not throw any exceptions
+        // When the authentication process is called, it returns the checked account
         when(authenticationManager.authenticate(Mockito.any(UsernamePasswordAuthenticationToken.class)))
-                .thenReturn(null);
+                .thenReturn(new TestingAuthenticationToken(student, null));
 
         // When the user repository is queried, it returns an empty result
         when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
@@ -211,11 +214,11 @@ public class AuthServiceTest {
         // When the student repository is queried, it returns a valid student
         when(studentRepository.findByEmail(email)).thenReturn(Optional.of(student));
 
-        // When the JWT utility is called to issue a token, it returns a mocked token
-        when(jwtUtil.issueToken(student)).thenReturn("mocked-token");
+        // When a session is opened for the checked account, it returns a mocked token
+        when(loginSessionService.openWithPassword(student, DEVICE)).thenReturn("mocked-token");
 
         // When
-        AuthenticationVm result = authenticationService.login(request);
+        AuthenticationVm result = authenticationService.login(request, DEVICE);
 
         // Then
         assertNotNull(result);
@@ -233,7 +236,7 @@ public class AuthServiceTest {
 
         assertThrows(
                 BadCredentialsException.class,
-                () -> authenticationService.login(new AuthenticationPostVm(email, "wrong")));
+                () -> authenticationService.login(new AuthenticationPostVm(email, "wrong"), DEVICE));
 
         verify(rateLimiter).consume(RateLimitRule.LOGIN, email);
         verify(rateLimiter, never()).reset(RateLimitRule.LOGIN, email);

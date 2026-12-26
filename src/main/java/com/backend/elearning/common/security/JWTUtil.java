@@ -1,21 +1,22 @@
 package com.backend.elearning.common.security;
 
 import static com.backend.elearning.common.constant.Constants.AUTH.SCOPES;
-import static com.backend.elearning.common.constant.Constants.AUTH.TOKEN_STAMP;
+import static com.backend.elearning.common.constant.Constants.AUTH.SESSION_ID;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -24,34 +25,15 @@ public class JWTUtil {
     @Value("${jwt.secret}")
     private String SECRET_KEY;
 
-    public String issueToken(String subject) {
-        return issueToken(subject, Map.of());
-    }
-
-    public String issueToken(String subject, String... scopes) {
-        return issueToken(subject, Map.of(SCOPES, scopes));
-    }
-
-    public String issueToken(String subject, List<String> scopes) {
-        return issueToken(subject, Map.of(SCOPES, scopes));
-    }
-
-    public String issueToken(TokenStampedUser user) {
-        List<String> scopes = user.getAuthorities().stream()
+    public String issueToken(UserDetails account, UUID sessionId, Instant expiresAt) {
+        List<String> scopes = account.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .toList();
-        return issueToken(user.getUsername(), Map.of(SCOPES, scopes, TOKEN_STAMP, user.getTokenStamp()));
-    }
-
-    public String issueToken(String subject, Map<String, Object> claims) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.add(Calendar.DAY_OF_WEEK, 15);
-        Date expirationDate = calendar.getTime();
         return Jwts.builder()
-                .claims(claims)
-                .subject(subject)
+                .claims(Map.of(SCOPES, scopes, SESSION_ID, sessionId.toString()))
+                .subject(account.getUsername())
                 .issuedAt(Date.from(Instant.now()))
-                .expiration(expirationDate)
+                .expiration(Date.from(expiresAt))
                 .signWith(getSigningKey(), Jwts.SIG.HS256)
                 .compact();
     }
@@ -60,9 +42,10 @@ public class JWTUtil {
         return getClaims(token).getSubject();
     }
 
-    /** Null for staff tokens, and for student tokens issued before stamps existed. */
-    public @Nullable String getTokenStamp(String token) {
-        return getClaims(token).get(TOKEN_STAMP, String.class);
+    /** Null for tokens issued before sessions existed. */
+    public @Nullable UUID getSessionId(String token) {
+        String sessionId = getClaims(token).get(SESSION_ID, String.class);
+        return sessionId == null ? null : UUID.fromString(sessionId);
     }
 
     private Claims getClaims(String token) {
