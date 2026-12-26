@@ -29,6 +29,7 @@ import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
 import com.backend.elearning.identity.service.AuthenticationService;
 import com.backend.elearning.identity.service.SocialLoginService;
+import com.backend.elearning.identity.service.StaffAccountService;
 import com.backend.elearning.identity.service.StudentAccountService;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.identity.service.UserService;
@@ -102,6 +103,9 @@ class SecurityRulesTest {
 
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private StaffAccountService staffAccountService;
 
     @MockitoBean
     private StudentService studentService;

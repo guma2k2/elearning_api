@@ -244,8 +244,12 @@ class LoginSessionTest extends CourseApiTest {
             String phone = logIn(email, PHONE);
             String laptop = logIn(email, LAPTOP);
 
-            updateStaff(laptop, email, email, "secret-2", true)
-                    .andExpect(jsonPath("$.status").value("200"));
+            mockMvc.perform(put("/api/v1/admin/users/password")
+                            .header("Authorization", "Bearer " + laptop)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"current_password": "%s", "new_password": "secret-2"}""".formatted(PASSWORD)))
+                    .andExpect(jsonPath("$.status").value("204"));
 
             expectWorks(laptop);
             expectInvalid(phone);
@@ -268,12 +272,13 @@ class LoginSessionTest extends CourseApiTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "secret-2"})
-    void staffEmailChangeEndsEverySession(String newPassword) throws Exception {
+    void adminChangingAnEmailEndsEverySessionOfThatUser(String newPassword) throws Exception {
+        String admin = logIn(otherInstructor, LAPTOP);
         String phone = logIn(owner, PHONE);
         String laptop = logIn(owner, LAPTOP);
         String newEmail = "new-" + owner;
 
-        updateStaff(laptop, owner, newEmail, newPassword, true)
+        updateStaff(admin, owner, newEmail, newPassword, true)
                 .andExpect(jsonPath("$.status").value("200"));
 
         // Restores the email, so the tokens can only fail because their sessions have ended.

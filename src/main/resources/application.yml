@@ -81,6 +81,10 @@ rate-limit:
     login:
       capacity: 10
       period: 15m
+    # The same limit as login, but counted separately.
+    staff-credentials:
+      capacity: 10
+      period: 15m
     verify-code:
       capacity: 5
       period: 15m
