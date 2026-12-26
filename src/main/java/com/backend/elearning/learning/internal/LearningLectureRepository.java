@@ -10,6 +10,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface LearningLectureRepository extends JpaRepository<LearningLecture, Long> {
 
+    boolean existsByLectureId(Long lectureId);
+
     @Query("""
            select ll
            from LearningLecture ll

@@ -11,6 +11,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface LectureRepository extends JpaRepository<Lecture, Long> {
 
+    @Query("select l.videoId from Lecture l where l.section.course.id = :courseId and l.videoId is not null")
+    List<String> findVideoIdsByCourseId(@Param("courseId") Long courseId);
+
+    @Query("select s.section.course.id from Lecture s where s.id = :id")
+    Optional<Long> findCourseId(@Param("id") Long id);
+
     @Query(value = """
             select l
             from Lecture l

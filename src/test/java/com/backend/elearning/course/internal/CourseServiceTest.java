@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
@@ -18,14 +17,14 @@ import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.CourseVM;
 import com.backend.elearning.course.model.ELevel;
 import com.backend.elearning.course.model.Section;
-import com.backend.elearning.course.model.Topic;
+import com.backend.elearning.course.service.ContentUseCheck;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.service.UserService;
-import jakarta.persistence.EntityManager;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,9 +49,6 @@ public class CourseServiceTest {
     private CategoryRepository categoryRepository;
 
     @Mock
-    private TopicRepository topicRepository;
-
-    @Mock
     private SectionService sectionService;
 
     @Mock
@@ -70,7 +66,10 @@ public class CourseServiceTest {
     private SecurityContext securityContext;
 
     @Mock
-    private EntityManager entityManager;
+    private CourseEdits courseEdits;
+
+    @Mock
+    private ContentUseCheck contentUseCheck;
 
     @Mock
     private Authentication authentication;
@@ -78,14 +77,14 @@ public class CourseServiceTest {
     @BeforeEach
     void beforeEach() {
         courseService = new CourseServiceImpl(
-                entityManager,
                 courseRepository,
                 categoryRepository,
-                topicRepository,
                 sectionService,
                 quizRepository,
                 lectureRepository,
-                userService);
+                userService,
+                courseEdits,
+                List.of(contentUseCheck));
         SecurityContextHolder.setContext(securityContext);
     }
 
@@ -109,7 +108,6 @@ public class CourseServiceTest {
                 100000L,
                 "image.png",
                 false,
-                1,
                 1);
         String email = "test@example.com";
         User user = User.builder()
@@ -117,7 +115,6 @@ public class CourseServiceTest {
                 .lastName("last name")
                 .email(email)
                 .build();
-        Topic topic = Topic.builder().id(1).name("topic").build();
         Category category =
                 Category.builder().id(1).name("cat name").parent(null).build();
 
@@ -136,7 +133,6 @@ public class CourseServiceTest {
                 .status(CourseStatus.PUBLISHED)
                 .price(100000L)
                 .user(user) // Assuming `user` is a pre-existing User object
-                .topic(topic) // Assuming `topic` is a pre-existing Topic object
                 .category(category) // Assuming `category` is a pre-existing Category object
                 .build();
 
@@ -144,12 +140,11 @@ public class CourseServiceTest {
         when(authentication.getName()).thenReturn(email);
         given(courseRepository.countExistByTitle(coursePostVM.title(), null)).willReturn(0L);
         given(categoryRepository.findById(coursePostVM.categoryId())).willReturn(Optional.of(new Category()));
-        given(topicRepository.findById(coursePostVM.topicId())).willReturn(Optional.of(new Topic()));
         given(userService.getByEmail(anyString())).willReturn(user);
         given(courseRepository.save(Mockito.any(Course.class))).willReturn(course);
 
         // When
-        CourseVM courseVM = courseService.create(coursePostVM);
+        CourseVM courseVM = courseService.create(coursePostVM).course();
 
         // Then
         assertNotNull(courseVM);
@@ -171,7 +166,6 @@ public class CourseServiceTest {
                 100L,
                 "image.png",
                 false,
-                1,
                 1);
         String email = "test@example.com";
         when(securityContext.getAuthentication()).thenReturn(authentication);
@@ -203,17 +197,11 @@ public class CourseServiceTest {
         category.setName("cat name");
         category.setParent(null);
 
-        Topic topic = new Topic();
-        topic.setId(3);
-        topic.setName("topic name");
-
         Course oldCourse = new Course();
         oldCourse.setId(courseId);
         oldCourse.setTitle("Old Title");
         oldCourse.setCategory(new Category());
         oldCourse.getCategory().setId(1);
-        oldCourse.setTopic(new Topic());
-        oldCourse.getTopic().setId(2);
         oldCourse.setFree(false);
         oldCourse.setPrice(200L);
         oldCourse.setUser(user);
@@ -231,16 +219,14 @@ public class CourseServiceTest {
                 300L,
                 "new-image.png",
                 false,
-                2,
-                3);
+                2);
 
-        when(courseRepository.findByIdReturnSections(courseId)).thenReturn(Optional.of(oldCourse));
+        when(courseEdits.startCourseEdit(courseId)).thenReturn(oldCourse);
         when(courseRepository.countExistByTitle(coursePutVM.title(), courseId)).thenReturn(0L);
         when(categoryRepository.findById(coursePutVM.categoryId())).thenReturn(Optional.of(category));
-        when(topicRepository.findById(coursePutVM.topicId())).thenReturn(Optional.of(topic));
         when(courseRepository.save(oldCourse)).thenReturn(oldCourse);
 
-        CourseVM result = courseService.update(coursePutVM, userId, courseId);
+        CourseVM result = courseService.update(coursePutVM, courseId).course();
 
         // Then
         assertNotNull(result);
@@ -253,10 +239,8 @@ public class CourseServiceTest {
         assertEquals(coursePutVM.price(), result.price());
         assertEquals(coursePutVM.image(), result.image());
 
-        verify(courseRepository).findByIdReturnSections(courseId);
         verify(courseRepository).countExistByTitle(coursePutVM.title(), courseId);
         verify(categoryRepository).findById(coursePutVM.categoryId());
-        verify(topicRepository).findById(coursePutVM.topicId());
         verify(courseRepository).save(oldCourse);
     }
 
@@ -268,7 +252,7 @@ public class CourseServiceTest {
         Course course = new Course();
         course.setId(1L);
         course.setSections(Collections.singletonList(new Section())); // Course has a section
-        when(courseRepository.findByIdReturnSections(anyLong())).thenReturn(Optional.of(course));
+        when(courseEdits.startCourseEdit(1L)).thenReturn(course);
 
         // When & Then
         assertThrows(ApplicationException.class, () -> courseService.delete(1L));
@@ -282,7 +266,7 @@ public class CourseServiceTest {
         Course course = new Course();
         course.setId(1L);
         course.setSections(Collections.emptyList()); // No sections
-        when(courseRepository.findByIdReturnSections(anyLong())).thenReturn(Optional.of(course));
+        when(courseEdits.startCourseEdit(1L)).thenReturn(course);
 
         // When
         courseService.delete(1L);

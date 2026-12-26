@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.Quiz;
@@ -37,7 +38,7 @@ public class SectionServiceTest {
     private SectionRepository sectionRepository;
 
     @Mock
-    private CourseRepository courseRepository;
+    private CourseEdits courseEdits;
 
     @Mock
     private QuestionService questionService;
@@ -46,7 +47,7 @@ public class SectionServiceTest {
 
     @BeforeEach
     void beforeEach() {
-        sectionService = new SectionServiceImpl(sectionRepository, courseRepository, questionService);
+        sectionService = new SectionServiceImpl(sectionRepository, courseEdits, questionService);
         SecurityContextHolder.setContext(
                 new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
     }
@@ -60,7 +61,8 @@ public class SectionServiceTest {
     void shouldThrowNotFoundException_whenCourseNotFound() {
         // Given
         SectionPostVM sectionPostVM = new SectionPostVM(1L, "Section 1", 1.0f, "Objective", 999L);
-        when(courseRepository.findById(sectionPostVM.courseId())).thenReturn(Optional.empty());
+        when(courseEdits.startContentEdit(sectionPostVM.courseId()))
+                .thenThrow(new ApplicationException(ErrorCode.COURSE_NOT_FOUND, sectionPostVM.courseId()));
 
         // When and then
         assertThrows(ApplicationException.class, () -> sectionService.create(sectionPostVM));
@@ -71,7 +73,7 @@ public class SectionServiceTest {
         // Given: A valid SectionPostVM with a courseId that exists in the repository.
         Course course = new Course();
         SectionPostVM sectionPostVM = new SectionPostVM(1L, "Section 1", 1.0f, "Objective", 1L);
-        when(courseRepository.findById(sectionPostVM.courseId())).thenReturn(Optional.of(course));
+        when(courseEdits.startContentEdit(sectionPostVM.courseId())).thenReturn(course);
         when(sectionRepository.save(any(Section.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // When: create is called with the SectionPostVM.
@@ -87,7 +89,7 @@ public class SectionServiceTest {
     void shouldThrowNotFoundException_whenSectionDoesNotExist() {
         // Given: A SectionPostVM and a sectionId that does not exist in the repository.
         SectionPostVM sectionPutVM = new SectionPostVM(1L, "Updated Title", 2.0f, "Updated Objective", 1L);
-        when(sectionRepository.findByIdReturnCourse(sectionPutVM.id())).thenReturn(Optional.empty());
+        when(sectionRepository.findCourseId(sectionPutVM.id())).thenReturn(Optional.empty());
 
         // When: update is called with the SectionPostVM and the sectionId.
         // Then: A ApplicationException is thrown with the error code SECTION_NOT_FOUND.
@@ -101,6 +103,7 @@ public class SectionServiceTest {
         existingSection.setCourse(new Course());
         existingSection.getCourse().setId(2L);
         SectionPostVM sectionPutVM = new SectionPostVM(1L, "Updated Title", 2.0f, "Updated Objective", 1L);
+        when(sectionRepository.findCourseId(sectionPutVM.id())).thenReturn(Optional.of(1L));
         when(sectionRepository.findByIdReturnCourse(sectionPutVM.id())).thenReturn(Optional.of(existingSection));
 
         // When: update is called with the SectionPostVM.
@@ -115,6 +118,7 @@ public class SectionServiceTest {
         existingSection.setCourse(new Course());
         existingSection.getCourse().setId(1L);
         SectionPostVM sectionPutVM = new SectionPostVM(1L, "Updated Title", 2.0f, "Updated Objective", 1L);
+        when(sectionRepository.findCourseId(sectionPutVM.id())).thenReturn(Optional.of(1L));
         when(sectionRepository.findByIdReturnCourse(sectionPutVM.id())).thenReturn(Optional.of(existingSection));
         when(sectionRepository.saveAndFlush(any(Section.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -130,7 +134,7 @@ public class SectionServiceTest {
     @Test
     void shouldThrowNotFoundException_whenDeleteSectionDoesNotExist() {
         // Given: A sectionId that does not exist in the repository.
-        when(sectionRepository.findByIdLectures(anyLong())).thenReturn(Optional.empty());
+        when(sectionRepository.findCourseId(anyLong())).thenReturn(Optional.empty());
 
         // When: delete is called with the sectionId.
         // Then: A ApplicationException is thrown with the error code SECTION_NOT_FOUND.
@@ -143,6 +147,7 @@ public class SectionServiceTest {
         Section section = new Section();
         section.setLectures(Collections.singletonList(new Lecture()));
         section.setQuizzes(Collections.singletonList(new Quiz()));
+        when(sectionRepository.findCourseId(anyLong())).thenReturn(Optional.of(1L));
         when(sectionRepository.findByIdLectures(anyLong())).thenReturn(Optional.of(section));
         when(sectionRepository.findByIdQuizzes(any(Section.class))).thenReturn(Optional.of(section));
 
@@ -157,6 +162,7 @@ public class SectionServiceTest {
         Section section = new Section();
         section.setLectures(Collections.emptyList());
         section.setQuizzes(Collections.emptyList());
+        when(sectionRepository.findCourseId(anyLong())).thenReturn(Optional.of(1L));
         when(sectionRepository.findByIdLectures(anyLong())).thenReturn(Optional.of(section));
         when(sectionRepository.findByIdQuizzes(any(Section.class))).thenReturn(Optional.of(section));
 

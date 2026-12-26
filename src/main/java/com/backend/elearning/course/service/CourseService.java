@@ -9,22 +9,23 @@ import com.backend.elearning.course.model.CoursePostVM;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.CourseStatusPostVM;
 import com.backend.elearning.course.model.CourseVM;
+import com.backend.elearning.course.model.StaffCourseVM;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Pageable;
 
 public interface CourseService {
-    PageResponse<CourseVM> getPageableCourses(int pageNum, int pageSize, String keyword, CourseStatus status);
+    PageResponse<StaffCourseVM> getPageableCourses(
+            int pageNum, int pageSize, String keyword, CourseStatus status, boolean editedSinceReview);
 
-    CourseVM create(CoursePostVM coursePostVM);
+    StaffCourseVM create(CoursePostVM coursePostVM);
 
-    CourseVM update(CoursePostVM coursePostVM, Long userId, Long courseId);
+    StaffCourseVM update(CoursePostVM coursePostVM, Long courseId);
 
-    /** Outline only, because anyone may call it. */
+    /** Outline of a course on sale only, because anyone may call it. */
     CourseVM getCourseById(Long id);
 
     /** Full content, for the owner of the course and admins. */
-    CourseVM getCourseByIdForStaff(Long id);
+    StaffCourseVM getCourseByIdForStaff(Long id);
 
     CourseListGetVM getCourseListGetVMById(Long id);
 
@@ -40,12 +41,16 @@ public interface CourseService {
             Float rating,
             List<String> level,
             List<Boolean> free,
-            String categoryName,
-            Integer topicId);
+            String categoryName);
 
     void delete(Long id);
 
     void updateStatusCourse(CourseStatusPostVM courseStatusPostVM, Long courseId);
+
+    void submit(Long courseId);
+
+    /** Cancels a submission or stops selling the course. */
+    void unpublish(Long courseId);
 
     List<CourseAssignPromotion> getByPromotionId(Long promotionId);
 
@@ -53,7 +58,8 @@ public interface CourseService {
 
     List<String> getSuggestion(String keyword);
 
-    PageResponse<CourseVM> advanceSearchWithSpecifications(Pageable pageable, String[] course, String[] category);
+    /** Refuses a course that is not published, with the same error as for an unknown id. */
+    Course getCourseOnSale(Long id);
 
     Optional<Course> findEntityById(Long id);
 

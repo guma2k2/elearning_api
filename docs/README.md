@@ -9,9 +9,9 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | Document | Description |
 |---|---|
 | [Architecture](./system-design/architecture.md) | Spring Modulith 2.2 module map, dependency rules, package layout, outbox events, and verification |
-| [ERD & Database Schema](./system-design/erd.md) | Mermaid Entity-Relationship Diagrams for all 25 JPA entities, join tables, outbox table, and enums |
+| [ERD & Database Schema](./system-design/erd.md) | Mermaid Entity-Relationship Diagrams for all 24 JPA entities, join tables, outbox table, and enums |
 | [Main Business Flows](./main-flows.md) | End-to-end sequence & workflow diagrams for auth, course publishing, VNPay checkout, learning, WebSocket Q&A, analytics, and media |
-| [API Reference](./system-design/api-reference.md) | Complete catalog of all 27 controllers (116 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
+| [API Reference](./system-design/api-reference.md) | Complete catalog of all 26 controllers (111 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
 
 ---
 
@@ -42,7 +42,7 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | `media` | L1 | Cloudinary file upload/update/delete, URL lookup, binary download |
 | `payment` | L1 | VNPay web/mobile checkout URL generation, callback handling, payment persistence, `PaymentCompletedEvent` |
 | `identity` | L2 | Login, register, email OTP verification & resend, Google OAuth2 (web/mobile), forgot/update password, user & student management |
-| `course` | L3 | Categories, topics, courses, sections, lectures, quizzes, questions, answers, admin approval workflow, search & suggestions, user profile with courses (`GET /api/v1/users/{id}`) |
+| `course` | L3 | Categories, courses, sections, lectures, quizzes, questions, answers, submission and admin review, search & suggestions, user profile with courses (`GET /api/v1/users/{id}`) |
 | `order` | L4 | Shopping cart (`buy_later`), coupons, time-bounded promotions, orders & order details, best-sellers, `OrderCompletedEvent` |
 | `review` | L5 | Course ratings & reviews, student CRUD, admin moderation (`PUBLISHED` / `UNPUBLISHED` / `UNDER_REVIEW`), star breakdown |
 | `learning` | L6 | Course enrollments (event-driven + manual), lecture video progress, quiz completion, timestamped notes |
@@ -122,7 +122,7 @@ Source: [`SecurityFilterChainConfig.java`](../src/main/java/com/backend/elearnin
 
 | Role Requirement | Protected Path Patterns |
 |---|---|
-| `ROLE_ADMIN` | `/api/v1/users/*`, `/api/v1/admin/category/*`, `/api/v1/admin/topics/*`, `/api/v1/admin/coupons/*`, `/api/v1/admin/reviews/*`, `/api/v1/admin/students/*`, `/api/v1/admin/orders/*`, `/api/v1/admin/courses/*/status/*` |
+| `ROLE_ADMIN` | `/api/v1/users/*`, `/api/v1/admin/category/*`, `/api/v1/admin/coupons/*`, `/api/v1/admin/reviews/*`, `/api/v1/admin/students/*`, `/api/v1/admin/orders/*`, `/api/v1/admin/courses/*/status/*` |
 | `ROLE_INSTRUCTOR` or `ROLE_ADMIN` | `/api/v1/admin/courses/*`, `/api/v1/admin/lectures/*`, `/api/v1/admin/quizzes/*`, `/api/v1/statistic/*` |
 | `ROLE_STUDENT` | `/api/v1/payments/*`, `/api/v1/orders`, `/api/v1/orders/*/status/*`, `/api/v1/orders/user`, `/api/v1/notes/*`, `/api/v1/learning-course/*`, `/api/v1/learning-lectures/*`, `/api/v1/learning-quizzes/*`, `/api/v1/carts/*` |
 | Public (`permitAll`) | All other routes (e.g., `/api/v1/auth/**`, public catalog browsing, `/swagger-ui.html`, `/v3/api-docs`, `/ws`, `/sockjs/ws`) |

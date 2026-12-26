@@ -4,6 +4,7 @@ import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.course.model.QuestionPostVM;
 import com.backend.elearning.course.model.QuestionVM;
 import com.backend.elearning.course.service.QuestionService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,14 +24,14 @@ public class QuestionController {
     }
 
     @PostMapping("/admin/questions")
-    public ResponseEntity<ApiResponse<QuestionVM>> createQuestion(@RequestBody QuestionPostVM questionPostVM) {
+    public ResponseEntity<ApiResponse<QuestionVM>> createQuestion(@Valid @RequestBody QuestionPostVM questionPostVM) {
         QuestionVM questionVM = questionService.create(questionPostVM);
         return ResponseEntity.ok(ApiResponse.success(questionVM));
     }
 
     @PutMapping("/admin/questions/{id}")
     public ResponseEntity<ApiResponse<QuestionVM>> updateQuestion(
-            @RequestBody QuestionPostVM questionPostVM, @PathVariable("id") Long questionId) {
+            @Valid @RequestBody QuestionPostVM questionPostVM, @PathVariable("id") Long questionId) {
         QuestionVM questionVM = questionService.update(questionPostVM, questionId);
         return ResponseEntity.ok(ApiResponse.success(questionVM));
     }

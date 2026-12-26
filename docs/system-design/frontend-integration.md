@@ -9,23 +9,22 @@ API contract for client applications: path, access, validation, request and resp
 3. [Authentication](#3-authentication)
 4. [Users and students](#4-users-and-students)
 5. [Categories](#5-categories)
-6. [Topics](#6-topics)
-7. [Courses](#7-courses)
-8. [Course content: sections, lectures, quizzes, questions](#8-course-content)
-9. [Cart](#9-cart)
-10. [Coupons](#10-coupons)
-11. [Promotions](#11-promotions)
-12. [Orders](#12-orders)
-13. [Payments (VNPay)](#13-payments-vnpay)
-14. [Learning progress](#14-learning-progress)
-15. [Notes](#15-notes)
-16. [Reviews](#16-reviews)
-17. [Lecture Q&A](#17-lecture-qa)
-18. [Realtime Q&A (WebSocket)](#18-realtime-qa-websocket)
-19. [Statistics](#19-statistics)
-20. [Media](#20-media)
-21. [Error codes](#21-error-codes)
-22. [Known issues](#22-known-issues)
+6. [Courses](#6-courses)
+7. [Course content: sections, lectures, quizzes, questions](#7-course-content)
+8. [Cart](#8-cart)
+9. [Coupons](#9-coupons)
+10. [Promotions](#10-promotions)
+11. [Orders](#11-orders)
+12. [Payments (VNPay)](#12-payments-vnpay)
+13. [Learning progress](#13-learning-progress)
+14. [Notes](#14-notes)
+15. [Reviews](#15-reviews)
+16. [Lecture Q&A](#16-lecture-qa)
+17. [Realtime Q&A (WebSocket)](#17-realtime-qa-websocket)
+18. [Statistics](#18-statistics)
+19. [Media](#19-media)
+20. [Error codes](#20-error-codes)
+21. [Known issues](#21-known-issues)
 
 ---
 
@@ -128,8 +127,7 @@ The request and response timestamp formats differ, so convert before sending a v
 |---|---|
 | `email` | 50 |
 | `first_name`, `last_name` | 20 |
-| Category name, topic name | 40 |
-| Course title | 60 |
+| Category name | 40 |
 | Lecture title | 80 |
 | Note content | 500 |
 | Course description | Unlimited |
@@ -141,6 +139,7 @@ The request and response timestamp formats differ, so convert before sending a v
 |---|---|
 | Role | `ROLE_ADMIN`, `ROLE_INSTRUCTOR`, `ROLE_STUDENT` |
 | Gender | `MALE`, `FEMALE` |
+| Question type | `SINGLE_CHOICE` (radio, exactly 1 correct answer), `MULTIPLE_CHOICE` (checkbox, at least 2) |
 | Course level | `Beginner`, `Intermediate`, `Expert`, `AllLevel` |
 | Course status, review status | `PUBLISHED`, `UNPUBLISHED`, `UNDER_REVIEW` |
 | Order status | `PENDING`, `SUCCESS`, `FAILURE` |
@@ -231,7 +230,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
 - `total_lectures` counts lectures and quizzes.
 - `headline` and `image` can be `null`.
 - `price` is in VND.
-- `average_rating`, `rating_count` and `discounted_price` are not calculated yet. See [Known issues](#22-known-issues).
+- `average_rating`, `rating_count` and `discounted_price` are not calculated yet. See [Known issues](#21-known-issues).
 
 ### CourseBrief
 
@@ -267,7 +266,6 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "discounted_price": 200000,
   "status": "PUBLISHED",
   "category_id": 2,
-  "topic_id": 1,
   "rating_count": 0,
   "average_rating": 0.0,
   "total_lecture_course": 2,
@@ -285,16 +283,19 @@ Instructors/admins and students are stored separately, so the same `id` can exis
     "courses": []
   },
   "learning": false,
-  "breadcrumb": "Dev-Web-Java",
+  "breadcrumb": "Dev-Web",
   "reason": ""
 }
 ```
 
 - `sections` is a list of [Section](#section).
-- `breadcrumb` is `parent category-category-topic`.
-- `reason` is why an admin refused the course, or `""`.
+- `breadcrumb` is `parent category-category`. Without a parent, it starts with `-`, for example `-Web`.
+- `reason` is why an admin refused the course or took it down. It has a value only in the `/admin/courses` APIs and is cleared on approval. Everywhere else it is `""`.
+- The `/admin/courses` APIs also return two times, or `null` when there is none. The other APIs do not have these fields:
+  - `content_updated_at`: the last change to the course or its content, for example `"2026-12-26T10:15:30.123456"`. Keep the exact text, because an admin sends it back to approve the course.
+  - `reviewed_at`: the last approval or recheck by an admin.
 - A new course has `null` for `headline`, `objectives`, `requirements`, `target_audiences`, `description` and `image`, and `""` for `level`.
-- **Reduced form:** only `GET /courses/{id}` fills everything. Create, update, admin list and `/courses/spec` return `sections: []`, `user: null`, `discounted_price: 0`, `total_lecture_course: 0` and `total_duration_course: ""`.
+- **Reduced form:** only `GET /courses/{id}` and `GET /admin/courses/{id}` fill everything. Create, update and the admin list return `sections: []`, `user: null`, `discounted_price: 0`, `total_lecture_course: 0` and `total_duration_course: ""`.
 
 ### Section
 
@@ -354,6 +355,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
 {
   "id": 1,
   "title": "2 + 2 = ?",
+  "type": "SINGLE_CHOICE",
   "answers": [
     { "id": 1, "answer_text": "4", "reason": "Basic math", "correct": true },
     { "id": 2, "answer_text": "5", "reason": "", "correct": false }
@@ -361,7 +363,10 @@ Instructors/admins and students are stored separately, so the same `id` can exis
 }
 ```
 
-The order of `answers` is not guaranteed.
+- `type` decides whether to show radio buttons or checkboxes. See [Enums](#enums).
+- For `MULTIPLE_CHOICE`, count an answer as right only when the student chose every correct answer and no wrong one.
+- Questions created before types existed may have no correct answer.
+- The order of `answers` is not guaranteed.
 
 ---
 
@@ -1127,176 +1132,15 @@ Top-level categories with their children. **Access:** Public
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `category_not_found`, `category_has_children`, `category_has_courses`, `category_has_topics`
+**Errors:** `category_not_found`, `category_has_children`, `category_has_courses`
 
 ---
 
-## 6. Topics
-
-**Topic** (object inside `data`)
-
-```json
-{
-  "id": 1,
-  "name": "Java",
-  "description": "Java topics",
-  "is_publish": true,
-  "categories": ["Web"],
-  "created_at": "23/12/2026 22:20:50",
-  "updated_at": "23/12/2026 22:20:50"
-}
-```
-
-`categories` holds category **names**, in both requests and responses.
-
-### GET `/api/v1/topics/{id}`
-
-**Access:** Public.
-
-**Response:** Topic.
-
-```json
-{
-  "status": "200",
-  "message": "success",
-  "data": {
-    "id": 1,
-    "name": "Java",
-    "description": "Java topics",
-    "is_publish": true,
-    "categories": ["Web"],
-    "created_at": "23/12/2026 22:20:50",
-    "updated_at": "23/12/2026 22:20:50"
-  }
-}
-```
-
-**Errors:** `topic_not_found`
-
-### GET `/api/v1/topics/category/{id}`
-
-**Access:** Public. **Path:** `id` = category id
-
-**Response:** list of Topic.
-
-```json
-{
-  "status": "200",
-  "message": "success",
-  "data": [
-    {
-      "id": 1,
-      "name": "Java",
-      "description": "Java topics",
-      "is_publish": true,
-      "categories": ["Web"],
-      "created_at": "23/12/2026 22:20:50",
-      "updated_at": "23/12/2026 22:20:50"
-    }
-  ]
-}
-```
-
-**Errors:** `category_not_found`
-
-### GET `/api/v1/admin/topics/paging`
-
-**Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional)
-
-**Response:** Page of Topic
-
-```json
-{
-  "status": "200",
-  "message": "success",
-  "data": {
-    "page_number": 0,
-    "page_size": 20,
-    "total_pages": 1,
-    "total_elements": 1,
-    "content": [
-      {
-        "id": 1,
-        "name": "Java",
-        "description": "Java topics",
-        "is_publish": true,
-        "categories": ["Web"],
-        "created_at": "23/12/2026 22:20:50",
-        "updated_at": "23/12/2026 22:20:50"
-      }
-    ]
-  }
-}
-```
-
-### POST `/api/v1/admin/topics`
-
-**Access:** Admin
-
-| Field | Type | Required | Validation |
-|---|---|---|---|
-| `name` | string | Yes | Not empty (client-side), max 40, unique |
-| `description` | string | No | |
-| `is_publish` | boolean | Yes | |
-| `categories` | string[] | Yes | Existing category names. May be `[]` |
-
-```json
-{ "name": "Java", "description": "Java topics", "is_publish": true, "categories": ["Web"] }
-```
-
-**Response:** Topic
-
-```json
-{
-  "status": "200",
-  "message": "success",
-  "data": {
-    "id": 1,
-    "name": "Java",
-    "description": "Java topics",
-    "is_publish": true,
-    "categories": ["Web"],
-    "created_at": "23/12/2026 22:20:50",
-    "updated_at": "23/12/2026 22:20:50"
-  }
-}
-```
-
-**Errors:** `topic_name_duplicated`, `category_not_found`
-
-If `categories` is missing or has an unknown name, the call returns an error but the topic is still created.
-
-### PUT `/api/v1/admin/topics/{id}`
-
-**Access:** Admin. **Request:** same as create. `categories` replaces the whole list. Unknown names are ignored, and omitting the field removes all categories.
-
-**Response:** No content
-
-```json
-{ "status": "204", "message": "success", "data": null }
-```
-
-**Errors:** `topic_not_found`, `topic_name_duplicated`
-
-### DELETE `/api/v1/admin/topics/{id}`
-
-**Access:** Admin.
-
-**Response:** No content
-
-```json
-{ "status": "204", "message": "success", "data": null }
-```
-
-**Errors:** `topic_not_found`, `topic_has_categories` (remove its categories first), `topic_has_courses`
-
----
-
-## 7. Courses
+## 6. Courses
 
 ### GET `/api/v1/courses/search`
 
-Main catalogue search, newest first. **Access:** Public
+Main catalogue search, newest first. Only `PUBLISHED` courses. **Access:** Public
 
 | Query | Type | Required | Notes |
 |---|---|---|---|
@@ -1306,8 +1150,7 @@ Main catalogue search, newest first. **Access:** Public
 | `ratingStar` | number | No | Minimum average rating, for example `4.5` |
 | `free` | boolean | No | Repeatable: `free=true&free=false` |
 | `categoryName` | string | No | Exact name. Also matches the parent category |
-| `topicId` | integer | No | |
-| `level` | string | No | **Not usable now**, see [Known issues](#22-known-issues) |
+| `level` | string | No | **Not usable now**, see [Known issues](#21-known-issues) |
 
 **Response:** Page of [CourseCard](#coursecard)
 
@@ -1346,7 +1189,7 @@ Main catalogue search, newest first. **Access:** Public
 
 **Access:** Public. **Path:** exact category name; also matches the parent category. **Query:** `pageNum`, `pageSize`
 
-**Response:** list of [CourseCard](#coursecard), without page information. An unknown category returns `[]`.
+**Response:** list of [CourseCard](#coursecard), without page information. Only `PUBLISHED` courses. An unknown category returns `[]`.
 
 ```json
 {
@@ -1387,7 +1230,9 @@ Main catalogue search, newest first. **Access:** Public
 
 **Access:** Public
 
-**Response:** full [CourseDetail](#coursedetail), including sections, lectures and quizzes.
+Only `PUBLISHED` courses, for every caller. Staff use `GET /admin/courses/{id}` for the others.
+
+**Response:** [CourseDetail](#coursedetail) with an outline of the sections: no videos, lecture texts or questions.
 
 ```json
 {
@@ -1411,7 +1256,6 @@ Main catalogue search, newest first. **Access:** Public
     "discounted_price": 200000,
     "status": "PUBLISHED",
     "category_id": 2,
-    "topic_id": 1,
     "rating_count": 0,
     "average_rating": 0.0,
     "total_lecture_course": 2,
@@ -1429,12 +1273,8 @@ Main catalogue search, newest first. **Access:** Public
             "type": "lecture",
             "title": "What is Spring?",
             "number": 1.1,
-            "video_id": "https://example.com/video.mp4",
-            "lecture_details": "Lecture text",
             "duration": 125.0,
             "formatted_duration": "02:05",
-            "finished": false,
-            "watching_second": 0,
             "updated_at": "tháng 12 năm 2026"
           },
           {
@@ -1443,22 +1283,6 @@ Main catalogue search, newest first. **Access:** Public
             "title": "Check your knowledge",
             "number": 1.2,
             "description": "Short quiz",
-            "finished": false,
-            "questions": [
-              {
-                "id": 1,
-                "title": "2 + 2 = ?",
-                "answers": [
-                  {
-                    "id": 1,
-                    "answer_text": "4",
-                    "reason": "Basic math",
-                    "correct": true
-                  },
-                  { "id": 2, "answer_text": "5", "reason": "", "correct": false }
-                ]
-              }
-            ],
             "updated_at": "tháng 12 năm 2026"
           }
         ]
@@ -1475,13 +1299,13 @@ Main catalogue search, newest first. **Access:** Public
       "courses": []
     },
     "learning": false,
-    "breadcrumb": "Dev-Web-Java",
+    "breadcrumb": "Dev-Web",
     "reason": ""
   }
 }
 ```
 
-**Errors:** `course_not_found`
+**Errors:** `course_not_found` (unknown id, or not `PUBLISHED`)
 
 `learning` is always `false`. To know whether a student is enrolled, use `GET /learning-course/student`.
 
@@ -1514,7 +1338,6 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
       "discounted_price": 200000,
       "status": "PUBLISHED",
       "category_id": 2,
-      "topic_id": 1,
       "rating_count": 0,
       "average_rating": 0.0,
       "total_lecture_course": 2,
@@ -1551,6 +1374,7 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
                 {
                   "id": 1,
                   "title": "2 + 2 = ?",
+                  "type": "SINGLE_CHOICE",
                   "answers": [
                     {
                       "id": 1,
@@ -1569,7 +1393,7 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
       ],
       "user": null,
       "learning": true,
-      "breadcrumb": "Dev-Web-Java",
+      "breadcrumb": "Dev-Web",
       "reason": ""
     },
     "section_id": 1,
@@ -1582,73 +1406,18 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
 
 - `course` is a [CourseDetail](#coursedetail) with sections, `learning: true` and `user: null`.
 - `section_id`, `curriculum_id` and `type` always point to the first item of the first section.
+- Enrolled students can still open a course that was taken down.
 - Saved progress is not returned: `second_watched` and `watching_second` are 0, and `finished` is `false`.
 
 **Errors:** `course_not_found`. A course without sections, or with an empty first section, returns `internal_error`.
-
-### GET `/api/v1/courses/spec`
-
-Advanced filter by field. Prefer `/courses/search`. **Access:** Public
-
-| Query | Type | Required | Notes |
-|---|---|---|---|
-| `course` | string | Yes | Repeatable, combined with AND. Format `<field><operator><value>`, for example `title~Spring` |
-| `page`, `size`, `sort` | | No | Note the names: not `pageNum` and `pageSize` |
-
-Operators: `:` equal, `!` not equal, `>` greater, `<` less, `~` contains (case-sensitive). URL-encode the value.
-
-**Response:** Page of [CourseDetail](#coursedetail) in reduced form. Without `course`, `data` is `null`.
-
-```json
-{
-  "status": "200",
-  "message": "success",
-  "data": {
-    "page_number": 0,
-    "page_size": 20,
-    "total_pages": 1,
-    "total_elements": 1,
-    "content": [
-      {
-        "id": 1,
-        "title": "Spring Boot",
-        "headline": "Build REST APIs",
-        "slug": "Spring-Boot",
-        "objectives": ["Build an API"],
-        "requirements": ["Basic Java"],
-        "target_audiences": ["Backend developers"],
-        "description": "Full description",
-        "level": "Beginner",
-        "image": "https://example.com/image.png",
-        "created_at": "23/12/2026 22:20:51",
-        "updated_at": "23/12/2026 22:20:52",
-        "free": false,
-        "price": 200000,
-        "discounted_price": 0,
-        "status": "PUBLISHED",
-        "category_id": 2,
-        "topic_id": 1,
-        "rating_count": 0,
-        "average_rating": 0.0,
-        "total_lecture_course": 0,
-        "total_duration_course": "",
-        "created_by": "In Structor",
-        "sections": [],
-        "user": null,
-        "learning": false,
-        "breadcrumb": "Dev-Web-Java",
-        "reason": ""
-      }
-    ]
-  }
-}
-```
 
 ### GET `/api/v1/admin/courses/paging`
 
 **Access:** Admin (all courses), Instructor (own courses)
 
-**Query:** `pageNum`, `pageSize`, `keyword` (optional, title), `status` (optional, course status)
+**Query:** `pageNum`, `pageSize`, `keyword` (optional, title), `status` (optional, course status), `editedSinceReview` (optional, default `false`)
+
+`editedSinceReview=true` returns only `PUBLISHED` courses that were edited after the last approval or recheck.
 
 **Response:** Page of [CourseDetail](#coursedetail) in reduced form
 
@@ -1680,7 +1449,6 @@ Operators: `:` equal, `!` not equal, `>` greater, `<` less, `~` contains (case-s
         "discounted_price": 0,
         "status": "PUBLISHED",
         "category_id": 2,
-        "topic_id": 1,
         "rating_count": 0,
         "average_rating": 0.0,
         "total_lecture_course": 0,
@@ -1689,8 +1457,10 @@ Operators: `:` equal, `!` not equal, `>` greater, `<` less, `~` contains (case-s
         "sections": [],
         "user": null,
         "learning": false,
-        "breadcrumb": "Dev-Web-Java",
-        "reason": ""
+        "breadcrumb": "Dev-Web",
+        "reason": "",
+        "content_updated_at": "2026-12-26T10:15:30.123456",
+        "reviewed_at": null
       }
     ]
   }
@@ -1703,13 +1473,13 @@ Creates a draft. **Access:** Admin, Instructor
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `title` | string | Yes | Not empty (client-side), max 60, unique |
+| `title` | string | Yes | Not blank, max 60, unique |
 | `category_id` | integer | Yes | Existing category |
-| `topic_id` | integer | Yes | Existing topic |
-| `free` | boolean | Yes | Must be sent, but is ignored: a new course is always free |
+| `free` | boolean | Yes | |
+| `price` | integer | When `free` is `false` | VND, at least 1. Not saved for a free course |
 
 ```json
-{ "title": "Spring Boot", "category_id": 2, "topic_id": 1, "free": true }
+{ "title": "Spring Boot", "category_id": 2, "free": false, "price": 200000 }
 ```
 
 **Response:** [CourseDetail](#coursedetail) in reduced form, with `status` = `UNPUBLISHED`
@@ -1731,12 +1501,11 @@ Creates a draft. **Access:** Admin, Instructor
     "image": null,
     "created_at": "23/12/2026 22:20:51",
     "updated_at": "23/12/2026 22:20:52",
-    "free": true,
-    "price": 0,
+    "free": false,
+    "price": 200000,
     "discounted_price": 0,
     "status": "UNPUBLISHED",
     "category_id": 2,
-    "topic_id": 1,
     "rating_count": 0,
     "average_rating": 0.0,
     "total_lecture_course": 0,
@@ -1745,15 +1514,17 @@ Creates a draft. **Access:** Admin, Instructor
     "sections": [],
     "user": null,
     "learning": false,
-    "breadcrumb": "Dev-Web-Java",
-    "reason": ""
+    "breadcrumb": "Dev-Web",
+    "reason": "",
+    "content_updated_at": "2026-12-26T10:15:30.123456",
+    "reviewed_at": null
   }
 }
 ```
 
-**Errors:** `course_title_duplicated`, `category_not_found`, `topic_not_found`
+**Errors:** `course_title_duplicated`, `category_not_found`, `bad_request` (invalid `title` or `price`, or missing `category_id`)
 
-Other fields are ignored here. Save them with the update endpoint, and **set `level` as soon as possible**: see [Known issues](#22-known-issues).
+Other fields are ignored here. Save them with the update endpoint, and **set `level` as soon as possible**: see [Known issues](#21-known-issues).
 
 ### PUT `/api/v1/admin/courses/{id}`
 
@@ -1761,7 +1532,7 @@ Other fields are ignored here. Save them with the update endpoint, and **set `le
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `title` | string | Yes | Not empty (client-side), max 60, unique |
+| `title` | string | Yes | Not blank, max 60, unique |
 | `headline` | string | No | |
 | `objectives` | string[] | No | |
 | `requirements` | string[] | No | |
@@ -1769,10 +1540,9 @@ Other fields are ignored here. Save them with the update endpoint, and **set `le
 | `description` | string | No | |
 | `level` | enum | Yes | Course level. Omitting it keeps the current one |
 | `free` | boolean | Yes | |
-| `price` | integer | When `free` is `false` | VND, positive (client-side) |
+| `price` | integer | When `free` is `false` | VND, at least 1. Not saved for a free course |
 | `image` | string | No | Image URL. Send `""` to keep the current one |
 | `category_id` | integer | Yes | Existing category |
-| `topic_id` | integer | Yes | Existing topic |
 
 ```json
 {
@@ -1786,14 +1556,13 @@ Other fields are ignored here. Save them with the update endpoint, and **set `le
   "free": false,
   "price": 200000,
   "image": "https://example.com/image.png",
-  "category_id": 2,
-  "topic_id": 1
+  "category_id": 2
 }
 ```
 
 This is a full update: optional fields that are omitted are cleared, including `image`. The slug does not change.
 
-**Response:** [CourseDetail](#coursedetail) in reduced form. **Every update sets `status` back to `UNPUBLISHED`.**
+**Response:** [CourseDetail](#coursedetail) in reduced form. `status` does not change, so an edit of a course on sale is visible at once.
 
 ```json
 {
@@ -1815,9 +1584,8 @@ This is a full update: optional fields that are omitted are cleared, including `
     "free": false,
     "price": 200000,
     "discounted_price": 0,
-    "status": "UNPUBLISHED",
+    "status": "PUBLISHED",
     "category_id": 2,
-    "topic_id": 1,
     "rating_count": 0,
     "average_rating": 0.0,
     "total_lecture_course": 0,
@@ -1826,13 +1594,65 @@ This is a full update: optional fields that are omitted are cleared, including `
     "sections": [],
     "user": null,
     "learning": false,
-    "breadcrumb": "Dev-Web-Java",
-    "reason": ""
+    "breadcrumb": "Dev-Web",
+    "reason": "",
+    "content_updated_at": "2026-12-26T10:15:30.123456",
+    "reviewed_at": null
   }
 }
 ```
 
-**Errors:** `course_not_found`, `course_title_duplicated`, `invalid_enum_value`
+**Errors:** `course_not_found`, `category_not_found`, `course_title_duplicated`, `course_under_review`, `invalid_enum_value`, `bad_request` (invalid `title` or `price`, or missing `category_id`)
+
+### GET `/api/v1/admin/courses/{id}`
+
+The course for the editor and for the review, in any status. **Access:** Admin, Instructor (own courses)
+
+**Response:** full [CourseDetail](#coursedetail) with videos, questions, `reason`, `content_updated_at` and `reviewed_at`.
+
+**Errors:** `course_not_found`, `unauthorized`
+
+### Course status
+
+| From | Action | Who | Request | To |
+|---|---|---|---|---|
+| `UNPUBLISHED` | Submit | Owner, admins | `POST .../submit` | `UNDER_REVIEW` |
+| `UNDER_REVIEW` | Cancel the submission | Owner | `POST .../unpublish` | `UNPUBLISHED` |
+| `UNDER_REVIEW` | Approve | Admins | `PUT .../status` with `PUBLISHED` | `PUBLISHED` |
+| `UNDER_REVIEW` | Refuse | Admins | `PUT .../status` with `UNPUBLISHED` and `reason` | `UNPUBLISHED` |
+| `PUBLISHED` | Recheck after an edit | Admins | `PUT .../status` with `PUBLISHED` | `PUBLISHED` |
+| `PUBLISHED` | Take down | Admins | `PUT .../status` with `UNPUBLISHED` and `reason` | `UNPUBLISHED` |
+| `PUBLISHED` | Stop selling | Owner | `POST .../unpublish` | `UNPUBLISHED` |
+
+- Any other step returns `invalid_course_status`.
+- Nobody can edit a course or its content while it is `UNDER_REVIEW`. These requests return `course_under_review`.
+- A course that is not `PUBLISHED` cannot be found or bought. Enrolled students keep their access.
+
+### POST `/api/v1/admin/courses/{id}/submit`
+
+Sends the course to the admins. No body. **Access:** Admin, Instructor (own courses)
+
+The course needs an image, a description, a valid price and at least one lecture with a video.
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `course_not_found`, `unauthorized`, `invalid_course_status`, `course_not_ready`. The `message` of `course_not_ready` lists what is missing, for example `Course 12 is missing: image, lecture video`.
+
+### POST `/api/v1/admin/courses/{id}/unpublish`
+
+Cancels the submission, or stops selling the course. No body. **Access:** the owner of the course
+
+**Response:** No content.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `course_not_found`, `unauthorized` (also for admins, who use `/status`), `invalid_course_status`
 
 ### PUT `/api/v1/admin/courses/{id}/status`
 
@@ -1840,11 +1660,16 @@ This is a full update: optional fields that are omitted are cleared, including `
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `status` | enum | Yes | Course status |
-| `reason` | string | No | Only stored when `status` is `UNPUBLISHED` |
+| `status` | enum | Yes | `PUBLISHED` or `UNPUBLISHED` |
+| `reason` | string | When `status` is `UNPUBLISHED` | Not blank, max 255 |
+| `content_updated_at` | string | When `status` is `PUBLISHED` | Exactly as returned when the admin loaded the course. Omit it when it was `null` |
 
 ```json
-{ "status": "UNPUBLISHED", "reason": "Please add a description" }
+{ "status": "PUBLISHED", "content_updated_at": "2026-12-26T10:15:30.123456" }
+```
+
+```json
+{ "status": "UNPUBLISHED", "reason": "The video of lecture 3 has no sound" }
 ```
 
 **Response:** No content.
@@ -1853,7 +1678,7 @@ This is a full update: optional fields that are omitted are cleared, including `
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `invalid_enum_value`. An unknown id returns `internal_error`.
+**Errors:** `course_not_found`, `invalid_course_status`, `invalid_enum_value`, `bad_request` (missing `status` or invalid `reason`), `course_content_changed` (the course was edited after the admin loaded it: load it again and decide again)
 
 ### DELETE `/api/v1/admin/courses/{id}`
 
@@ -1865,7 +1690,7 @@ This is a full update: optional fields that are omitted are cleared, including `
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `course_not_found`, `course_has_sections`. A course that is in a cart, order or enrolment returns `internal_error`.
+**Errors:** `course_not_found`, `course_under_review`, `course_has_sections`, `course_has_students`, `course_already_purchased` (in an order, paid or not), `course_has_carts`. A course in a promotion returns `internal_error`.
 
 ### GET `/api/v1/admin/courses/promotions/{promotionId}`
 
@@ -1885,11 +1710,13 @@ Courses that are not in another promotion running now. **Access:** Admin
 
 ---
 
-## 8. Course content
+## 7. Course content
 
 **Access** for every endpoint in this section: Admin, Instructor
 
 `number` is the sort position and may be a decimal. Within a section, lectures and quizzes share one sequence.
+
+Every create, update and delete in this section returns `course_under_review` while the course is `UNDER_REVIEW`. The owner cancels the submission first.
 
 ### Sections
 
@@ -1962,6 +1789,7 @@ Courses that are not in another promotion running now. **Access:** Admin
           {
             "id": 1,
             "title": "2 + 2 = ?",
+            "type": "SINGLE_CHOICE",
             "answers": [
               { "id": 1, "answer_text": "4", "reason": "Basic math", "correct": true },
               { "id": 2, "answer_text": "5", "reason": "", "correct": false }
@@ -1997,7 +1825,7 @@ Courses that are not in another promotion running now. **Access:** Admin
 }
 ```
 
-**Errors:** `section_not_found`, `bad_request` (wrong `course_id`; see also [Known issues](#22-known-issues))
+**Errors:** `section_not_found`, `bad_request` (wrong `course_id`; see also [Known issues](#21-known-issues))
 
 #### DELETE `/api/v1/admin/sections/{id}`
 
@@ -2106,6 +1934,8 @@ This is a full update: omitting `video` or `lecture_details` clears it.
 { "status": "204", "message": "success", "data": null }
 ```
 
+**Errors:** `lecture_in_use` (it has student progress, notes or questions)
+
 ### Quizzes
 
 #### POST `/api/v1/admin/quizzes`
@@ -2175,7 +2005,7 @@ This is a full update: omitting `video` or `lecture_details` clears it.
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `lecture_not_found` (quiz not found), `bad_request` (the quiz still has questions)
+**Errors:** `lecture_not_found` (quiz not found), `bad_request` (the quiz still has questions), `quiz_in_use` (it has student progress)
 
 There is no endpoint to delete a question or an answer, so a quiz with questions cannot be deleted.
 
@@ -2186,15 +2016,17 @@ There is no endpoint to delete a question or an answer, so a quiz with questions
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `title` | string | Yes | Not empty (client-side) |
+| `type` | enum | Yes | `SINGLE_CHOICE` or `MULTIPLE_CHOICE` |
 | `quiz_id` | integer | Yes | Existing quiz |
-| `answers` | object[] | Yes | May be `[]`, but not missing |
+| `answers` | object[] | Yes | Must contain the correct answers |
 | `answers[].answer_text` | string | Yes | Not empty (client-side) |
 | `answers[].reason` | string | No | Explanation shown to the student |
-| `answers[].correct` | boolean | Yes | At least one `true` (client-side) |
+| `answers[].correct` | boolean | Yes | `SINGLE_CHOICE`: exactly one `true`. `MULTIPLE_CHOICE`: at least two |
 
 ```json
 {
   "title": "2 + 2 = ?",
+  "type": "SINGLE_CHOICE",
   "quiz_id": 1,
   "answers": [
     { "answer_text": "4", "reason": "Basic math", "correct": true },
@@ -2212,6 +2044,7 @@ There is no endpoint to delete a question or an answer, so a quiz with questions
   "data": {
     "id": 1,
     "title": "2 + 2 = ?",
+    "type": "SINGLE_CHOICE",
     "answers": [
       { "id": 1, "answer_text": "4", "reason": "Basic math", "correct": true },
       { "id": 2, "answer_text": "5", "reason": "", "correct": false }
@@ -2220,9 +2053,7 @@ There is no endpoint to delete a question or an answer, so a quiz with questions
 }
 ```
 
-**Errors:** `quiz_not_found`
-
-If `answers` is missing, the call returns `internal_error` but the question is still created.
+**Errors:** `quiz_not_found`, `invalid_correct_answers`, `invalid_enum_value` (unknown `type`), `bad_request` (missing `title`, `type`, `quiz_id` or `answers`)
 
 #### GET `/api/v1/admin/questions/{id}`
 
@@ -2235,6 +2066,7 @@ If `answers` is missing, the call returns `internal_error` but the question is s
   "data": {
     "id": 1,
     "title": "2 + 2 = ?",
+    "type": "SINGLE_CHOICE",
     "answers": [
       { "id": 1, "answer_text": "4", "reason": "Basic math", "correct": true },
       { "id": 2, "answer_text": "5", "reason": "", "correct": false }
@@ -2250,8 +2082,9 @@ If `answers` is missing, the call returns `internal_error` but the question is s
 **Request:** same as create, plus `answers[].id`:
 
 - With `id`: updates that answer.
-- Without `id`: adds a new answer. It is always saved with `correct: false`; send a second update with its new `id` to mark it correct.
-- Answers left out are kept, not deleted.
+- Without `id`: adds a new answer.
+- Answers left out are kept, not deleted. They also count as correct answers, so to choose another correct answer, send the old one with `correct: false` in the same request.
+- `answers: []` keeps every answer.
 
 **Response:** [Question](#question), containing only the answers that were sent
 
@@ -2262,6 +2095,7 @@ If `answers` is missing, the call returns `internal_error` but the question is s
   "data": {
     "id": 1,
     "title": "2 + 2 = ?",
+    "type": "SINGLE_CHOICE",
     "answers": [
       { "id": 1, "answer_text": "4", "reason": "Basic math", "correct": true },
       { "id": 2, "answer_text": "5", "reason": "", "correct": false }
@@ -2270,11 +2104,11 @@ If `answers` is missing, the call returns `internal_error` but the question is s
 }
 ```
 
-**Errors:** `question_not_found`, `bad_request` (wrong `quiz_id`; see also [Known issues](#22-known-issues))
+**Errors:** `question_not_found`, `answer_not_found`, `invalid_correct_answers`, `invalid_enum_value`, `bad_request` (wrong `quiz_id`; see also [Known issues](#21-known-issues))
 
 ---
 
-## 9. Cart
+## 8. Cart
 
 **Access** for every endpoint in this section: Student
 
@@ -2371,7 +2205,7 @@ No body.
 }
 ```
 
-**Errors:** an unknown course returns `internal_error`
+**Errors:** `course_not_found` (unknown, or not on sale), `course_already_enrolled`
 
 ### PUT `/api/v1/carts/{cartId}`
 
@@ -2397,7 +2231,7 @@ Switches `buy_later` between `true` and `false`. No body.
 
 ---
 
-## 10. Coupons
+## 9. Coupons
 
 **Coupon** (object inside `data`)
 
@@ -2535,7 +2369,7 @@ Checks a coupon before ordering. **Access:** Public
 
 ---
 
-## 11. Promotions
+## 10. Promotions
 
 **Access** for every endpoint in this section: Admin
 
@@ -2551,7 +2385,7 @@ Checks a coupon before ordering. **Access:** Public
 }
 ```
 
-Promotions do not change course or order prices yet. See [Known issues](#22-known-issues).
+Promotions do not change course or order prices yet. See [Known issues](#21-known-issues).
 
 ### GET `/api/v1/admin/promotions/paging`
 
@@ -2641,7 +2475,7 @@ Promotions do not change course or order prices yet. See [Known issues](#22-know
 
 ### DELETE `/api/v1/admin/promotions/{promotionId}`
 
-**Not usable now:** always returns `internal_error`. See [Known issues](#22-known-issues).
+**Not usable now:** always returns `internal_error`. See [Known issues](#21-known-issues).
 
 ### POST `/api/v1/admin/add/course/{courseId}/to/promotion/{promotionId}`
 
@@ -2667,7 +2501,7 @@ No body.
 
 ---
 
-## 12. Orders
+## 11. Orders
 
 **Order** (object inside `data`)
 
@@ -2708,7 +2542,7 @@ No body.
 |---|---|---|---|
 | `coupon_code` | string | No | Valid, active coupon. Omit it or send `null` when unused: `""` fails |
 | `order_details` | object[] | Yes | At least one item (client-side) |
-| `order_details[].course_id` | integer | Yes | Existing course |
+| `order_details[].course_id` | integer | Yes | Course on sale |
 
 ```json
 { "coupon_code": "SAVE20", "order_details": [{ "course_id": 1 }] }
@@ -2720,7 +2554,7 @@ No body.
 { "status": "200", "message": "success", "data": 1 }
 ```
 
-**Errors:** `coupon_not_found`, `coupon_expired`, `course_not_found`
+**Errors:** `coupon_not_found`, `coupon_expired`, `course_already_enrolled`, `course_not_found` (unknown, or not on sale; `message` has the id). The cart does not show which courses are no longer on sale.
 
 Creating an order removes **all** cart items that are not "buy later", also those not in the order.
 
@@ -2800,7 +2634,7 @@ Orders of the logged-in student, newest first. **Access:** Student.
 
 ### GET `/api/v1/orders/beseller-courses`
 
-Best-selling courses. The path is spelled `beseller`. **Access:** Public
+Best-selling courses on sale. A course that was taken down can stay in the list for up to 5 minutes. The path is spelled `beseller`. **Access:** Public
 
 **Response:** list of up to 15 [CourseCard](#coursecard)
 
@@ -2879,7 +2713,7 @@ Best-selling courses. The path is spelled `beseller`. **Access:** Public
 }
 ```
 
-`status` or `orderId` without `date` returns `internal_error`. See [Known issues](#22-known-issues).
+`status` or `orderId` without `date` returns `internal_error`. See [Known issues](#21-known-issues).
 
 ### PUT `/api/v1/admin/orders/{orderId}/status`
 
@@ -2906,7 +2740,7 @@ Setting `SUCCESS` here does not enrol the student. Only a completed payment does
 
 ---
 
-## 13. Payments (VNPay)
+## 12. Payments (VNPay)
 
 **Access** for both endpoints: Student
 
@@ -2967,7 +2801,7 @@ For free courses, use `POST /learning-course` instead of an order.
 
 ---
 
-## 14. Learning progress
+## 13. Learning progress
 
 **Access** for every endpoint in this section: Student
 
@@ -3028,7 +2862,7 @@ Enrols in a **free** course. **Query:** `courseId` (required). No body.
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `course_not_found`, `course_not_free`
+**Errors:** `course_not_found` (unknown, or not on sale), `course_not_free`
 
 ### POST `/api/v1/learning-lectures`
 
@@ -3073,7 +2907,7 @@ Creates or updates progress on a quiz. The client checks the answers.
 
 ---
 
-## 15. Notes
+## 14. Notes
 
 **Access** for every endpoint in this section: Student
 
@@ -3171,7 +3005,7 @@ The id goes in the body, not in the path. The lecture cannot be changed.
 
 ---
 
-## 16. Reviews
+## 15. Reviews
 
 **Review** (object inside `data`)
 
@@ -3357,7 +3191,7 @@ The server does not prevent a second review of the same course. Check `review` i
 
 ### GET `/api/v1/admin/reviews/paging`
 
-**Not usable now:** always returns `internal_error`. See [Known issues](#22-known-issues). The intended contract is:
+**Not usable now:** always returns `internal_error`. See [Known issues](#21-known-issues). The intended contract is:
 
 **Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional, content), `status` (optional)
 
@@ -3406,7 +3240,7 @@ The server does not prevent a second review of the same course. Check `review` i
 
 ---
 
-## 17. Lecture Q&A
+## 16. Lecture Q&A
 
 Reading needs any logged-in user. Students ask questions and answer with `student-answer`. Admins and instructors answer with `user-answer`. Using the wrong one for your role returns `internal_error`.
 
@@ -3724,7 +3558,7 @@ Both take the same request:
 
 ---
 
-## 18. Realtime Q&A (WebSocket)
+## 17. Realtime Q&A (WebSocket)
 
 STOMP over WebSocket. No token is needed.
 
@@ -3760,7 +3594,7 @@ Messages are only forwarded to subscribers, **not saved**. First create the answ
 
 ---
 
-## 19. Statistics
+## 18. Statistics
 
 **Access** for every endpoint in this section: Admin (whole platform), Instructor (own courses)
 
@@ -3793,7 +3627,7 @@ Revenue over time. **Query:** `year` (required), `month` (optional, 1 to 12)
 - Without `month`: 12 items, `Th 1` to `Th 12`.
 - With `month`: one item per day, `Day 1` to `Day 31`.
 - Periods without revenue are included with `0`.
-- `total` is the VND amount **divided by 100**. See [Known issues](#22-known-issues).
+- `total` is the VND amount **divided by 100**. See [Known issues](#21-known-issues).
 
 **Errors:** `invalid_month`
 
@@ -3840,7 +3674,7 @@ For both exports, check the response `Content-Type`: `application/json` means an
 
 ---
 
-## 20. Media
+## 19. Media
 
 Upload a file first, then save the returned `url` in the related field (`photo`, `image`, `video`).
 
@@ -3944,7 +3778,7 @@ Send the file with `PUT` to `upload_url` within 10 minutes, with every header in
 
 ---
 
-## 21. Error codes
+## 20. Error codes
 
 Errors specific to an endpoint are listed there. These can come from any endpoint:
 
@@ -3958,11 +3792,11 @@ Errors specific to an endpoint are listed there. These can come from any endpoin
 | `invalid_enum_value` | 400 | Value not in the enum | Fix the request |
 | `internal_error` | 400 | Unhandled case: bad path or query value, unknown URL, wrong method, or a server fault | Show a generic error |
 
-A few `message` values contain a raw `%s`, for example `Topic %s not found`. Prefer your own text for each code.
+A few `message` values contain a raw `%s`, for example `Student %s not found`. Prefer your own text for each code.
 
 ---
 
-## 22. Known issues
+## 21. Known issues
 
 Current server behaviour that affects the UI.
 
@@ -3970,11 +3804,9 @@ Current server behaviour that affects the UI.
 |---|---|---|
 | `GET /courses/search?level=` | Always returns `internal_error` | Do not send `level` |
 | New course without `level` | Every course list that includes it returns `internal_error`: search, category, best sellers, profile | Set `level` with an update right after creating a course |
-| `GET /courses/search`, `/courses/category/{name}`, `/courses/suggestions` | Also return courses that are not published | None in the card data. `status` is only in `GET /courses/{id}` |
 | `average_rating`, `rating_count` on courses | Always `0` | Use `GET /reviews/search/{courseId}` |
 | `discounted_price` | Equals `price`, or `0` for free courses. Promotions are not applied to prices or orders | Show `price` only |
 | `GET /courses/{slug}/learn` | Does not return saved progress | `percent_finished` in `GET /learning-course/student` is the only progress available |
-| `GET /courses/spec?category=` | The category filter does not work | Use `categoryName` in `/courses/search` |
 | `DELETE /admin/promotions/{promotionId}` | Always returns `internal_error` | None |
 | `GET /admin/reviews/paging` | Always returns `internal_error` | None |
 | `GET /admin/orders/paging` | `status` and `orderId` fail without `date` | Always send `date` with them |

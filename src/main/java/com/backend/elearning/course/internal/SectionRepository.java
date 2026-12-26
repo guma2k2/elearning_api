@@ -11,6 +11,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface SectionRepository extends JpaRepository<Section, Long> {
 
+    @Query("select s.course.id from Section s where s.id = :id")
+    Optional<Long> findCourseId(@Param("id") Long id);
+
     @Query(value = """
             select s
             from Section s

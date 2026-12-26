@@ -11,6 +11,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface NoteRepository extends JpaRepository<Note, Long> {
 
+    boolean existsByLectureId(Long lectureId);
+
     @Query("""
         select n
         from Note n

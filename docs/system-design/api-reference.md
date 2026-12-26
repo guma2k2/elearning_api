@@ -1,6 +1,6 @@
 # API Reference
 
-Complete catalog of all **27 controllers** (**116 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
+Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
 
 - All JSON responses follow the `ApiResponse<T>` envelope and global `snake_case` naming described in [README.md](../README.md).
 - Interactive OpenAPI UI is served at `/swagger-ui.html` (spec at `/v3/api-docs`).
@@ -51,32 +51,24 @@ Complete catalog of all **27 controllers** (**116 REST endpoints**, including 3 
 | `GET` | `/api/v1/admin/category/paging` | Admin | Paginated categories |
 | `POST` | `/api/v1/admin/category` | Admin | Create category |
 | `PUT` | `/api/v1/admin/category/{id}` | Admin | Update category |
-| `DELETE` | `/api/v1/admin/category/{id}` | Admin | Delete category (fails if children/courses/topics exist) |
-
-### `TopicController` — `/api/v1`
-| Method | Path | Access | Description |
-|---|---|---|---|
-| `GET` | `/api/v1/topics/{id}` | Public | Get topic by ID |
-| `GET` | `/api/v1/topics/category/{id}` | Public | List topics for a category |
-| `GET` | `/api/v1/admin/topics/paging` | Admin | Paginated topics |
-| `POST` | `/api/v1/admin/topics` | Admin | Create topic |
-| `PUT` | `/api/v1/admin/topics/{id}` | Admin | Update topic |
-| `DELETE` | `/api/v1/admin/topics/{id}` | Admin | Delete topic |
+| `DELETE` | `/api/v1/admin/category/{id}` | Admin | Delete category (fails if children or courses exist) |
 
 ### `CourseController` — `/api/v1`
 | Method | Path | Access | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/courses/spec` | Public | Specification-based dynamic course search |
-| `GET` | `/api/v1/courses/category/{categoryName}` | Public | Courses by category |
-| `GET` | `/api/v1/courses/search` | Public | Multi-filter paginated course search |
-| `GET` | `/api/v1/courses/suggestions` | Public | Search title autocomplete suggestions |
-| `GET` | `/api/v1/courses/{id}` | Public | Course details by ID |
+| `GET` | `/api/v1/courses/category/{categoryName}` | Public | Courses on sale by category |
+| `GET` | `/api/v1/courses/search` | Public | Multi-filter paginated search of courses on sale |
+| `GET` | `/api/v1/courses/suggestions` | Public | Title suggestions from courses on sale |
+| `GET` | `/api/v1/courses/{id}` | Public | Outline of a course on sale |
 | `GET` | `/api/v1/courses/{slug}/learn` | Public | Course learning view by slug |
-| `GET` | `/api/v1/admin/courses/paging` | Instructor / Admin | Paginated admin course list |
+| `GET` | `/api/v1/admin/courses/paging` | Instructor / Admin | Paginated admin course list. `editedSinceReview=true` lists courses on sale edited since the last review |
 | `POST` | `/api/v1/admin/courses` | Instructor / Admin | Create course |
 | `PUT` | `/api/v1/admin/courses/{id}` | Instructor / Admin | Update course |
-| `PUT` | `/api/v1/admin/courses/{id}/status` | Admin | Approve/reject course status |
-| `DELETE` | `/api/v1/admin/courses/{id}` | Instructor / Admin | Delete course (fails if sections exist) |
+| `GET` | `/api/v1/admin/courses/{id}` | Instructor / Admin | Full course with its review details |
+| `POST` | `/api/v1/admin/courses/{id}/submit` | Instructor / Admin | Submit a course for review |
+| `POST` | `/api/v1/admin/courses/{id}/unpublish` | Owner | Cancel a submission or stop selling |
+| `PUT` | `/api/v1/admin/courses/{id}/status` | Admin | Approve, refuse, recheck or take down a course |
+| `DELETE` | `/api/v1/admin/courses/{id}` | Instructor / Admin | Delete course (fails if it has sections, students, orders or carts) |
 | `GET` | `/api/v1/admin/courses/promotions/{promotionId}` | Instructor / Admin | List courses eligible for promotion assignment |
 
 ### `UserProfileController` — `/api/v1`
@@ -97,15 +89,15 @@ Complete catalog of all **27 controllers** (**116 REST endpoints**, including 3 
 |---|---|---|---|
 | `POST` | `/api/v1/admin/lectures` | Instructor / Admin | Create lecture |
 | `PUT` | `/api/v1/admin/lectures/{id}` | Instructor / Admin | Update lecture |
-| `DELETE` | `/api/v1/admin/lectures/{id}` | Instructor / Admin | Delete lecture |
+| `DELETE` | `/api/v1/admin/lectures/{id}` | Instructor / Admin | Delete lecture (fails if students used it) |
 
 ### `QuizController` & `QuestionController` — `/api/v1`
 | Method | Path | Access | Description |
 |---|---|---|---|
 | `POST` | `/api/v1/admin/quizzes` | Instructor / Admin | Create quiz |
 | `PUT` | `/api/v1/admin/quizzes/{id}` | Instructor / Admin | Update quiz |
-| `DELETE` | `/api/v1/admin/quizzes/{id}` | Instructor / Admin | Delete quiz |
-| `POST` | `/api/v1/admin/questions` | Instructor / Admin | Create question with answers |
+| `DELETE` | `/api/v1/admin/quizzes/{id}` | Instructor / Admin | Delete quiz (fails if it has questions or student progress) |
+| `POST` | `/api/v1/admin/questions` | Instructor / Admin | Create question with its `type` and answers |
 | `PUT` | `/api/v1/admin/questions/{id}` | Instructor / Admin | Update question |
 | `GET` | `/api/v1/admin/questions/{id}` | Instructor / Admin | Get question details |
 

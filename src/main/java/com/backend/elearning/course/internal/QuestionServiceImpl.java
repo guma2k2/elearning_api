@@ -6,6 +6,7 @@ import com.backend.elearning.course.model.Answer;
 import com.backend.elearning.course.model.AnswerVM;
 import com.backend.elearning.course.model.Question;
 import com.backend.elearning.course.model.QuestionPostVM;
+import com.backend.elearning.course.model.QuestionType;
 import com.backend.elearning.course.model.QuestionVM;
 import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.service.CourseAccess;
@@ -17,6 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,23 +27,36 @@ public class QuestionServiceImpl implements QuestionService {
     private final QuestionRepository questionRepository;
     private final AnswerRepository answerRepository;
     private final QuizRepository quizRepository;
+    private final CourseEdits courseEdits;
 
     public QuestionServiceImpl(
-            QuestionRepository questionRepository, AnswerRepository answerRepository, QuizRepository quizRepository) {
+            QuestionRepository questionRepository,
+            AnswerRepository answerRepository,
+            QuizRepository quizRepository,
+            CourseEdits courseEdits) {
         this.questionRepository = questionRepository;
         this.answerRepository = answerRepository;
         this.quizRepository = quizRepository;
+        this.courseEdits = courseEdits;
     }
 
     @Override
     @Transactional
     public QuestionVM create(QuestionPostVM questionVM) {
+        courseEdits.startContentEdit(quizRepository
+                .findCourseId(questionVM.quizId())
+                .orElseThrow(() -> new ApplicationException(ErrorCode.QUIZ_NOT_FOUND, questionVM.quizId())));
         Quiz quiz = quizRepository
                 .findById(questionVM.quizId())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.QUIZ_NOT_FOUND, questionVM.quizId()));
-        CourseAccess.requireOwnerOrAdmin(quiz.getSection().getCourse());
-        Question question =
-                Question.builder().title(questionVM.title()).quiz(quiz).build();
+        requireCorrectAnswers(
+                questionVM.type(),
+                questionVM.answers().stream().filter(AnswerVM::correct).count());
+        Question question = Question.builder()
+                .title(questionVM.title())
+                .type(questionVM.type())
+                .quiz(quiz)
+                .build();
         Question savedQuestion = questionRepository.saveAndFlush(question);
         List<AnswerVM> answerVMS = new ArrayList<>();
         if (!questionVM.answers().isEmpty()) {
@@ -62,38 +77,66 @@ public class QuestionServiceImpl implements QuestionService {
     @Override
     @Transactional
     public QuestionVM update(QuestionPostVM questionPostVM, Long questionId) {
+        courseEdits.startContentEdit(questionRepository
+                .findCourseId(questionId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_NOT_FOUND, questionId)));
         Question question = questionRepository
                 .findByIdReturnAnswers(questionId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_NOT_FOUND, questionId));
-        CourseAccess.requireOwnerOrAdmin(question.getQuiz().getSection().getCourse());
         if (!Objects.equals(question.getQuiz().getId(), questionPostVM.quizId())) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
         question.setTitle(questionPostVM.title());
+        question.setType(questionPostVM.type());
         Map<Long, Answer> ownAnswers =
                 question.getAnswers().stream().collect(Collectors.toMap(Answer::getId, Function.identity()));
-        List<AnswerVM> answerVMS = new ArrayList<>();
-        if (!questionPostVM.answers().isEmpty()) {
-            questionPostVM.answers().forEach(answerVM -> {
-                Answer answer;
-                if (answerVM.id() != null) {
-                    answer = Optional.ofNullable(ownAnswers.get(answerVM.id()))
-                            .orElseThrow(() -> new ApplicationException(ErrorCode.ANSWER_NOT_FOUND, answerVM.id()));
-                    answer.setAnswerText(answerVM.answerText());
-                    answer.setCorrect(answerVM.correct());
-                    answer.setReason(answerVM.reason());
-                } else {
-                    answer = Answer.builder()
-                            .answerText(answerVM.answerText())
-                            .reason(answerVM.reason())
-                            .question(question)
-                            .build();
-                }
-                Answer savedAnswer = answerRepository.saveAndFlush(answer);
-                answerVMS.add(AnswerVM.fromModel(savedAnswer));
-            });
-        }
+        List<Answer> sentAnswers = questionPostVM.answers().stream()
+                .map(answerVM -> toAnswer(answerVM, question, ownAnswers))
+                .toList();
+        // Stored answers that the request leaves out are kept, so they count too.
+        long correctAnswers = Stream.concat(question.getAnswers().stream(), sentAnswers.stream())
+                .distinct()
+                .filter(Answer::isCorrect)
+                .count();
+        requireCorrectAnswers(question.getType(), correctAnswers);
+        List<AnswerVM> answerVMS = sentAnswers.stream()
+                .map(answer -> AnswerVM.fromModel(answerRepository.saveAndFlush(answer)))
+                .toList();
         return QuestionVM.fromModel(question, answerVMS);
+    }
+
+    private static Answer toAnswer(AnswerVM answerVM, Question question, Map<Long, Answer> ownAnswers) {
+        if (answerVM.id() == null) {
+            return Answer.builder()
+                    .answerText(answerVM.answerText())
+                    .correct(answerVM.correct())
+                    .reason(answerVM.reason())
+                    .question(question)
+                    .build();
+        }
+        Answer answer = Optional.ofNullable(ownAnswers.get(answerVM.id()))
+                .orElseThrow(() -> new ApplicationException(ErrorCode.ANSWER_NOT_FOUND, answerVM.id()));
+        answer.setAnswerText(answerVM.answerText());
+        answer.setCorrect(answerVM.correct());
+        answer.setReason(answerVM.reason());
+        return answer;
+    }
+
+    private static void requireCorrectAnswers(QuestionType type, long correctAnswers) {
+        switch (type) {
+            case SINGLE_CHOICE -> {
+                if (correctAnswers != 1) {
+                    throw new ApplicationException(
+                            ErrorCode.INVALID_CORRECT_ANSWERS, "single", "exactly 1 correct answer");
+                }
+            }
+            case MULTIPLE_CHOICE -> {
+                if (correctAnswers < 2) {
+                    throw new ApplicationException(
+                            ErrorCode.INVALID_CORRECT_ANSWERS, "multiple", "at least 2 correct answers");
+                }
+            }
+        }
     }
 
     @Override

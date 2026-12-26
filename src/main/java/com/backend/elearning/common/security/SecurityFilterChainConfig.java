@@ -55,7 +55,6 @@ public class SecurityFilterChainConfig {
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/category/**",
-                                "/api/v1/topics/**",
                                 "/api/v1/courses/**",
                                 "/api/v1/reviews/search/*",
                                 "/api/v1/coupons/code/*",

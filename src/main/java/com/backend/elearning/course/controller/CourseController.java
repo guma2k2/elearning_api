@@ -9,9 +9,10 @@ import com.backend.elearning.course.model.CoursePostVM;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.CourseStatusPostVM;
 import com.backend.elearning.course.model.CourseVM;
+import com.backend.elearning.course.model.StaffCourseVM;
 import com.backend.elearning.course.service.CourseService;
+import jakarta.validation.Valid;
 import java.util.List;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,25 +34,16 @@ public class CourseController {
         this.courseService = courseService;
     }
 
-    @GetMapping("/courses/spec")
-    public ResponseEntity<ApiResponse<PageResponse<CourseVM>>> testSpecification(
-            Pageable pageable,
-            @RequestParam(value = "course", required = false) String[] course,
-            @RequestParam(value = "category", required = false) String[] category) {
-
-        PageResponse<CourseVM> pageableCourses =
-                courseService.advanceSearchWithSpecifications(pageable, course, category);
-        return ResponseEntity.ok(ApiResponse.success(pageableCourses));
-    }
-
     @GetMapping("/admin/courses/paging")
-    public ResponseEntity<ApiResponse<PageResponse<CourseVM>>> getPageableCourse(
+    public ResponseEntity<ApiResponse<PageResponse<StaffCourseVM>>> getPageableCourse(
             @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
             @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
             @RequestParam(value = "keyword", required = false) String keyword,
-            @RequestParam(value = "status", required = false) CourseStatus status) {
+            @RequestParam(value = "status", required = false) CourseStatus status,
+            @RequestParam(value = "editedSinceReview", defaultValue = "false") boolean editedSinceReview) {
 
-        PageResponse<CourseVM> pageableCourses = courseService.getPageableCourses(pageNum, pageSize, keyword, status);
+        PageResponse<StaffCourseVM> pageableCourses =
+                courseService.getPageableCourses(pageNum, pageSize, keyword, status, editedSinceReview);
         return ResponseEntity.ok(ApiResponse.success(pageableCourses));
     }
 
@@ -81,36 +73,46 @@ public class CourseController {
             @RequestParam(value = "ratingStar", required = false) Float rating,
             @RequestParam(value = "level", required = false) List<String> level,
             @RequestParam(value = "free", required = false) List<Boolean> free,
-            @RequestParam(value = "categoryName", required = false) String categoryName,
-            @RequestParam(value = "topicId", required = false) Integer topicId) {
-        PageResponse<CourseListGetVM> pageableCourses = courseService.getCoursesByMultiQuery(
-                pageNum, pageSize, keyword, rating, level, free, categoryName, topicId);
+            @RequestParam(value = "categoryName", required = false) String categoryName) {
+        PageResponse<CourseListGetVM> pageableCourses =
+                courseService.getCoursesByMultiQuery(pageNum, pageSize, keyword, rating, level, free, categoryName);
         return ResponseEntity.ok(ApiResponse.success(pageableCourses));
     }
 
     @PostMapping("/admin/courses")
-    public ResponseEntity<ApiResponse<CourseVM>> createCourse(@RequestBody CoursePostVM coursePostVM) {
-        CourseVM courseVM = courseService.create(coursePostVM);
+    public ResponseEntity<ApiResponse<StaffCourseVM>> createCourse(@Valid @RequestBody CoursePostVM coursePostVM) {
+        StaffCourseVM courseVM = courseService.create(coursePostVM);
         return ResponseEntity.ok(ApiResponse.success(courseVM));
     }
 
     @GetMapping("/admin/courses/{id}")
-    public ResponseEntity<ApiResponse<CourseVM>> getCourseForStaff(@PathVariable("id") Long courseId) {
+    public ResponseEntity<ApiResponse<StaffCourseVM>> getCourseForStaff(@PathVariable("id") Long courseId) {
         return ResponseEntity.ok(ApiResponse.success(courseService.getCourseByIdForStaff(courseId)));
     }
 
     @PutMapping("/admin/courses/{id}/status")
     public ResponseEntity<ApiResponse<Void>> updateReview(
-            @RequestBody CourseStatusPostVM courseStatusPostVM, @PathVariable("id") Long courseId) {
+            @Valid @RequestBody CourseStatusPostVM courseStatusPostVM, @PathVariable("id") Long courseId) {
         courseService.updateStatusCourse(courseStatusPostVM, courseId);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }
 
+    @PostMapping("/admin/courses/{id}/submit")
+    public ResponseEntity<ApiResponse<Void>> submit(@PathVariable("id") Long courseId) {
+        courseService.submit(courseId);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    }
+
+    @PostMapping("/admin/courses/{id}/unpublish")
+    public ResponseEntity<ApiResponse<Void>> unpublish(@PathVariable("id") Long courseId) {
+        courseService.unpublish(courseId);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    }
+
     @PutMapping("/admin/courses/{id}")
-    public ResponseEntity<ApiResponse<CourseVM>> updateCourse(
-            @RequestBody CoursePostVM coursePostVM, @PathVariable("id") Long courseId) {
-        Long userId = 1L;
-        CourseVM courseVM = courseService.update(coursePostVM, userId, courseId);
+    public ResponseEntity<ApiResponse<StaffCourseVM>> updateCourse(
+            @Valid @RequestBody CoursePostVM coursePostVM, @PathVariable("id") Long courseId) {
+        StaffCourseVM courseVM = courseService.update(coursePostVM, courseId);
         return ResponseEntity.ok(ApiResponse.success(courseVM));
     }
     // this

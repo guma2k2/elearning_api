@@ -9,6 +9,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface QuestionLectureRepo extends JpaRepository<QuestionLecture, Long> {
 
+    boolean existsByLectureId(Long lectureId);
+
     @Query("""
         select ql
         from QuestionLecture ql

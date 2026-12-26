@@ -10,6 +10,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.backend.elearning.common.exception.ApplicationException;
+import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.EnrollmentLookup;
@@ -115,7 +117,7 @@ public class OrderServiceTest {
         when(couponRepository.findByCode(couponCode)).thenReturn(Optional.of(coupon));
         when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(Mockito.any(Order.class))).thenReturn(order);
-        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(paidCourse()));
+        when(courseService.getCourseOnSale(anyLong())).thenReturn(paidCourse());
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
 
         // When
@@ -142,7 +144,7 @@ public class OrderServiceTest {
 
         when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
-        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(paidCourse()));
+        when(courseService.getCourseOnSale(anyLong())).thenReturn(paidCourse());
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
 
         // When
@@ -175,7 +177,7 @@ public class OrderServiceTest {
         student.setEmail("student@example.com");
 
         when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
-        when(courseService.findEntityById(1L)).thenReturn(Optional.empty());
+        when(courseService.getCourseOnSale(1L)).thenThrow(new ApplicationException(ErrorCode.COURSE_NOT_FOUND, 1L));
 
         // When / Then
         assertThrows(RuntimeException.class, () -> orderService.createOrder(orderPostDto));
@@ -195,7 +197,7 @@ public class OrderServiceTest {
         Cart cart = new Cart();
         when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
-        when(courseService.findEntityById(anyLong())).thenReturn(Optional.of(paidCourse()));
+        when(courseService.getCourseOnSale(anyLong())).thenReturn(paidCourse());
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(List.of(cart));
 
         // When

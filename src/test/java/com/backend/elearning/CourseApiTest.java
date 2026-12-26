@@ -13,9 +13,9 @@ import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.ELevel;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.Question;
+import com.backend.elearning.course.model.QuestionType;
 import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.Section;
-import com.backend.elearning.course.model.Topic;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
@@ -113,8 +113,6 @@ abstract class CourseApiTest {
             entityManager.persist(instructor(otherInstructor));
             Category category = new Category("Category " + suffix);
             entityManager.persist(category);
-            Topic topic = new Topic("Topic " + suffix);
-            entityManager.persist(topic);
             Course course = Course.builder()
                     .title("Course " + suffix)
                     .slug(slug)
@@ -123,7 +121,6 @@ abstract class CourseApiTest {
                     .status(CourseStatus.PUBLISHED)
                     .user(instructor)
                     .category(category)
-                    .topic(topic)
                     .build();
             entityManager.persist(course);
             Section section = Section.builder()
@@ -149,8 +146,11 @@ abstract class CourseApiTest {
                     .section(section)
                     .build();
             entityManager.persist(quiz);
-            Question question =
-                    Question.builder().title("secret-question").quiz(quiz).build();
+            Question question = Question.builder()
+                    .title("secret-question")
+                    .type(QuestionType.SINGLE_CHOICE)
+                    .quiz(quiz)
+                    .build();
             entityManager.persist(question);
             entityManager.persist(Answer.builder()
                     .answerText("secret-answer")
