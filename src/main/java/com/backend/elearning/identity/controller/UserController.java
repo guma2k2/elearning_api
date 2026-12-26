@@ -6,6 +6,7 @@ import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.identity.model.PasswordChangeVM;
 import com.backend.elearning.identity.model.StaffEmailChangeVM;
 import com.backend.elearning.identity.model.UserGetDetailVm;
+import com.backend.elearning.identity.model.UserListGetVM;
 import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
@@ -52,7 +53,7 @@ public class UserController {
             method = "GET",
             summary = "Get list information of user by pageNum, pageSize, keyword",
             description = "Send a request via API to get information of user")
-    public ResponseEntity<ApiResponse<PageResponse<UserVm>>> getUser(
+    public ResponseEntity<ApiResponse<PageResponse<UserListGetVM>>> getUser(
             @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
             @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
             @RequestParam(value = "keyword", required = false) String keyword) {

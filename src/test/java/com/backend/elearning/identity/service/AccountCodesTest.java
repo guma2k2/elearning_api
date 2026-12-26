@@ -66,6 +66,9 @@ class AccountCodesTest {
     @MockitoBean
     private AuthenticationManager authenticationManager;
 
+    @MockitoBean
+    private MfaLoginService mfaLoginService;
+
     @MockitoSpyBean
     private VerificationCodeStore verificationCodeStore;
 

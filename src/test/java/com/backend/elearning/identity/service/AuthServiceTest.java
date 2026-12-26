@@ -76,6 +76,9 @@ public class AuthServiceTest {
     @Mock
     private StudentCredentialService studentCredentialService;
 
+    @Mock
+    private MfaLoginService mfaLoginService;
+
     private AuthenticationService authenticationService;
 
     @BeforeEach
@@ -90,7 +93,8 @@ public class AuthServiceTest {
                 verificationCodeStore,
                 rateLimiter,
                 passwordResetTokenStore,
-                studentCredentialService);
+                studentCredentialService,
+                mfaLoginService);
     }
 
     @Test

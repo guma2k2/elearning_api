@@ -1,5 +1,7 @@
 package com.backend.elearning.identity.model;
 
+import org.springframework.security.core.userdetails.UserDetails;
+
 public record UserVm(
         Long id,
         String email,
@@ -10,6 +12,10 @@ public record UserVm(
         String photoURL,
         String dateOfBirth,
         String role) {
+    public static UserVm fromAccount(UserDetails account) {
+        return account instanceof User staff ? fromModel(staff) : fromModelStudent((Student) account);
+    }
+
     public static UserVm fromModel(User user) {
         return new UserVm(
                 user.getId(),

@@ -12,6 +12,7 @@ import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.identity.model.ClientDevice;
+import com.backend.elearning.identity.model.MfaAccount;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.ResetPasswordVM;
 import com.backend.elearning.identity.model.Student;
@@ -24,7 +25,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -42,6 +42,7 @@ public class AuthenticationService {
     private final RateLimiter rateLimiter;
     private final PasswordResetTokenStore passwordResetTokenStore;
     private final StudentCredentialService studentCredentialService;
+    private final MfaLoginService mfaLoginService;
 
     @Value("${ui.forgot-password.url}")
     protected String FORGOTPASSWORD_LINK;
@@ -58,7 +59,8 @@ public class AuthenticationService {
             VerificationCodeStore verificationCodeStore,
             RateLimiter rateLimiter,
             PasswordResetTokenStore passwordResetTokenStore,
-            StudentCredentialService studentCredentialService) {
+            StudentCredentialService studentCredentialService,
+            MfaLoginService mfaLoginService) {
         this.userRepository = userRepository;
         this.loginSessionService = loginSessionService;
         this.studentRepository = studentRepository;
@@ -69,6 +71,7 @@ public class AuthenticationService {
         this.rateLimiter = rateLimiter;
         this.passwordResetTokenStore = passwordResetTokenStore;
         this.studentCredentialService = studentCredentialService;
+        this.mfaLoginService = mfaLoginService;
     }
 
     public AuthenticationVm login(AuthenticationPostVm request, ClientDevice device) {
@@ -79,9 +82,9 @@ public class AuthenticationService {
             throw new ApplicationException(ErrorCode.AUTH_ERROR);
         }
         // The account that the password was checked against. The ones above may have changed since they were loaded.
-        UserDetails account;
+        MfaAccount account;
         try {
-            account = (UserDetails) authenticationManager
+            account = (MfaAccount) authenticationManager
                     .authenticate(new UsernamePasswordAuthenticationToken(request.email(), request.password()))
                     .getPrincipal();
         } catch (DisabledException _) {
@@ -89,10 +92,11 @@ public class AuthenticationService {
             throw new ApplicationException(unverified ? ErrorCode.ACCOUNT_NOT_VERIFIED : ErrorCode.ACCOUNT_DISABLED);
         }
         rateLimiter.reset(RateLimitRule.LOGIN, request.email());
+        if (account.isMfaOn()) {
+            return mfaLoginService.challengeAfterPassword(account);
+        }
         String token = loginSessionService.openWithPassword(account, device);
-        UserVm userVm =
-                account instanceof User staff ? UserVm.fromModel(staff) : UserVm.fromModelStudent((Student) account);
-        return new AuthenticationVm(token, userVm);
+        return new AuthenticationVm(token, UserVm.fromAccount(account));
     }
 
     public AuthenticationVm register(RegistrationPostVm request) {

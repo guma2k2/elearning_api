@@ -81,6 +81,13 @@ rate-limit:
     login:
       capacity: 10
       period: 15m
+    # Codes at login and in the settings are counted separately, so a stolen token cannot block the owner's login.
+    mfa-login:
+      capacity: 5
+      period: 15m
+    mfa-settings:
+      capacity: 5
+      period: 15m
     # The same limit as login, but counted separately.
     staff-credentials:
       capacity: 10
@@ -137,6 +144,10 @@ payment:
 
 jwt:
   secret: ${JWT_SECRET}
+
+# Encrypts the authenticator app secrets. Without the same key, nobody with MFA can log in.
+mfa:
+  encryption-key: ${MFA_ENCRYPTION_KEY}
 
 # Repeats the steps after a payment (order status, enrollment) when they failed.
 purchase-retry:

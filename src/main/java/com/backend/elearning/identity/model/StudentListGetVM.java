@@ -8,7 +8,8 @@ public record StudentListGetVM(
         String gender,
         boolean active,
         String photo,
-        String dateOfBirth) {
+        String dateOfBirth,
+        boolean mfaEnabled) {
     public static StudentListGetVM fromModelStudent(Student student) {
         String gender = student.getGender() != null ? student.getGender().name() : "";
         String dateOfBirth =
@@ -22,6 +23,7 @@ public record StudentListGetVM(
                 gender,
                 student.isActive(),
                 student.getPhoto(),
-                dateOfBirth);
+                dateOfBirth,
+                student.isMfaOn());
     }
 }

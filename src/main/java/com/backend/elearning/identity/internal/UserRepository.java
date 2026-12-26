@@ -22,7 +22,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where u.id = :id")
     Optional<User> findByIdForUpdate(@Param("id") Long id);
 
-    @Query("select u.email, u.password, u.active from User u where u.id = :id")
+    @Query("select u.email, u.password, u.active, u.totp.confirmedAt from User u where u.id = :id")
     Optional<AccountCredentials> findCredentials(@Param("id") Long id);
 
     @Query(value = """

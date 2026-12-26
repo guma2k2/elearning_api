@@ -75,7 +75,7 @@ public class StudentControllerTest {
                 1,
                 1L,
                 Collections.singletonList(new StudentListGetVM(
-                        1L, "test@example.com", "Doe", "John", "Male", true, "photoUrl", "1990-01-01")));
+                        1L, "test@example.com", "Doe", "John", "Male", true, "photoUrl", "1990-01-01", true)));
 
         when(studentService.getStudents(pageNum, pageSize, keyword)).thenReturn(pageResponse);
 
@@ -97,6 +97,7 @@ public class StudentControllerTest {
                 .andExpect(jsonPath("$.data.content[0].gender").value("Male"))
                 .andExpect(jsonPath("$.data.content[0].active").value(true))
                 .andExpect(jsonPath("$.data.content[0].photo").value("photoUrl"))
+                .andExpect(jsonPath("$.data.content[0].mfa_enabled").value(true))
                 .andExpect(jsonPath("$.data.content[0].date_of_birth").value("1990-01-01"));
     }
 

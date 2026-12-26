@@ -36,6 +36,7 @@ public class SocialLoginService {
     StudentRepository studentRepository;
     SocialStudentRegistrar socialStudentRegistrar;
     LoginSessionService loginSessionService;
+    MfaLoginService mfaLoginService;
 
     public SocialLoginStart start(String registrationId) {
         byte[] randomBytes = new byte[STATE_BYTES];
@@ -69,6 +70,9 @@ public class SocialLoginService {
                 .findByEmail(userInfo.email())
                 .orElseGet(() -> socialStudentRegistrar.register(userInfo, client.provider()));
         requireActive(student);
+        if (student.isMfaOn()) {
+            return mfaLoginService.challengeAfterProvider(student);
+        }
         String token = loginSessionService.openWithProvider(student, device);
         return new AuthenticationVm(token, UserVm.fromModelStudent(student));
     }

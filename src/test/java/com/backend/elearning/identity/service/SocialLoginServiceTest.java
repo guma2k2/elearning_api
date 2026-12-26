@@ -64,6 +64,9 @@ class SocialLoginServiceTest {
     @Mock
     private LoginSessionService loginSessionService;
 
+    @Mock
+    private MfaLoginService mfaLoginService;
+
     private SocialLoginService socialLoginService;
 
     @BeforeEach
@@ -75,7 +78,12 @@ class SocialLoginServiceTest {
         SocialStudentRegistrar registrar =
                 new SocialStudentRegistrar(studentRepository, passwordEncoder, eventPublisher);
         socialLoginService = new SocialLoginService(
-                List.of(githubClient), userRepository, studentRepository, registrar, loginSessionService);
+                List.of(githubClient),
+                userRepository,
+                studentRepository,
+                registrar,
+                loginSessionService,
+                mfaLoginService);
     }
 
     @Test
