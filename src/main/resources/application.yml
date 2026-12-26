@@ -108,7 +108,7 @@ rate-limit:
       capacity: 100
       period: 1m
 ui:
-  url: "http://localhost:5173"
+  url: "http://localhost:3000"
   forgot-password:
     url: ${ui.url}/password-confirm
 oauth2:
@@ -117,12 +117,12 @@ oauth2:
   google:
     client-id: ${OUTBOUND_IDENTITY_CLIENT_ID}
     client-secret: ${OUTBOUND_IDENTITY_CLIENT_SECRET}
-    redirect-uri: "${ui.url}/authenticate"
+    redirect-uri: "${ui.url}/oauth/google"
     scope: openid,email,profile
   github:
     client-id: ${OAUTH2_GITHUB_CLIENT_ID:}
     client-secret: ${OAUTH2_GITHUB_CLIENT_SECRET:}
-    redirect-uri: ${OAUTH2_GITHUB_REDIRECT_URI:${ui.url}/authenticate/github}
+    redirect-uri: ${OAUTH2_GITHUB_REDIRECT_URI:${ui.url}/oauth/github}
     scope: read:user,user:email
 
 payment:
@@ -130,7 +130,7 @@ payment:
     url: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
     tmnCode: ${PAYMENT_VNPAY_TMN_CODE}
     secretKey: ${PAYMENT_VNPAY_SECRET_KEY}
-    returnUrl: "http://localhost:5173/vn-pay-callback"
+    returnUrl: "http://localhost:3000/vn-pay-callback"
     version: "2.1.0"
     command: "pay"
     orderType: "bill"
