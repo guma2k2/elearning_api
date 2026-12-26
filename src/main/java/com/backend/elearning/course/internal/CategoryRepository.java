@@ -3,7 +3,6 @@ package com.backend.elearning.course.internal;
 import com.backend.elearning.course.model.Category;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -50,21 +49,10 @@ public interface CategoryRepository extends JpaRepository<Category, Integer> {
     @Query(value = """
             select c
             from Category c
-            left join fetch c.parent
-            left join fetch c.topics
-            where c.id = :id
-            """)
-    Optional<Category> findByIdTopics(@Param("id") Integer id);
-
-    @Query(value = """
-            select c
-            from Category c
             left join fetch c.childrenList
             where c.parent IS NULL and c.publish = true
             """)
     List<Category> findAllParents();
 
     Optional<Category> findByName(String catName);
-
-    Set<Category> findAllByNameIn(List<String> catsName);
 }

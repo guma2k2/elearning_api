@@ -12,6 +12,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface CartRepository extends JpaRepository<Cart, Long> {
 
+    boolean existsByCourseId(Long courseId);
+
     @Query("""
             select c
             from Cart c

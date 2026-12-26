@@ -1,3 +1,21 @@
 package com.backend.elearning.course.model;
 
-public record CourseStatusPostVM(CourseStatus status, String reason) {}
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.LocalDateTime;
+
+/** contentUpdatedAt is the version that the admin reviewed. It is checked only for PUBLISHED. */
+public record CourseStatusPostVM(
+        @NotNull(message = "status must not be null") CourseStatus status,
+
+        @Size(max = 255, message = "reason must have at most 255 characters")
+        String reason,
+
+        LocalDateTime contentUpdatedAt) {
+
+    @AssertTrue(message = "reason must not be blank")
+    public boolean isReasonGiven() {
+        return status != CourseStatus.UNPUBLISHED || (reason != null && !reason.isBlank());
+    }
+}

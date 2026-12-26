@@ -15,13 +15,11 @@ import com.backend.elearning.course.model.CategoryGetVM;
 import com.backend.elearning.course.model.CategoryPostVM;
 import com.backend.elearning.course.model.CategoryVM;
 import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.model.Topic;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -256,17 +254,15 @@ public class CategoryServiceTest {
     }
 
     @Test
-    void delete_shouldDeleteCategory_whenNoChildrenCoursesOrTopics() {
+    void delete_shouldDeleteCategory_whenNoChildrenOrCourses() {
         // given
         Integer categoryId = 1;
         Category category = new Category();
         category.setId(categoryId);
         category.setChildrenList(Collections.emptyList());
-        category.setTopics(Collections.emptySet());
 
         when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(category));
         when(courseRepository.findByCategoryId(categoryId)).thenReturn(Collections.emptyList());
-        when(categoryRepository.findByIdTopics(categoryId)).thenReturn(Optional.of(category));
 
         // when
         categoryService.delete(categoryId);
@@ -274,7 +270,6 @@ public class CategoryServiceTest {
         // then
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
         verify(courseRepository, times(1)).findByCategoryId(categoryId);
-        verify(categoryRepository, times(1)).findByIdTopics(categoryId);
         verify(categoryRepository, times(1)).delete(category);
     }
 
@@ -290,7 +285,6 @@ public class CategoryServiceTest {
 
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
         verify(courseRepository, never()).findByCategoryId(anyInt());
-        verify(categoryRepository, never()).findByIdTopics(anyInt());
         verify(categoryRepository, never()).delete(any(Category.class));
     }
 
@@ -309,7 +303,6 @@ public class CategoryServiceTest {
 
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
         verify(courseRepository, never()).findByCategoryId(anyInt());
-        verify(categoryRepository, never()).findByIdTopics(anyInt());
         verify(categoryRepository, never()).delete(any(Category.class));
     }
 
@@ -329,29 +322,6 @@ public class CategoryServiceTest {
 
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
         verify(courseRepository, times(1)).findByCategoryId(categoryId);
-        verify(categoryRepository, never()).findByIdTopics(anyInt());
-        verify(categoryRepository, never()).delete(any(Category.class));
-    }
-
-    @Test
-    void delete_shouldThrowBadRequestException_whenCategoryHasTopics() {
-        // given
-        Integer categoryId = 1;
-        Category category = new Category();
-        category.setId(categoryId);
-        category.setChildrenList(Collections.emptyList());
-        category.setTopics(Set.of(new Topic())); // Simulating a topic
-
-        when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(category));
-        when(courseRepository.findByCategoryId(categoryId)).thenReturn(Collections.emptyList());
-        when(categoryRepository.findByIdTopics(categoryId)).thenReturn(Optional.of(category));
-
-        // when & then
-        assertThrows(ApplicationException.class, () -> categoryService.delete(categoryId));
-
-        verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
-        verify(courseRepository, times(1)).findByCategoryId(categoryId);
-        verify(categoryRepository, times(1)).findByIdTopics(categoryId);
         verify(categoryRepository, never()).delete(any(Category.class));
     }
 

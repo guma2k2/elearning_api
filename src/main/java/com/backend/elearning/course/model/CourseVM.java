@@ -23,7 +23,6 @@ public record CourseVM(
         Long discountedPrice,
         String status,
         Integer categoryId,
-        Integer topicId,
         int ratingCount,
         double averageRating,
         int totalLectureCourse,
@@ -44,18 +43,14 @@ public record CourseVM(
             String totalDurationCourse,
             UserProfileVM userProfileVM,
             boolean learning,
-            Long discountedPrice) {
+            Long discountedPrice,
+            String reason) {
         String level = course.getLevel() != null ? course.getLevel().toString() : "";
-        String topicName = course.getTopic().getName();
         String categoryChildName = course.getCategory().getName();
         String categoryParentName = course.getCategory().getParent() != null
                 ? course.getCategory().getParent().getName()
                 : "";
-        String breadcrumb = categoryParentName
-                .concat("-")
-                .concat(categoryChildName)
-                .concat("-")
-                .concat(topicName);
+        String breadcrumb = categoryParentName.concat("-").concat(categoryChildName);
         User user = course.getUser();
         String createdBy = user.getFirstName() + " " + user.getLastName();
         Long price = course.getPrice() != null ? course.getPrice() : 0L;
@@ -65,7 +60,6 @@ public record CourseVM(
                 course.getCreatedAt() != null ? DateTimeUtils.convertLocalDateTimeToString(course.getCreatedAt()) : "";
         String updatedAt =
                 course.getUpdatedAt() != null ? DateTimeUtils.convertLocalDateTimeToString(course.getUpdatedAt()) : "";
-        String reason = course.getReasonRefused() != null ? course.getReasonRefused() : "";
         return new CourseVM(
                 course.getId(),
                 course.getTitle(),
@@ -84,7 +78,6 @@ public record CourseVM(
                 checkedDiscountedPrice,
                 course.getStatus().name(),
                 course.getCategory().getId(),
-                course.getTopic().getId(),
                 ratingCount,
                 averageRating,
                 totalLectureCourse,

@@ -15,6 +15,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -33,6 +34,8 @@ import lombok.Setter;
         name = "course",
         indexes = {@Index(name = "idx_course_title", columnList = "title")})
 public class Course extends AbstractAuditEntity {
+
+    private static final long MIN_PRICE = 1;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -68,13 +71,15 @@ public class Course extends AbstractAuditEntity {
 
     private Long price;
 
+    /** Last change to the course or its sections, lectures, quizzes and questions. */
+    private LocalDateTime contentUpdatedAt;
+
+    /** Last time an admin approved or rechecked the course. */
+    private LocalDateTime reviewedAt;
+
     @ManyToOne
     @JoinColumn(name = "user_id")
     private User user;
-
-    @ManyToOne
-    @JoinColumn(name = "topic_id")
-    private Topic topic;
 
     @ManyToOne
     @JoinColumn(name = "category_id")
@@ -83,4 +88,8 @@ public class Course extends AbstractAuditEntity {
     @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<Section> sections = new ArrayList<>();
+
+    public static boolean isPriceValid(boolean free, Long price) {
+        return free || (price != null && price >= MIN_PRICE);
+    }
 }

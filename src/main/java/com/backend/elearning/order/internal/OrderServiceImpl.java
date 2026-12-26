@@ -111,9 +111,7 @@ public class OrderServiceImpl implements OrderService {
         List<OrderDetail> orderDetails = new ArrayList<>();
         for (OrderDetailPostDto orderPostDetail : orderPostDto.orderDetails()) {
             Long courseId = orderPostDetail.courseId();
-            Course course = courseService
-                    .findEntityById(courseId)
-                    .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
+            Course course = courseService.getCourseOnSale(courseId);
             OrderDetail orderDetail = OrderDetail.builder()
                     .order(savedOrder)
                     .course(course)

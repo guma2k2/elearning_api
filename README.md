@@ -17,7 +17,7 @@ Backend REST & WebSocket API for an Udemy-style e-learning platform built as a *
 - **11-Module Acyclic Modular Monolith** — Enforced by `spring-modulith-starter-core` and verified automatically by `ModulithStructureTest` (zero dependency cycles, zero `internal/` package leakage).
 - **Transactional Outbox Event Flows** — `spring-modulith-starter-jpa` reliably delivers `PaymentCompletedEvent` → `OrderCompletedEvent` across `payment`, `order`, and `learning` via the `event_publication` table.
 - **Java 25 Virtual Threads** — Enabled globally (`spring.threads.virtual.enabled: true`) so blocking JDBC, SMTP, Cloudinary, and Google OAuth2 (`RestClient`) calls run without platform-thread bottlenecks.
-- **Unified API Contract & Global `snake_case`** — Standardized `ApiResponse<T>`, `PageResponse<T>`, and `GlobalExceptionHandler` with Jackson 3 `SNAKE_CASE` naming across 25 REST controllers (116 endpoints), plus 3 binary `byte[]` endpoints.
+- **Unified API Contract & Global `snake_case`** — Standardized `ApiResponse<T>`, `PageResponse<T>`, and `GlobalExceptionHandler` with Jackson 3 `SNAKE_CASE` naming across 25 REST controllers (111 endpoints), plus 3 binary `byte[]` endpoints.
 - **Rich Platform Integrations** — Stateless JWT (`jjwt 0.12.6`) + Google OAuth2, VNPay v2.1.0 checkout, Cloudinary media storage, SMTP OTP/password-reset emails, real-time STOMP/SockJS lecture Q&A, and Apache POI `.xlsx` analytics exports.
 
 ---
@@ -94,7 +94,7 @@ Explore the full documentation suite:
 - [Architecture](./docs/system-design/architecture.md) — Layer/boundary matrix, package layout, outbox pattern, and verification rules.
 - [ERD & Database Schema](./docs/system-design/erd.md) — Mermaid ER diagrams for all 25 JPA entities, join tables, outbox table, and enums.
 - [Main Business Flows](./docs/main-flows.md) — Sequence & workflow diagrams for auth, publishing, VNPay checkout, learning, Q&A, and exports.
-- [API Reference](./docs/system-design/api-reference.md) — Complete catalog of all 27 controllers (116 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
+- [API Reference](./docs/system-design/api-reference.md) — Complete catalog of all 26 controllers (111 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
 
 ---
 

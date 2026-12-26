@@ -1,6 +1,6 @@
 # Entity Relationship Diagrams (ERD) & Database Schema
 
-All 25 JPA entities, 2 `@ManyToMany` join tables (`category_topic`, `course_promotion`), and Spring Modulith's outbox table (`event_publication`) grouped into 3 readable domain diagrams.
+All 24 JPA entities, the `@ManyToMany` join table `course_promotion`, and Spring Modulith's outbox table (`event_publication`) grouped into 3 readable domain diagrams.
 
 > Most business entities extend `AbstractAuditEntity` (`created_at`, `updated_at`, `created_by`, `updated_by`) defined in [`AbstractAuditEntity.java`](../../src/main/java/com/backend/elearning/common/entity/AbstractAuditEntity.java).
 
@@ -8,7 +8,7 @@ All 25 JPA entities, 2 `@ManyToMany` join tables (`category_topic`, `course_prom
 
 ## 1. Identity & Course Catalog
 
-Covers `identity` (`user`, `student`) and `course` (`category`, `topic`, `category_topic`, `course`, `section`, `lecture`, `quiz`, `question`, `answer`).
+Covers `identity` (`user`, `student`) and `course` (`category`, `course`, `section`, `lecture`, `quiz`, `question`, `answer`).
 
 ```mermaid
 erDiagram
@@ -48,18 +48,6 @@ erDiagram
         int parent_id FK "self-referencing"
     }
 
-    topic {
-        int id PK
-        varchar name UK "max 40"
-        varchar description
-        boolean publish
-    }
-
-    category_topic {
-        int topic_id FK
-        int category_id FK
-    }
-
     course {
         bigint id PK
         varchar title UK "NOT NULL, max 60"
@@ -72,8 +60,9 @@ erDiagram
         varchar status "CourseStatus"
         varchar reason_refused
         bigint price
+        timestamp content_updated_at "last content edit"
+        timestamp reviewed_at "last approval or recheck"
         bigint user_id FK
-        int topic_id FK
         int category_id FK
     }
 
@@ -106,6 +95,7 @@ erDiagram
     question {
         bigint id PK
         varchar title
+        varchar type "QuestionType, NOT NULL"
         bigint quiz_id FK
     }
 
@@ -118,11 +108,8 @@ erDiagram
     }
 
     category ||--o{ category : "parent of"
-    topic ||--o{ category_topic : "categorized in"
-    category ||--o{ category_topic : "contains"
     user ||--o{ course : "instructs"
     category ||--o{ course : "classifies"
-    topic ||--o{ course : "tags"
     course ||--o{ section : "has"
     section ||--o{ lecture : "contains"
     section ||--o{ quiz : "contains"

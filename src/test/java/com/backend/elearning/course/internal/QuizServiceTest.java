@@ -13,9 +13,11 @@ import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.QuizPostVM;
 import com.backend.elearning.course.model.QuizVM;
 import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.service.ContentUseCheck;
 import com.backend.elearning.course.service.QuizService;
 import com.backend.elearning.identity.model.ERole;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,11 +39,17 @@ public class QuizServiceTest {
     @Mock
     private SectionRepository sectionRepository;
 
+    @Mock
+    private CourseEdits courseEdits;
+
+    @Mock
+    private ContentUseCheck contentUseCheck;
+
     private QuizService quizService;
 
     @BeforeEach
     void beforeEach() {
-        quizService = new QuizServiceImpl(quizRepository, sectionRepository);
+        quizService = new QuizServiceImpl(quizRepository, sectionRepository, courseEdits, List.of(contentUseCheck));
         SecurityContextHolder.setContext(
                 new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
     }
@@ -58,6 +66,7 @@ public class QuizServiceTest {
         Section section = new Section();
         section.setId(quizPostVM.sectionId());
 
+        when(sectionRepository.findCourseId(quizPostVM.sectionId())).thenReturn(Optional.of(1L));
         when(sectionRepository.findById(quizPostVM.sectionId())).thenReturn(Optional.of(section));
         when(quizRepository.save(Mockito.any(Quiz.class))).thenAnswer(invocation -> {
             Quiz quiz = invocation.getArgument(0);
@@ -79,7 +88,7 @@ public class QuizServiceTest {
         // Given
         QuizPostVM quizPostVM = new QuizPostVM(1L, "Quiz Title", 1.0f, "Description", 100L);
 
-        when(sectionRepository.findById(quizPostVM.sectionId())).thenReturn(Optional.empty());
+        when(sectionRepository.findCourseId(quizPostVM.sectionId())).thenReturn(Optional.empty());
 
         // When & Then
         assertThrows(ApplicationException.class, () -> quizService.create(quizPostVM));
@@ -95,6 +104,7 @@ public class QuizServiceTest {
         existingQuiz.setId(1L);
         existingQuiz.setSection(section);
 
+        when(quizRepository.findCourseId(1L)).thenReturn(Optional.of(1L));
         when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.of(existingQuiz));
         when(quizRepository.saveAndFlush(Mockito.any(Quiz.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -113,7 +123,7 @@ public class QuizServiceTest {
         // Given
         QuizPostVM quizPutVM = new QuizPostVM(1L, "Updated Title", 1.5f, "Updated Description", 100L);
 
-        when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.empty());
+        when(quizRepository.findCourseId(1L)).thenReturn(Optional.empty());
 
         // When & Then
         assertThrows(ApplicationException.class, () -> quizService.update(quizPutVM, 1L));
@@ -129,6 +139,7 @@ public class QuizServiceTest {
         existingQuiz.setId(1L);
         existingQuiz.setSection(section);
 
+        when(quizRepository.findCourseId(1L)).thenReturn(Optional.of(1L));
         when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.of(existingQuiz));
 
         // When & Then
@@ -144,6 +155,7 @@ public class QuizServiceTest {
         section.setId(100L);
         quiz.setSection(section);
 
+        when(quizRepository.findCourseId(1L)).thenReturn(Optional.of(1L));
         when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.of(quiz));
 
         // When
@@ -156,7 +168,7 @@ public class QuizServiceTest {
     @Test
     void shouldThrowNotFoundExceptionWhenQuizNotFoundForDelete() {
         // Given
-        when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.empty());
+        when(quizRepository.findCourseId(1L)).thenReturn(Optional.empty());
 
         // When & Then
         assertThrows(ApplicationException.class, () -> quizService.delete(1L));
@@ -171,6 +183,7 @@ public class QuizServiceTest {
         Question question = new Question();
         quiz.setQuestions(Collections.singletonList(question));
 
+        when(quizRepository.findCourseId(1L)).thenReturn(Optional.of(1L));
         when(quizRepository.findByIdReturnSection(1L)).thenReturn(Optional.of(quiz));
 
         // When & Then

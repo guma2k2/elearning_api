@@ -46,10 +46,8 @@ public class CartServiceImpl implements CartService {
         Student student = studentService
                 .findEntityByEmail(email)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND));
-        Course course = courseService
-                .findEntityById(courseId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
         enrollmentLookup.requireNotEnrolled(courseId);
+        Course course = courseService.getCourseOnSale(courseId);
         Optional<Cart> cartOptional = cartRepository.findByEmailAndCourseId(courseId, email);
         if (cartOptional.isEmpty()) {
             Cart cart = Cart.builder()

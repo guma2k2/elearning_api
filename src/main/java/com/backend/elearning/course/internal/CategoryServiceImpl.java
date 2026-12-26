@@ -55,7 +55,6 @@ public class CategoryServiceImpl implements CategoryService {
             cacheNames = {
                 CourseCacheConfig.CATEGORY_PARENTS,
                 CourseCacheConfig.CATEGORY_BY_NAME,
-                CourseCacheConfig.TOPICS_BY_CATEGORY,
                 CourseCacheConfig.COURSE_SEARCH,
                 CourseCacheConfig.COURSES_BY_CATEGORY
             },
@@ -105,7 +104,6 @@ public class CategoryServiceImpl implements CategoryService {
             cacheNames = {
                 CourseCacheConfig.CATEGORY_PARENTS,
                 CourseCacheConfig.CATEGORY_BY_NAME,
-                CourseCacheConfig.TOPICS_BY_CATEGORY,
                 CourseCacheConfig.COURSE_SEARCH,
                 CourseCacheConfig.COURSES_BY_CATEGORY
             },
@@ -142,7 +140,6 @@ public class CategoryServiceImpl implements CategoryService {
             cacheNames = {
                 CourseCacheConfig.CATEGORY_PARENTS,
                 CourseCacheConfig.CATEGORY_BY_NAME,
-                CourseCacheConfig.TOPICS_BY_CATEGORY,
                 CourseCacheConfig.COURSE_SEARCH,
                 CourseCacheConfig.COURSES_BY_CATEGORY
             },
@@ -158,12 +155,6 @@ public class CategoryServiceImpl implements CategoryService {
         List<Course> courses = courseRepository.findByCategoryId(categoryId);
         if (courses.size() > 0) {
             throw new ApplicationException(ErrorCode.CATEGORY_HAS_COURSES);
-        }
-        Category categoryWithTopic = categoryRepository
-                .findByIdTopics(categoryId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
-        if (categoryWithTopic.getTopics().size() > 0) {
-            throw new ApplicationException(ErrorCode.CATEGORY_HAS_TOPICS);
         }
         categoryRepository.delete(category);
     }

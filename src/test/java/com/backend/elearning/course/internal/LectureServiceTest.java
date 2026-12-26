@@ -11,8 +11,10 @@ import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.service.ContentUseCheck;
 import com.backend.elearning.course.service.LectureService;
 import com.backend.elearning.identity.model.ERole;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,11 +36,18 @@ public class LectureServiceTest {
     @Mock
     private SectionRepository sectionRepository;
 
+    @Mock
+    private CourseEdits courseEdits;
+
+    @Mock
+    private ContentUseCheck contentUseCheck;
+
     private LectureService lectureService;
 
     @BeforeEach
     void beforeEach() {
-        lectureService = new LectureServiceImpl(lectureRepository, sectionRepository);
+        lectureService =
+                new LectureServiceImpl(lectureRepository, sectionRepository, courseEdits, List.of(contentUseCheck));
         SecurityContextHolder.setContext(
                 new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
     }
@@ -53,7 +62,7 @@ public class LectureServiceTest {
         // Given: A LecturePostVM with a sectionId that does not exist in the repository.
         LecturePostVM lecturePostVM =
                 new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "VideoId", 999L);
-        when(sectionRepository.findById(lecturePostVM.sectionId())).thenReturn(Optional.empty());
+        when(sectionRepository.findCourseId(lecturePostVM.sectionId())).thenReturn(Optional.empty());
 
         // When: create is called with the LecturePostVM.
         // Then: A ApplicationException is thrown with the error code SECTION_NOT_FOUND.
@@ -66,6 +75,7 @@ public class LectureServiceTest {
         Section section = new Section();
         LecturePostVM lecturePostVM =
                 new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "VideoId", 1L);
+        when(sectionRepository.findCourseId(lecturePostVM.sectionId())).thenReturn(Optional.of(1L));
         when(sectionRepository.findById(lecturePostVM.sectionId())).thenReturn(Optional.of(section));
         when(lectureRepository.save(Mockito.any(Lecture.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -83,7 +93,7 @@ public class LectureServiceTest {
         // Given: A LecturePostVM and a lectureId that does not exist in the repository.
         LecturePostVM lecturePutVM =
                 new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
-        when(lectureRepository.findByIdSection(lecturePutVM.id())).thenReturn(Optional.empty());
+        when(lectureRepository.findCourseId(lecturePutVM.id())).thenReturn(Optional.empty());
 
         // When: update is called with the LecturePostVM and the lectureId.
         // Then: A ApplicationException is thrown with the error code LECTURE_NOT_FOUND.
@@ -99,6 +109,7 @@ public class LectureServiceTest {
         lecture.setSection(section);
         LecturePostVM lecturePutVM =
                 new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
+        when(lectureRepository.findCourseId(lecturePutVM.id())).thenReturn(Optional.of(1L));
         when(lectureRepository.findByIdSection(lecturePutVM.id())).thenReturn(Optional.of(lecture));
 
         // When: update is called with the LecturePostVM.
@@ -115,6 +126,7 @@ public class LectureServiceTest {
         lecture.setSection(section);
         LecturePostVM lecturePutVM =
                 new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
+        when(lectureRepository.findCourseId(lecturePutVM.id())).thenReturn(Optional.of(1L));
         when(lectureRepository.findByIdSection(lecturePutVM.id())).thenReturn(Optional.of(lecture));
         when(lectureRepository.saveAndFlush(Mockito.any(Lecture.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -131,13 +143,12 @@ public class LectureServiceTest {
     @Test
     void shouldDeleteLectureSuccessfully_whenLectureExists() {
         // Given: A lectureId for an existing lecture.
-        Lecture lecture = Lecture.builder().section(new Section()).build();
-        when(lectureRepository.findByIdSection(1L)).thenReturn(Optional.of(lecture));
+        when(lectureRepository.findCourseId(1L)).thenReturn(Optional.of(1L));
 
         // When: delete is called with the lectureId.
         lectureService.delete(1L);
 
         // Then: The lecture is deleted from the repository.
-        verify(lectureRepository).delete(lecture);
+        verify(lectureRepository).deleteById(1L);
     }
 }

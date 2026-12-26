@@ -95,9 +95,7 @@ public class LearningCourseServiceImpl implements LearningCourseService {
         // Locked before the check, so a payment that arrives now cannot enroll the student a second time.
         Student student = studentService.findEntityByEmailForUpdate(email).orElseThrow();
         if (!learningCourseRepository.existsByStudentEmailAndCourseId(email, courseId)) {
-            Course course = courseService
-                    .findEntityById(courseId)
-                    .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
+            Course course = courseService.getCourseOnSale(courseId);
             if (!course.isFree()) {
                 throw new ApplicationException(ErrorCode.COURSE_NOT_FREE, courseId);
             }

@@ -6,7 +6,6 @@ import com.backend.elearning.TestConfig;
 import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
-import com.backend.elearning.course.model.Topic;
 import com.backend.elearning.identity.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -56,59 +55,58 @@ public class CourseRepositoryTest {
         @BeforeEach
         void setUp() {
             Category category = entityManager.persist(new Category("Programming"));
-            Topic topic = entityManager.persist(new Topic("Backend"));
             User teacher = entityManager.persist(User.builder().email(TEACHER).build());
             User otherTeacher = entityManager.persist(
                     User.builder().email("other@example.com").build());
-            saveCourse("Java basics", CourseStatus.PUBLISHED, teacher, category, topic);
-            saveCourse("Java advanced", CourseStatus.UNPUBLISHED, teacher, category, topic);
-            saveCourse("Python basics", CourseStatus.PUBLISHED, teacher, category, topic);
-            saveCourse("Java for others", CourseStatus.PUBLISHED, otherTeacher, category, topic);
+            saveCourse("Java basics", CourseStatus.PUBLISHED, teacher, category);
+            saveCourse("Java advanced", CourseStatus.UNPUBLISHED, teacher, category);
+            saveCourse("Python basics", CourseStatus.PUBLISHED, teacher, category);
+            saveCourse("Java for others", CourseStatus.PUBLISHED, otherTeacher, category);
             entityManager.flush();
         }
 
         @Test
         void findAllCustomByRole_returnsOnlyOwnCourses_whenKeywordMatchesOtherTeachersCourse() {
-            assertThat(underTest.findAllCustomByRole(FIRST_PAGE, TEACHER, "java"))
+            assertThat(underTest.findAllCustomByRole(FIRST_PAGE, TEACHER, "java", false))
                     .extracting(Course::getTitle)
                     .containsExactlyInAnyOrder("Java basics", "Java advanced");
         }
 
         @Test
         void findAllCustomByRole_returnsAllOwnCourses_whenKeywordIsMissing() {
-            assertThat(underTest.findAllCustomByRole(FIRST_PAGE, TEACHER, null))
+            assertThat(underTest.findAllCustomByRole(FIRST_PAGE, TEACHER, null, false))
                     .extracting(Course::getTitle)
                     .containsExactlyInAnyOrder("Java basics", "Java advanced", "Python basics");
         }
 
         @Test
         void findAllCustomByRole_returnsEveryTeachersCourses_whenEmailIsMissing() {
-            assertThat(underTest.findAllCustomByRole(FIRST_PAGE, null, "java"))
+            assertThat(underTest.findAllCustomByRole(FIRST_PAGE, null, "java", false))
                     .extracting(Course::getTitle)
                     .containsExactlyInAnyOrder("Java basics", "Java advanced", "Java for others");
         }
 
         @Test
         void findAllCustomByRoleAndStatus_keepsTeacherAndStatusFilters_whenKeywordIsGiven() {
-            assertThat(underTest.findAllCustomByRoleAndStatus(FIRST_PAGE, TEACHER, "java", CourseStatus.PUBLISHED))
+            assertThat(underTest.findAllCustomByRoleAndStatus(
+                            FIRST_PAGE, TEACHER, "java", CourseStatus.PUBLISHED, false))
                     .extracting(Course::getTitle)
                     .containsExactly("Java basics");
         }
 
         @Test
         void findAllCustomByRoleAndStatus_keepsStatusFilter_whenEmailIsMissing() {
-            assertThat(underTest.findAllCustomByRoleAndStatus(FIRST_PAGE, null, "java", CourseStatus.PUBLISHED))
+            assertThat(underTest.findAllCustomByRoleAndStatus(FIRST_PAGE, null, "java", CourseStatus.PUBLISHED, false))
                     .extracting(Course::getTitle)
                     .containsExactlyInAnyOrder("Java basics", "Java for others");
         }
 
-        private void saveCourse(String title, CourseStatus status, User teacher, Category category, Topic topic) {
+        private void saveCourse(String title, CourseStatus status, User teacher, Category category) {
             entityManager.persist(Course.builder()
                     .title(title)
                     .status(status)
                     .user(teacher)
                     .category(category)
-                    .topic(topic)
                     .build());
         }
     }

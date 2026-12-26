@@ -11,6 +11,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface QuizRepository extends JpaRepository<Quiz, Long> {
 
+    @Query("select s.section.course.id from Quiz s where s.id = :id")
+    Optional<Long> findCourseId(@Param("id") Long id);
+
     @Query(value = """
             select q
             from Quiz q

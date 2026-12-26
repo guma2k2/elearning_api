@@ -152,12 +152,24 @@ flowchart LR
     S --> L["Add Lectures (POST /api/v1/admin/lectures)"]
     S --> Q["Add Quizzes (POST /api/v1/admin/quizzes)"]
     Q --> QN["Add Questions & Answers (POST /api/v1/admin/questions)"]
-    L --> R["Status: UNDER_REVIEW"]
-    QN --> R
+    L --> SUB["Submit (POST /api/v1/admin/courses/{id}/submit)"]
+    QN --> SUB
+    SUB --> R["Status: UNDER_REVIEW (content is locked)"]
     R --> A{"Admin Decision (PUT /api/v1/admin/courses/{id}/status)"}
-    A -- "Approve" --> PUB["Status: PUBLISHED (visible in catalog search)"]
-    A -- "Reject (+ reason)" --> UNPUB["Status: UNPUBLISHED (reason_refused stored)"]
+    R -- "Owner cancels (POST .../unpublish)" --> UNPUB
+    A -- "Approve" --> PUB["Status: PUBLISHED (visible and on sale)"]
+    A -- "Refuse (+ reason)" --> UNPUB["Status: UNPUBLISHED (reason_refused stored)"]
+    PUB -- "Admin takes down (+ reason) or owner stops selling" --> UNPUB
+    UNPUB --> SUB
 ```
+
+- **Submitting** needs an image, a description, a valid price and at least one lecture with a video.
+- **Every content edit** starts in `CourseEdits`: it locks the `course` row, checks the access and the status, and sets `content_updated_at`. Status changes lock the same row, so they run one after the other.
+- **Editing a course on sale** applies at once and keeps it `PUBLISHED`. Admins find these courses with `editedSinceReview=true` and recheck them.
+- **Approving or rechecking** needs the `content_updated_at` that the admin loaded. If the course was edited since then, the request is refused.
+- **Only `PUBLISHED` courses** can be found, added to the cart, ordered or joined for free. Enrolled students keep their access after a takedown, and an existing order can still be paid.
+- **Content that students have used** cannot be deleted. `learning`, `order` and `discussion` implement `ContentUseCheck` for this.
+- **Questions** have a type: `SINGLE_CHOICE` needs exactly 1 correct answer, `MULTIPLE_CHOICE` at least 2.
 
 ---
 

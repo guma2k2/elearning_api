@@ -32,13 +32,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class SectionServiceImpl implements SectionService {
     private final SectionRepository sectionRepository;
-    private final CourseRepository courseRepository;
+    private final CourseEdits courseEdits;
     private final QuestionService questionService;
 
     public SectionServiceImpl(
-            SectionRepository sectionRepository, CourseRepository courseRepository, QuestionService questionService) {
+            SectionRepository sectionRepository, CourseEdits courseEdits, QuestionService questionService) {
         this.sectionRepository = sectionRepository;
-        this.courseRepository = courseRepository;
+        this.courseEdits = courseEdits;
         this.questionService = questionService;
     }
 
@@ -46,10 +46,7 @@ public class SectionServiceImpl implements SectionService {
     @Transactional
     public SectionVM create(SectionPostVM sectionPostVM) {
         log.info("received sectionPostVM: {}", sectionPostVM);
-        Course course = courseRepository
-                .findById(sectionPostVM.courseId())
-                .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, sectionPostVM.courseId()));
-        CourseAccess.requireOwnerOrAdmin(course);
+        Course course = courseEdits.startContentEdit(sectionPostVM.courseId());
         Section section = Section.builder()
                 .title(sectionPostVM.title())
                 .number(sectionPostVM.number())
@@ -104,10 +101,10 @@ public class SectionServiceImpl implements SectionService {
     @Transactional
     public SectionVM update(SectionPostVM sectionPutVM, Long sectionId) {
         log.info("received sectionPutVM: {}", sectionPutVM);
+        startEdit(sectionId);
         Section section = sectionRepository
                 .findByIdReturnCourse(sectionId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId));
-        CourseAccess.requireOwnerOrAdmin(section.getCourse());
         if (!Objects.equals(sectionPutVM.courseId(), section.getCourse().getId())) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
@@ -121,10 +118,10 @@ public class SectionServiceImpl implements SectionService {
     @Override
     @Transactional
     public void delete(Long sectionId) {
+        startEdit(sectionId);
         Section section = sectionRepository
                 .findByIdLectures(sectionId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId));
-        CourseAccess.requireOwnerOrAdmin(section.getCourse());
         section = sectionRepository.findByIdQuizzes(section).orElseThrow();
         boolean canDelete =
                 section.getLectures().isEmpty() && section.getQuizzes().isEmpty();
@@ -132,6 +129,12 @@ public class SectionServiceImpl implements SectionService {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
         sectionRepository.delete(section);
+    }
+
+    private void startEdit(Long sectionId) {
+        courseEdits.startContentEdit(sectionRepository
+                .findCourseId(sectionId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.SECTION_NOT_FOUND, sectionId)));
     }
 
     @Override

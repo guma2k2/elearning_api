@@ -7,10 +7,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.model.CourseStatus;
 import com.jayway.jsonpath.JsonPath;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -91,6 +94,55 @@ class CourseContentChangeTest extends CourseApiTest {
     }
 
     @Test
+    void nobodyCanEditACourseUnderReviewAndOthersDoNotLearnThatItIs() throws Exception {
+        updateCourse(course -> course.setStatus(CourseStatus.UNDER_REVIEW));
+        String before = content();
+
+        for (Change change : allChanges(sectionBody(courseId), itemBody(sectionId), quizId)) {
+            for (RequestPostProcessor staff : List.of(as(owner, "INSTRUCTOR"), as("admin", "ADMIN"))) {
+                expectError(send(change, staff), "400", ErrorCode.COURSE_UNDER_REVIEW);
+            }
+            expectError(send(change, as(otherInstructor, "INSTRUCTOR")), "403", ErrorCode.UNAUTHORIZED);
+            assertThat(content()).as(change.toString()).isEqualTo(before);
+        }
+
+        send(new Change(HttpMethod.POST, COURSES + courseId + "/unpublish", ""), as(owner, "INSTRUCTOR"))
+                .andExpect(jsonPath("$.status").value("204"));
+        expectStatus("200", new Change(HttpMethod.PUT, COURSES + courseId, courseBody()), as(owner, "INSTRUCTOR"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CourseStatus.class, names = "UNDER_REVIEW", mode = EnumSource.Mode.EXCLUDE)
+    void everyEditKeepsTheStatusAndMovesTheEditTime(CourseStatus status) throws Exception {
+        RequestPostProcessor staff = as(owner, "INSTRUCTOR");
+        updateCourse(course -> course.setStatus(status));
+        Long emptySection = create(SECTIONS, sectionBody(courseId), staff);
+        Long unusedLecture = create(LECTURES, itemBody(emptySection), staff);
+        Long emptyQuiz = create(QUIZZES, itemBody(emptySection), staff);
+
+        for (Change change : List.of(
+                new Change(HttpMethod.PUT, COURSES + courseId, courseBody()),
+                new Change(HttpMethod.POST, SECTIONS, sectionBody(courseId)),
+                new Change(HttpMethod.PUT, SECTIONS + sectionId, sectionBody(courseId)),
+                new Change(HttpMethod.POST, LECTURES, itemBody(sectionId)),
+                new Change(HttpMethod.PUT, LECTURES + lectureId, itemBody(sectionId)),
+                new Change(HttpMethod.DELETE, LECTURES + unusedLecture, ""),
+                new Change(HttpMethod.POST, QUIZZES, itemBody(sectionId)),
+                new Change(HttpMethod.PUT, QUIZZES + quizId, itemBody(sectionId)),
+                new Change(HttpMethod.DELETE, QUIZZES + emptyQuiz, ""),
+                new Change(HttpMethod.DELETE, SECTIONS + emptySection, ""),
+                new Change(HttpMethod.POST, QUESTIONS, questionBody(quizId, null)),
+                new Change(HttpMethod.PUT, QUESTIONS + questionId, questionBody(quizId, answerOf(questionId))))) {
+            LocalDateTime before = savedCourse().getContentUpdatedAt();
+            expectStatus(change.method() == HttpMethod.DELETE ? "204" : "200", change, staff);
+            assertThat(savedCourse().getStatus()).as(change.toString()).isEqualTo(status);
+            assertThat(savedCourse().getContentUpdatedAt())
+                    .as(change.toString())
+                    .isAfter(before);
+        }
+    }
+
+    @Test
     void idsOfOnesOwnCourseGiveNoAccessToAnotherCourse() throws Exception {
         Long targetCourse = courseId;
         Long targetSection = sectionId;
@@ -120,7 +172,7 @@ class CourseContentChangeTest extends CourseApiTest {
         Long ownAnswer = answerOf(questionId);
         String before = content();
         String body = """
-                {"title": "Changed", "quiz_id": %d, "answers": [
+                {"title": "Changed", "type": "SINGLE_CHOICE", "quiz_id": %d, "answers": [
                     {"id": %d, "answer_text": "Changed answer", "correct": false},
                     {"id": %d, "answer_text": "Changed answer", "correct": false}]}""".formatted(quizId, ownAnswer, otherAnswer);
 
@@ -158,6 +210,10 @@ class CourseContentChangeTest extends CourseApiTest {
                 "400",
                 ErrorCode.LECTURE_NOT_FOUND);
         expectStatus("204", new Change(HttpMethod.DELETE, LECTURES + UNKNOWN_ID, ""), admin);
+    }
+
+    private Course savedCourse() {
+        return entityManager.find(Course.class, courseId);
     }
 
     private List<Change> allChanges(String section, String item, Long quiz) {
@@ -203,10 +259,7 @@ class CourseContentChangeTest extends CourseApiTest {
         return transaction.execute(_ -> {
             Course course = entityManager.find(Course.class, courseId);
             return """
-                    {"title": "Changed %s", "free": false, "price": 100, "image": "", "category_id": %d, "topic_id": %d}""".formatted(
-                            course.getTitle(),
-                            course.getCategory().getId(),
-                            course.getTopic().getId());
+                    {"title": "Changed %s", "free": false, "price": 100, "image": "", "category_id": %d}""".formatted(course.getTitle(), course.getCategory().getId());
         });
     }
 
@@ -223,7 +276,7 @@ class CourseContentChangeTest extends CourseApiTest {
 
     private static String questionBody(Long quizId, Long answerId) {
         return """
-                {"title": "Changed", "quiz_id": %d, "answers": [
+                {"title": "Changed", "type": "SINGLE_CHOICE", "quiz_id": %d, "answers": [
                     {"id": %d, "answer_text": "Changed answer", "correct": true}]}""".formatted(quizId, answerId);
     }
 

@@ -16,6 +16,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> {
 
+    boolean existsByCourseId(Long courseId);
+
     @Query("""
         select count(1)
         from OrderDetail  od
@@ -29,6 +31,7 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
             select c.id
             from OrderDetail od
             join od.course c
+            WHERE c.status = 'PUBLISHED'
             GROUP BY c.id
             ORDER BY COUNT(c.id) DESC
         """)

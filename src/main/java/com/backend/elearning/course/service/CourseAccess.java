@@ -16,7 +16,12 @@ public final class CourseAccess {
         if (SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name())) {
             return;
         }
-        if (!SecurityUtils.currentUserHasAuthority(ERole.ROLE_INSTRUCTOR.name())) {
+        requireOwner(course);
+    }
+
+    public static void requireOwner(Course course) {
+        if (!SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name())
+                && !SecurityUtils.currentUserHasAuthority(ERole.ROLE_INSTRUCTOR.name())) {
             throw new ApplicationException(ErrorCode.UNAUTHORIZED);
         }
         SecurityUtils.requireCurrentUser(course.getUser().getEmail());

@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 
 import com.backend.elearning.PostgresTestConfig;
 import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.learning.service.LearningCourseService;
 import com.backend.elearning.order.api.OrderCompletedEvent;
@@ -222,7 +223,11 @@ class PaymentToEnrollmentTest {
     }
 
     private Long saveCourse(String title, long price) {
-        Course course = Course.builder().title(title).price(price).build();
+        Course course = Course.builder()
+                .status(CourseStatus.PUBLISHED)
+                .title(title)
+                .price(price)
+                .build();
         entityManager.persist(course);
         return course.getId();
     }

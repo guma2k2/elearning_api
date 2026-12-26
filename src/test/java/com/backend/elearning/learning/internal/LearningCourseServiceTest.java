@@ -58,8 +58,8 @@ class LearningCourseServiceTest {
 
     @Test
     void enrollsStudent_whenCourseIsFree() {
-        when(courseService.findEntityById(1L))
-                .thenReturn(Optional.of(Course.builder().id(1L).free(true).build()));
+        when(courseService.getCourseOnSale(1L))
+                .thenReturn(Course.builder().id(1L).free(true).build());
 
         learningCourseService.createLearningCourseForStudent(1L);
 
@@ -68,9 +68,8 @@ class LearningCourseServiceTest {
 
     @Test
     void rejectsEnrollment_whenCourseIsPaid() {
-        when(courseService.findEntityById(1L))
-                .thenReturn(Optional.of(
-                        Course.builder().id(1L).free(false).price(100L).build()));
+        when(courseService.getCourseOnSale(1L))
+                .thenReturn(Course.builder().id(1L).free(false).price(100L).build());
 
         assertThatThrownBy(() -> learningCourseService.createLearningCourseForStudent(1L))
                 .isInstanceOfSatisfying(

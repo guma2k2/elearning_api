@@ -7,7 +7,6 @@ import com.backend.elearning.course.model.CategoryGetVM;
 import com.backend.elearning.course.model.CategoryListGetVM;
 import com.backend.elearning.course.model.CategoryVM;
 import com.backend.elearning.course.model.CourseListGetVM;
-import com.backend.elearning.course.model.TopicVM;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
@@ -41,9 +40,6 @@ class JsonCachesTest {
         assertRoundTrip(
                 new TypeReference<CategoryGetVM>() {},
                 new CategoryGetVM(1, "IT", -1, List.of(new CategoryGetVM(2, "Web", 1, List.of()))));
-        assertRoundTrip(
-                new TypeReference<List<TopicVM>>() {},
-                List.of(new TopicVM(1, "Java", "Description", true, List.of("IT"), "", "")));
         assertRoundTrip(new TypeReference<List<CourseListGetVM>>() {}, List.of(COURSE));
         assertRoundTrip(
                 new TypeReference<PageResponse<CourseListGetVM>>() {},

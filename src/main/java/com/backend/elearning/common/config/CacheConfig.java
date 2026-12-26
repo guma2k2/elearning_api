@@ -7,13 +7,15 @@ import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.cache.interceptor.LoggingCacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.data.redis.cache.BatchStrategies;
 import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 
 /** Each module registers its own caches with a RedisCacheManagerBuilderCustomizer. */
 @Configuration
-@EnableCaching
+// Caches are cleared after the commit. Otherwise a search in between would store the old list again.
+@EnableCaching(order = Ordered.LOWEST_PRECEDENCE - 1)
 public class CacheConfig implements CachingConfigurer {
 
     private static final int SCAN_BATCH_SIZE = 100;
