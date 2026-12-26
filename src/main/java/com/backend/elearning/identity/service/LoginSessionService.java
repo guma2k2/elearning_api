@@ -11,6 +11,7 @@ import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.LoginSession;
+import com.backend.elearning.identity.model.MfaAccount;
 import com.backend.elearning.identity.model.SessionVm;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
@@ -61,6 +62,12 @@ public class LoginSessionService implements TokenSessions {
     public String openWithProvider(Student student, ClientDevice device) {
         lockUnchanged(student);
         return open(student, device);
+    }
+
+    /** Returns the token of a new session. The caller must have locked the account and accepted a code. */
+    @Transactional
+    public String openWithCode(MfaAccount account, ClientDevice device) {
+        return open(account, device);
     }
 
     /** Ends every session of the student and returns the token of a new one. The caller must have locked the student. */
@@ -160,7 +167,7 @@ public class LoginSessionService implements TokenSessions {
 
     /**
      * Makes the login wait for a change of the same account that is being saved, and fails if it changed the email or
-     * the status. A change that starts later waits for the login and then ends its session.
+     * the status or turned MFA on. A change that starts later waits for the login and then ends its session.
      */
     private AccountCredentials lockUnchanged(UserDetails account) {
         String checkedEmail = account.getUsername();
@@ -169,6 +176,9 @@ public class LoginSessionService implements TokenSessions {
                 .orElseThrow(() -> new ApplicationException(ErrorCode.AUTH_ERROR));
         if (!current.active()) {
             throw new ApplicationException(ErrorCode.ACCOUNT_DISABLED);
+        }
+        if (current.mfaConfirmedAt() != null) {
+            throw new ApplicationException(ErrorCode.AUTH_ERROR);
         }
         return current;
     }

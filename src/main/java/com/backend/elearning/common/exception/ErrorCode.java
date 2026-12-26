@@ -14,6 +14,9 @@ public enum ErrorCode {
     SESSION_NOT_FOUND("session_not_found", "This device is not logged in"),
     INVALID_EMAIL("invalid_email", "Invalid email"),
     INVALID_CODE("invalid_code", "Invalid verification code"),
+    MFA_CHALLENGE_EXPIRED("mfa_challenge_expired", "This login has expired. Please log in again"),
+    MFA_ALREADY_ENABLED("mfa_already_enabled", "Two-step login is already turned on"),
+    MFA_NOT_ENABLED("mfa_not_enabled", "Two-step login is not turned on"),
     ACCOUNT_NOT_VERIFIED(
             "account_not_verified", "Your account is registered but you have to verify account by checking email"),
     ACCOUNT_ALREADY_VERIFIED("account_already_verified", "Account is already verified"),

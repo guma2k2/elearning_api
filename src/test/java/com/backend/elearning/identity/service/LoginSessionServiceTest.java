@@ -232,8 +232,8 @@ class LoginSessionServiceTest {
         OauthClient client = mock();
         when(client.provider()).thenReturn(provider);
         when(client.fetchUser("code")).thenReturn(new OauthUserInfo(student.getEmail(), true, "A", "B", null));
-        SocialLoginService socialLoginService =
-                new SocialLoginService(List.of(client), userRepository, studentRepository, mock(), loginSessionService);
+        SocialLoginService socialLoginService = new SocialLoginService(
+                List.of(client), userRepository, studentRepository, mock(), loginSessionService, mock());
 
         String token = socialLoginService
                 .authenticate(new OutboundAuthenticationVM("code", "state", provider.name()), "state", DEVICE)

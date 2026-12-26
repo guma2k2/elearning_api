@@ -17,6 +17,7 @@ import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.UserGetDetailVm;
+import com.backend.elearning.identity.model.UserListGetVM;
 import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
@@ -72,13 +73,13 @@ public class UserControllerTest {
         int pageNum = 1;
         int pageSize = 10;
         String keyword = "test";
-        PageResponse<UserVm> pageResponse = new PageResponse<>(
+        PageResponse<UserListGetVM> pageResponse = new PageResponse<>(
                 pageNum,
                 pageSize,
                 1,
                 1L,
-                Collections.singletonList(new UserVm(
-                        1L, "test@example.com", "Doe", "John", "Male", true, "photoURL", "01/01/1990", "USER")));
+                Collections.singletonList(new UserListGetVM(
+                        1L, "test@example.com", "Doe", "John", "Male", true, "photoURL", "01/01/1990", "USER", true)));
 
         when(userService.getUsers(pageNum, pageSize, keyword)).thenReturn(pageResponse);
 
@@ -101,6 +102,7 @@ public class UserControllerTest {
                 .andExpect(jsonPath("$.data.content[0].active").value(true))
                 .andExpect(jsonPath("$.data.content[0].photo_url").value("photoURL"))
                 .andExpect(jsonPath("$.data.content[0].date_of_birth").value("01/01/1990"))
+                .andExpect(jsonPath("$.data.content[0].mfa_enabled").value(true))
                 .andExpect(jsonPath("$.data.content[0].role").value("USER"));
     }
 

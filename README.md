@@ -173,6 +173,7 @@ docker exec -i elearning-db psql -U root -d elearning < elearning_data.sql
 | Variable | Purpose |
 |---|---|
 | `JWT_SECRET` | Secret signing key for HS256 JWT tokens |
+| `MFA_ENCRYPTION_KEY` | 32 random bytes in Base64, used to encrypt authenticator app secrets. Back it up: if it is lost, nobody with MFA can log in |
 | `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | PostgreSQL login |
 | `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | SMTP login (Gmail TLS, port `587`) for OTP & password-reset emails |
 | `SPRING_CLOUDINARY_NAME`, `SPRING_CLOUDINARY_API_KEY`, `SPRING_CLOUDINARY_API_SECRET` | Cloudinary account for media uploads |

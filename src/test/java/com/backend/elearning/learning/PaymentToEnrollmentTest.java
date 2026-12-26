@@ -68,6 +68,7 @@ import org.springframework.transaction.support.TransactionOperations;
         oauth2.github.client-id=test
         oauth2.github.client-secret=test
         jwt.secret=dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQ=
+        mfa.encryption-key=dGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXktdGVzdC0=
         payment.vnPay.tmnCode=TESTTMN
         payment.vnPay.secretKey=test-secret
         """)

@@ -2,6 +2,7 @@ package com.backend.elearning.identity.model;
 
 import com.backend.elearning.common.entity.AbstractAuditEntity;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -19,7 +20,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
 
 @Entity
 @Table(name = "`user`")
@@ -28,7 +28,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 @Getter
 @Setter
 @Builder
-public class User extends AbstractAuditEntity implements UserDetails {
+public class User extends AbstractAuditEntity implements MfaAccount {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -59,6 +59,14 @@ public class User extends AbstractAuditEntity implements UserDetails {
 
     @Enumerated(EnumType.STRING)
     private ERole role;
+
+    @Embedded
+    private TotpSettings totp;
+
+    @Override
+    public AccountRef ref() {
+        return new AccountRef(AccountType.STAFF, id);
+    }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

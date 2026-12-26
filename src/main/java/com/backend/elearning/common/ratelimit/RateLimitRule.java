@@ -2,6 +2,8 @@ package com.backend.elearning.common.ratelimit;
 
 public enum RateLimitRule {
     LOGIN,
+    MFA_LOGIN,
+    MFA_SETTINGS,
     STAFF_CREDENTIALS,
     VERIFY_CODE,
     SEND_CODE,

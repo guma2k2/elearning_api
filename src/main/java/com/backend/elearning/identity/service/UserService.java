@@ -3,6 +3,7 @@ package com.backend.elearning.identity.service;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserGetDetailVm;
+import com.backend.elearning.identity.model.UserListGetVM;
 import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserProfileVM;
 import com.backend.elearning.identity.model.UserPutVm;
@@ -10,7 +11,7 @@ import com.backend.elearning.identity.model.UserVm;
 import java.util.Optional;
 
 public interface UserService {
-    PageResponse<UserVm> getUsers(int pageNum, int pageSize, String keyword);
+    PageResponse<UserListGetVM> getUsers(int pageNum, int pageSize, String keyword);
 
     UserGetDetailVm getUser(Long userId);
 

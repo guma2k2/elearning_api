@@ -47,6 +47,52 @@ sequenceDiagram
     end
 ```
 
+### Login with Google Authenticator (MFA)
+
+Students and staff can protect their login with the 6-digit codes of Google Authenticator or a compatible app. It is optional and off by default. The full rules are in [spec 007](./specs/007-totp-mfa.md).
+
+Every login (password, Google or GitHub) of an account with MFA on has two steps. No session exists before the code is accepted.
+
+```mermaid
+sequenceDiagram
+    actor Client
+    participant Login as Password / Google / GitHub login
+    participant Mfa as MfaLoginService
+    participant Totp as TotpService
+    participant Redis
+    participant DB as PostgreSQL
+
+    Client->>Login: Log in as usual
+    Login->>Login: Check the password, or the Google or GitHub account
+    Login->>Mfa: MFA is on
+    Mfa->>Redis: Save a challenge for 5 minutes
+    Mfa-->>Client: ApiResponse(mfa_required = true, challenge_id), without token and user
+
+    Client->>Mfa: POST /api/v1/auth/mfa/verify (challenge_id, code)
+    Mfa->>Redis: Find the challenge and count the attempt (5 per 15 minutes)
+    Mfa->>Totp: finishLogin
+    Totp->>DB: Lock the account and check that it has not changed since step 1
+    Totp->>Totp: Check that the code is correct and newer than the last used one
+    Totp->>Redis: Delete the challenge, so it works only once
+    Totp->>DB: Save the used code's time step and the new session
+    Totp-->>Client: ApiResponse(token, user, mfa_required = false)
+```
+
+**Settings** (logged-in accounts)
+
+1. **Status**: `GET /api/v1/mfa/totp` returns `enabled`.
+2. **Set up**: `POST /api/v1/mfa/totp/setup` with `current_password` returns a new `secret` and `otpauth_uri`. The website draws the QR code from `otpauth_uri`. Logins do not ask for a code yet.
+3. **Confirm**: `POST /api/v1/mfa/totp/confirm` with a `code` within 15 minutes turns MFA on. It ends the account's other sessions and publishes `MfaEnabledEvent`, so the owner gets an email.
+4. **Turn off**: `POST /api/v1/mfa/totp/disable` with `current_password` and `code` deletes the secret. Sessions stay.
+
+**Lost phone**: there are no recovery codes. After checking who is asking, an admin removes the MFA with `DELETE /api/v1/admin/students/{id}/mfa` or `DELETE /api/v1/admin/users/{id}/mfa`. This ends all sessions of the account. The admin lists show `mfa_enabled` for each account.
+
+**Good to know**
+
+- Secrets are stored encrypted with `MFA_ENCRYPTION_KEY`.
+- A password reset or change, an email change and a status change leave MFA on.
+- When Redis is down, accounts with MFA cannot log in. The code is never skipped.
+
 ---
 
 ## 2. Course Authoring & Admin Publishing Workflow

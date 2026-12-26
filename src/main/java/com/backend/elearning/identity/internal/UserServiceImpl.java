@@ -7,6 +7,7 @@ import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserGetDetailVm;
+import com.backend.elearning.identity.model.UserListGetVM;
 import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserProfileVM;
 import com.backend.elearning.identity.model.UserPutVm;
@@ -44,14 +45,15 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public PageResponse<UserVm> getUsers(int pageNum, int pageSize, String keyword) {
+    public PageResponse<UserListGetVM> getUsers(int pageNum, int pageSize, String keyword) {
         log.info("received pageNum: {}, pageSize: {}, keyword: {}", pageNum, pageSize, keyword);
         Sort sort = Sort.by(sortBy);
         sort.descending();
         Pageable pageable = PageRequest.of(pageNum, pageSize, sort);
         Page<User> userPage = userRepository.findAllCustom(pageable, keyword);
         List<User> users = userPage.getContent();
-        List<UserVm> userVms = users.stream().map(UserVm::fromModel).toList();
+        List<UserListGetVM> userVms =
+                users.stream().map(UserListGetVM::fromModel).toList();
         return new PageResponse<>(pageNum, pageSize, userPage.getTotalPages(), userPage.getTotalElements(), userVms);
     }
 
