@@ -1,18 +1,18 @@
 services:
-  postgres:
-    container_name: elearning-db
-    image: postgres:15
-    environment:
-      POSTGRES_USER: root
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: elearning
-    volumes:
-      - db_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-    networks:
-      - postgres
-    restart: unless-stopped
+#  postgres:
+#    container_name: elearning-db
+#    image: postgres:15
+#    environment:
+#      POSTGRES_USER: root
+#      POSTGRES_PASSWORD: password
+#      POSTGRES_DB: elearning
+#    volumes:
+#      - db_data:/var/lib/postgresql/data
+#    ports:
+#      - "5432:5432"
+#    networks:
+#      - postgres
+#    restart: unless-stopped
   redis:
     container_name: elearning-redis
     image: redis:7-alpine
@@ -37,11 +37,11 @@ services:
 #    networks:
 #      - postgres
 #    restart: unless-stopped
-networks:
-  postgres:
-    driver: bridge
-
-volumes:
-  db_data:
-
+#networks:
+#  postgres:
+#    driver: bridge
+#
+#volumes:
+#  db_data:
+#
 
