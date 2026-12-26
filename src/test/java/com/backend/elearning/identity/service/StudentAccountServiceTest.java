@@ -183,8 +183,8 @@ class StudentAccountServiceTest {
         assertThat(isAccepted(otherToken)).isTrue();
         assertThat(studentRepository.findById(other.getId()).orElseThrow().getPassword())
                 .isEqualTo(other.getPassword());
-        verify(rateLimiter).consume(RateLimitRule.LOGIN, "password-change:" + EMAIL);
-        verify(rateLimiter).reset(RateLimitRule.LOGIN, "password-change:" + EMAIL);
+        verify(rateLimiter).consume(RateLimitRule.STUDENT_PASSWORD_CHANGE, EMAIL);
+        verify(rateLimiter).reset(RateLimitRule.STUDENT_PASSWORD_CHANGE, EMAIL);
     }
 
     @Test
@@ -202,7 +202,7 @@ class StudentAccountServiceTest {
     void tooManyAttemptsAreRejectedEvenWithTheRightPassword() {
         doThrow(new ApplicationException(ErrorCode.TOO_MANY_REQUESTS, 60))
                 .when(rateLimiter)
-                .consume(RateLimitRule.LOGIN, "password-change:" + EMAIL);
+                .consume(RateLimitRule.STUDENT_PASSWORD_CHANGE, EMAIL);
 
         assertFails(
                 () -> studentAccountService.changePassword(new PasswordChangeVM(PASSWORD, NEW_PASSWORD), DEVICE),
@@ -245,7 +245,7 @@ class StudentAccountServiceTest {
         assertThat(stored().getEmail()).isEqualTo(EMAIL);
         assertThat(verificationCodeStore.find(student.getId())).isEmpty();
         assertThat(isAccepted(oldToken)).isTrue();
-        verify(rateLimiter).consume(RateLimitRule.SEND_CODE, "email-change:" + EMAIL);
+        verify(rateLimiter).consume(RateLimitRule.STUDENT_EMAIL_CHANGE_REQUEST, EMAIL);
     }
 
     @Test
@@ -257,7 +257,7 @@ class StudentAccountServiceTest {
         assertThat(stored().getEmail()).isEqualTo(NEW_EMAIL);
         assertThat(isAccepted(oldToken)).isFalse();
         assertThat(isAccepted(newToken)).isTrue();
-        verify(rateLimiter).consume(RateLimitRule.VERIFY_CODE, "email-change:" + EMAIL);
+        verify(rateLimiter).consume(RateLimitRule.STUDENT_EMAIL_CHANGE_CONFIRM, EMAIL);
     }
 
     @Test

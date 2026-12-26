@@ -87,6 +87,16 @@ rate-limit:
     send-code:
       capacity: 3
       period: 15m
+    # The student rules have the same limits as login, send-code and verify-code, but are counted separately.
+    student-password-change:
+      capacity: 10
+      period: 15m
+    student-email-change-request:
+      capacity: 3
+      period: 15m
+    student-email-change-confirm:
+      capacity: 5
+      period: 15m
     upload:
       capacity: 60
       period: 1h
