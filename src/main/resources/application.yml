@@ -62,6 +62,9 @@ spring:
     multipart:
       max-request-size: 100MB
       max-file-size: 100MB
+server:
+  # Uses the browser's address that the website forwards, but only when the request comes from a private address.
+  forward-headers-strategy: native
 management:
   health:
     # The app keeps working without Redis, so an outage must not mark it as down.
@@ -135,6 +138,11 @@ jwt:
 purchase-retry:
   interval: 1m
   max-attempts: 10
+
+# Deletes expired login sessions. The first run is soon after startup, so daily restarts cannot skip it.
+session-clean-up:
+  initial-delay: 1m
+  interval: 1d
 
 logging:
   file:

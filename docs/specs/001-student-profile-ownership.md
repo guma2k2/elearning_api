@@ -78,6 +78,7 @@ Email changes have an extra problem. Tokens identify an account by email and las
 23. A successful email or password change returns a new token, so the student stays logged in on the device that made the change. A forgot-password reset returns no token, as today.
 24. A profile update, an unconfirmed email change request or a failed change ends no logins. Neither does the password generated for the welcome email after a Google or GitHub sign-up.
 25. Student tokens issued before this feature is released stop working, so every student logs in once more. Staff tokens keep working.
+    > **Replaced by spec 005:** after the release of login sessions, staff tokens issued earlier stop working too.
 
 Errors keep the project format: HTTP 200, with the error status in `status` and the error code in `data`.
 

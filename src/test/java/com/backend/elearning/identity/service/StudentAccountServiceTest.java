@@ -19,11 +19,13 @@ import com.backend.elearning.common.security.JWTAuthenticationFilter;
 import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.identity.api.EmailChangeRequestedEvent;
 import com.backend.elearning.identity.internal.EmailChangeStore;
+import com.backend.elearning.identity.internal.LoginSessionRepository;
 import com.backend.elearning.identity.internal.StudentRepository;
 import com.backend.elearning.identity.internal.UserDetailsServiceImpl;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.internal.VerificationCodeIssuer;
 import com.backend.elearning.identity.internal.VerificationCodeStore;
+import com.backend.elearning.identity.model.ClientDevice;
 import com.backend.elearning.identity.model.EmailChangeCodes;
 import com.backend.elearning.identity.model.EmailChangeConfirmVM;
 import com.backend.elearning.identity.model.EmailChangeRequestVM;
@@ -35,6 +37,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +47,7 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -74,6 +78,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
     VerificationCodeStore.class,
     EmailChangeStore.class,
     UserDetailsServiceImpl.class,
+    LoginSessionService.class,
     JWTUtil.class
 })
 @TestPropertySource(properties = "jwt.secret=test-secret-test-secret-test-secret-test-secret")
@@ -85,6 +90,7 @@ class StudentAccountServiceTest {
     private static final String NEW_EMAIL = "new@example.com";
     private static final String PASSWORD = "secret-1";
     private static final String NEW_PASSWORD = "secret-2";
+    private static final ClientDevice DEVICE = new ClientDevice("Browser", "203.0.113.7");
 
     @MockitoBean
     private RateLimiter rateLimiter;
@@ -123,6 +129,12 @@ class StudentAccountServiceTest {
     private JWTUtil jwtUtil;
 
     @Autowired
+    private LoginSessionService loginSessionService;
+
+    @Autowired
+    private LoginSessionRepository loginSessionRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -142,7 +154,7 @@ class StudentAccountServiceTest {
     @BeforeEach
     void logIn() {
         student = saveStudent(EMAIL);
-        oldToken = jwtUtil.issueToken(student);
+        oldToken = loginSessionService.openWithPassword(student, DEVICE);
         logInAs(EMAIL);
     }
 
@@ -150,6 +162,7 @@ class StudentAccountServiceTest {
     void cleanUp() {
         executor.shutdownNow();
         SecurityContextHolder.clearContext();
+        loginSessionRepository.deleteAll();
         studentRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -157,10 +170,10 @@ class StudentAccountServiceTest {
     @Test
     void passwordChangeEndsOldLoginsAndReturnsANewToken() throws Exception {
         Student other = saveStudent("other@example.com");
-        String otherToken = jwtUtil.issueToken(other);
+        String otherToken = loginSessionService.openWithPassword(other, DEVICE);
 
         String newToken = studentAccountService
-                .changePassword(new PasswordChangeVM(PASSWORD, NEW_PASSWORD))
+                .changePassword(new PasswordChangeVM(PASSWORD, NEW_PASSWORD), DEVICE)
                 .token();
 
         assertThat(passwordEncoder.matches(NEW_PASSWORD, stored().getPassword()))
@@ -177,7 +190,7 @@ class StudentAccountServiceTest {
     @Test
     void wrongCurrentPasswordChangesNothing() throws Exception {
         assertFails(
-                () -> studentAccountService.changePassword(new PasswordChangeVM("wrong", NEW_PASSWORD)),
+                () -> studentAccountService.changePassword(new PasswordChangeVM("wrong", NEW_PASSWORD), DEVICE),
                 ErrorCode.CURRENT_PASSWORD_INCORRECT);
 
         assertThat(stored().getPassword()).isEqualTo(student.getPassword());
@@ -192,7 +205,7 @@ class StudentAccountServiceTest {
                 .consume(RateLimitRule.STUDENT_PASSWORD_CHANGE, EMAIL);
 
         assertFails(
-                () -> studentAccountService.changePassword(new PasswordChangeVM(PASSWORD, NEW_PASSWORD)),
+                () -> studentAccountService.changePassword(new PasswordChangeVM(PASSWORD, NEW_PASSWORD), DEVICE),
                 ErrorCode.TOO_MANY_REQUESTS);
 
         assertThat(stored().getPassword()).isEqualTo(student.getPassword());
@@ -213,7 +226,7 @@ class StudentAccountServiceTest {
                 studentCredentialService.generatePassword(student.getId()).value();
 
         assertThat(isAccepted(oldToken)).isTrue();
-        studentAccountService.changePassword(new PasswordChangeVM(generated, NEW_PASSWORD));
+        studentAccountService.changePassword(new PasswordChangeVM(generated, NEW_PASSWORD), DEVICE);
         assertThat(passwordEncoder.matches(NEW_PASSWORD, stored().getPassword()))
                 .isTrue();
     }
@@ -364,13 +377,12 @@ class StudentAccountServiceTest {
 
     @Test
     void sendingACodeDoesNotWriteAnExistingStudent() {
-        jdbcTemplate.update("update student set email = ?, token_version = 5", NEW_EMAIL);
+        jdbcTemplate.update("update student set email = ?", NEW_EMAIL);
 
         verificationCodeIssuer.issue(student);
 
         assertThat(verificationCodeStore.find(student.getId())).isPresent();
         assertThat(stored().getEmail()).isEqualTo(NEW_EMAIL);
-        assertThat(stored().getTokenVersion()).isEqualTo(5);
     }
 
     @Test
@@ -393,11 +405,54 @@ class StudentAccountServiceTest {
         assertThat(stored().isActive()).isFalse();
     }
 
+    /** The login checked the old password just before it was changed. */
+    @Test
+    void loginWithTheOldPasswordFails_whenThePasswordChangesAtTheSameTime() {
+        Future<?> login = new TransactionTemplate(transactionManager).execute(_ -> {
+            studentCredentialService.changePassword(EMAIL, PASSWORD, NEW_PASSWORD, DEVICE);
+            Future<?> result = executor.submit(() -> loginSessionService.openWithPassword(student, DEVICE));
+            awaitALockedQuery();
+            return result;
+        });
+
+        assertThatThrownBy(() -> login.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(ApplicationException.class);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from session where revoked_at is null", Integer.class))
+                .as("only the session returned by the password change")
+                .isEqualTo(1);
+    }
+
+    /** The login is saved first, so the password change has to end it. */
+    @Test
+    void passwordChangeEndsALoginSavedAtTheSameTime() throws Exception {
+        AtomicReference<String> loginToken = new AtomicReference<>();
+        Future<?> change = new TransactionTemplate(transactionManager).execute(_ -> {
+            loginToken.set(loginSessionService.openWithPassword(student, DEVICE));
+            Future<?> result = executor.submit(
+                    () -> studentCredentialService.changePassword(EMAIL, PASSWORD, NEW_PASSWORD, DEVICE));
+            awaitALockedQuery();
+            return result;
+        });
+
+        change.get(10, TimeUnit.SECONDS);
+        assertThat(isAccepted(loginToken.get())).isFalse();
+    }
+
+    @Test
+    void failedSessionChangeKeepsTheOldPasswordAndSessions() throws Exception {
+        ClientDevice invalid = new ClientDevice("Browser", null);
+
+        assertThatThrownBy(() -> studentCredentialService.changePassword(EMAIL, PASSWORD, NEW_PASSWORD, invalid))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThat(stored().getPassword()).isEqualTo(student.getPassword());
+        assertThat(isAccepted(oldToken)).isTrue();
+    }
+
     @Test
     void changingThePasswordKeepsAnEmailSavedAtTheSameTime() {
         Future<?> change = runDuring(
                 "update student set email = '" + NEW_EMAIL + "' where id = " + student.getId(),
-                () -> studentCredentialService.changePassword(EMAIL, PASSWORD, NEW_PASSWORD));
+                () -> studentCredentialService.changePassword(EMAIL, PASSWORD, NEW_PASSWORD, DEVICE));
 
         assertThatThrownBy(() -> change.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(ApplicationException.class);
         assertThat(stored().getEmail()).isEqualTo(NEW_EMAIL);
@@ -407,25 +462,22 @@ class StudentAccountServiceTest {
     @Test
     void generatingAPasswordKeepsAnEmailSavedAtTheSameTime() throws Exception {
         runDuring(
-                        "update student set email = '" + NEW_EMAIL + "', token_version = 5 where id = "
-                                + student.getId(),
+                        "update student set email = '" + NEW_EMAIL + "' where id = " + student.getId(),
                         () -> studentCredentialService.generatePassword(student.getId()))
                 .get(10, TimeUnit.SECONDS);
 
         assertThat(stored().getEmail()).isEqualTo(NEW_EMAIL);
-        assertThat(stored().getTokenVersion()).isEqualTo(5);
     }
 
     private void assertKeepsOverlappingChange(Runnable action) throws Exception {
         runDuring(
-                        "update student set email = '" + NEW_EMAIL
-                                + "', password = 'changed', token_version = 5 where id = " + student.getId(),
+                        "update student set email = '" + NEW_EMAIL + "', password = 'changed' where id = "
+                                + student.getId(),
                         action)
                 .get(10, TimeUnit.SECONDS);
 
         assertThat(stored().getEmail()).isEqualTo(NEW_EMAIL);
         assertThat(stored().getPassword()).isEqualTo("changed");
-        assertThat(stored().getTokenVersion()).isEqualTo(5);
     }
 
     /** Starts the action while the other change is written but not committed yet. */
@@ -433,13 +485,16 @@ class StudentAccountServiceTest {
         return new TransactionTemplate(transactionManager).execute(_ -> {
             jdbcTemplate.update(otherChange);
             Future<?> result = executor.submit(action);
-            await().atMost(Duration.ofSeconds(10))
-                    .until(() -> jdbcTemplate.queryForObject(
-                                    "select count(*) from pg_stat_activity where wait_event_type = 'Lock'",
-                                    Integer.class)
-                            == 1);
+            awaitALockedQuery();
             return result;
         });
+    }
+
+    private void awaitALockedQuery() {
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> jdbcTemplate.queryForObject(
+                                "select count(*) from pg_stat_activity where wait_event_type = 'Lock'", Integer.class)
+                        == 1);
     }
 
     private void requestEmailChange(String newEmail) {
@@ -452,8 +507,11 @@ class StudentAccountServiceTest {
 
     private String confirm(EmailChangeCodes codes) {
         return studentAccountService
-                .confirmEmailChange(new EmailChangeConfirmVM(
-                        codes.currentAddress().value(), codes.newAddress().value()))
+                .confirmEmailChange(
+                        new EmailChangeConfirmVM(
+                                codes.currentAddress().value(),
+                                codes.newAddress().value()),
+                        DEVICE)
                 .token();
     }
 
@@ -464,7 +522,7 @@ class StudentAccountServiceTest {
     private void assertConfirmFails(String currentEmailCode, String newEmailCode, ErrorCode expected) {
         assertFails(
                 () -> studentAccountService.confirmEmailChange(
-                        new EmailChangeConfirmVM(currentEmailCode, newEmailCode)),
+                        new EmailChangeConfirmVM(currentEmailCode, newEmailCode), DEVICE),
                 expected);
     }
 
@@ -479,7 +537,7 @@ class StudentAccountServiceTest {
         SecurityContextHolder.clearContext();
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer " + token);
-        new JWTAuthenticationFilter(jwtUtil, userDetailsService, handlerExceptionResolver)
+        new JWTAuthenticationFilter(jwtUtil, userDetailsService, loginSessionService, handlerExceptionResolver)
                 .doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
         boolean accepted = SecurityContextHolder.getContext().getAuthentication() != null;
         logInAs(EMAIL);

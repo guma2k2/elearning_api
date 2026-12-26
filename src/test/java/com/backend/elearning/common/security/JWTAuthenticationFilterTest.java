@@ -11,9 +11,13 @@ import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.identity.model.User;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +25,6 @@ import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -29,16 +32,21 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 class JWTAuthenticationFilterTest {
 
     private static final String EMAIL = "someone@example.com";
+    private static final String SECRET = "test-secret-test-secret-test-secret-test-secret";
+    private static final UUID SESSION_ID = UUID.randomUUID();
 
     private final JWTUtil jwtUtil = new JWTUtil();
     private final UserDetailsService userDetailsService = mock();
+    private final TokenSessions tokenSessions = mock();
     private final HandlerExceptionResolver exceptionResolver = mock();
     private final JWTAuthenticationFilter filter =
-            new JWTAuthenticationFilter(jwtUtil, userDetailsService, exceptionResolver);
+            new JWTAuthenticationFilter(jwtUtil, userDetailsService, tokenSessions, exceptionResolver);
+    private final Student account =
+            Student.builder().id(1L).email(EMAIL).active(true).build();
 
     @BeforeEach
     void setSecret() {
-        ReflectionTestUtils.setField(jwtUtil, "SECRET_KEY", "test-secret-test-secret-test-secret-test-secret");
+        ReflectionTestUtils.setField(jwtUtil, "SECRET_KEY", SECRET);
     }
 
     @AfterEach
@@ -47,62 +55,60 @@ class JWTAuthenticationFilterTest {
     }
 
     @Test
-    void acceptsACurrentStudentToken() throws Exception {
-        Student student = student(1L);
+    void acceptsATokenOfAnActiveSessionAndRemembersTheSession() throws Exception {
+        when(tokenSessions.use(SESSION_ID, account)).thenReturn(true);
 
-        send(jwtUtil.issueToken(student), student);
-
-        assertAccepted();
-    }
-
-    @Test
-    void rejectsAStudentTokenIssuedBeforeLoginsWereEnded() throws Exception {
-        Student student = student(1L);
-        String oldToken = jwtUtil.issueToken(student);
-        student.endLogins();
-
-        send(oldToken, student);
-
-        assertRejected();
-    }
-
-    @Test
-    void rejectsAnOldTokenOfAnotherStudentWithTheSameEmail() throws Exception {
-        send(jwtUtil.issueToken(student(1L)), student(2L));
-
-        assertRejected();
-    }
-
-    @Test
-    void rejectsAStudentTokenIssuedBeforeStampsExisted() throws Exception {
-        send(jwtUtil.issueToken(EMAIL, ERole.ROLE_STUDENT.name()), student(1L));
-
-        assertRejected();
-    }
-
-    @Test
-    void rejectsAStudentTokenForAStaffAccountWithTheSameEmail() throws Exception {
-        send(jwtUtil.issueToken(student(1L)), staff());
-
-        assertRejected();
-    }
-
-    @Test
-    void acceptsAStaffTokenWithoutAStamp() throws Exception {
-        send(jwtUtil.issueToken(EMAIL, ERole.ROLE_ADMIN.name()), staff());
+        send(token(Instant.now().plusSeconds(60)));
 
         assertAccepted();
+        assertThat(SecurityUtils.currentSessionId()).isEqualTo(SESSION_ID);
     }
 
-    private Student student(Long id) {
-        return Student.builder().id(id).email(EMAIL).active(true).build();
+    /** Ended, expired, unknown, or of another account. */
+    @Test
+    void rejectsATokenWithoutAnActiveSessionOfTheAccount() throws Exception {
+        when(tokenSessions.use(SESSION_ID, account)).thenReturn(false);
+
+        send(token(Instant.now().plusSeconds(60)));
+
+        assertRejected();
     }
 
-    private User staff() {
-        return User.builder().email(EMAIL).role(ERole.ROLE_ADMIN).active(true).build();
+    @Test
+    void rejectsATokenIssuedBeforeSessionsExisted() throws Exception {
+        send(Jwts.builder()
+                .subject(EMAIL)
+                .expiration(Date.from(Instant.now().plusSeconds(60)))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact());
+
+        assertRejected();
+        verifyNoInteractions(tokenSessions);
     }
 
-    private void send(String token, UserDetails account) throws Exception {
+    @Test
+    void rejectsAnExpiredToken() throws Exception {
+        send(token(Instant.now().minusSeconds(60)));
+
+        assertRejected();
+        verifyNoInteractions(tokenSessions);
+    }
+
+    @Test
+    void rejectsADeactivatedAccount() throws Exception {
+        account.setActive(false);
+
+        send(token(Instant.now().plusSeconds(60)));
+
+        assertRejected();
+        verifyNoInteractions(tokenSessions);
+    }
+
+    private String token(Instant expiresAt) {
+        return jwtUtil.issueToken(account, SESSION_ID, expiresAt);
+    }
+
+    private void send(String token) throws Exception {
         when(userDetailsService.loadUserByUsername(EMAIL)).thenReturn(account);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer " + token);

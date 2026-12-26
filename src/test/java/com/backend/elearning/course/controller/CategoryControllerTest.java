@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.common.security.TokenSessions;
 import com.backend.elearning.course.model.CategoryPostVM;
 import com.backend.elearning.course.model.CategoryVM;
 import com.backend.elearning.course.service.CategoryService;
@@ -40,6 +41,9 @@ public class CategoryControllerTest {
 
     @MockitoBean
     private UserDetailsService userDetailsService;
+
+    @MockitoBean
+    private TokenSessions tokenSessions;
 
     @Autowired
     private MockMvc mockMvc;

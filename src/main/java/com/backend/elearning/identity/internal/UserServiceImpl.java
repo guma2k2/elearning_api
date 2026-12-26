@@ -11,10 +11,12 @@ import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserProfileVM;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.LoginSessionService;
 import com.backend.elearning.identity.service.UserService;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -31,11 +33,14 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final LoginSessionService loginSessionService;
     private static final String sortBy = "updatedAt";
 
-    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserServiceImpl(
+            UserRepository userRepository, PasswordEncoder passwordEncoder, LoginSessionService loginSessionService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.loginSessionService = loginSessionService;
     }
 
     @Override
@@ -97,12 +102,14 @@ public class UserServiceImpl implements UserService {
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPutVm.email());
         }
         User user = userRepository
-                .findById(userId)
+                .findByIdForUpdate(userId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
         boolean admin = SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name());
-        if (!admin && !user.getEmail().equals(SecurityUtils.currentUserEmail())) {
+        boolean ownAccount = SecurityUtils.currentUserEmail().equals(user.getEmail());
+        if (!admin && !ownAccount) {
             throw new ApplicationException(ErrorCode.UNAUTHORIZED);
         }
+        boolean emailChanged = !Objects.equals(user.getEmail(), userPutVm.email());
         user.setEmail(userPutVm.email());
         user.setFirstName(userPutVm.firstName());
         user.setLastName(userPutVm.lastName());
@@ -116,10 +123,15 @@ public class UserServiceImpl implements UserService {
                 .filter(photo -> !photo.isEmpty() && !photo.isBlank())
                 .ifPresent(user::setPhoto);
 
-        Optional.ofNullable(userPutVm.password())
-                .filter(pass -> !pass.isEmpty() && !pass.isBlank())
-                .ifPresent(pass -> user.setPassword(passwordEncoder.encode(pass)));
+        Optional<String> newPassword =
+                Optional.ofNullable(userPutVm.password()).filter(pass -> !pass.isEmpty() && !pass.isBlank());
+        newPassword.ifPresent(pass -> user.setPassword(passwordEncoder.encode(pass)));
         userRepository.save(user);
+        if (emailChanged || !user.isActive() || (newPassword.isPresent() && !ownAccount)) {
+            loginSessionService.endAllOfStaff(userId);
+        } else if (newPassword.isPresent()) {
+            loginSessionService.endOthersOfStaff(userId, SecurityUtils.currentSessionId());
+        }
         return UserVm.fromModel(user);
     }
 
@@ -163,6 +175,9 @@ public class UserServiceImpl implements UserService {
     public void updateStatus(boolean status, Long userId) {
         log.info("received status: {}, userId: {}", status, userId);
         userRepository.updateStatusUser(status, userId);
+        if (!status) {
+            loginSessionService.endAllOfStaff(userId);
+        }
     }
 
     @Override

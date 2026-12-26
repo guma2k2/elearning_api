@@ -7,10 +7,12 @@ import static org.awaitility.Awaitility.await;
 import com.backend.elearning.TestConfig;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentPutVM;
 import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.LoginSessionService;
 import com.backend.elearning.identity.service.StudentService;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
@@ -26,13 +28,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @DataJpaTest
-@Import({TestConfig.class, StudentServiceImpl.class})
+@Import({TestConfig.class, StudentServiceImpl.class, LoginSessionService.class, JWTUtil.class})
+@TestPropertySource(properties = "jwt.secret=test-secret-test-secret-test-secret-test-secret")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class StudentProfileConcurrencyTest {
 

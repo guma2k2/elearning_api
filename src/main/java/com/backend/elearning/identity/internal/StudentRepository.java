@@ -26,6 +26,9 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("select s from Student s where s.email = :email")
     Optional<Student> findByEmailForUpdate(@Param("email") String email);
 
+    @Query("select s.email, s.password, s.active from Student s where s.id = :id")
+    Optional<AccountCredentials> findCredentials(@Param("id") Long id);
+
     // Writes only its own columns, so it cannot undo an email or password change saved at the same time.
     // Does nothing to a verified account, so a code cannot undo a deactivation by an admin.
     @Modifying

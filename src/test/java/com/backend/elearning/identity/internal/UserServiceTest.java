@@ -17,6 +17,7 @@ import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.LoginSessionService;
 import com.backend.elearning.identity.service.UserService;
 import java.time.LocalDate;
 import java.util.List;
@@ -42,11 +43,14 @@ public class UserServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private LoginSessionService loginSessionService;
+
     private UserService userService;
 
     @BeforeEach
     void beforeEach() {
-        userService = new UserServiceImpl(userRepository, passwordEncoder);
+        userService = new UserServiceImpl(userRepository, passwordEncoder, loginSessionService);
         authenticateAs("admin@example.com", ERole.ROLE_ADMIN);
     }
 
@@ -69,7 +73,7 @@ public class UserServiceTest {
     @Test
     void update_shouldKeepRoleAndActive_whenInstructorUpdatesOwnProfile() {
         User instructor = instructor();
-        when(userRepository.findById(2L)).thenReturn(Optional.of(instructor));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(instructor));
         authenticateAs(instructor.getEmail(), ERole.ROLE_INSTRUCTOR);
 
         userService.update(escalatingRequest(), 2L);
@@ -81,7 +85,7 @@ public class UserServiceTest {
 
     @Test
     void update_shouldBeRejected_whenInstructorUpdatesAnotherUser() {
-        when(userRepository.findById(2L)).thenReturn(Optional.of(instructor()));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(instructor()));
         authenticateAs("other@example.com", ERole.ROLE_INSTRUCTOR);
 
         ApplicationException ex =
@@ -239,7 +243,7 @@ public class UserServiceTest {
                 ERole.ROLE_STUDENT);
         Long userId = 999L;
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
-        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.empty());
 
         assertThrows(ApplicationException.class, () -> userService.update(userPutVm, userId));
     }
@@ -262,7 +266,7 @@ public class UserServiceTest {
         Long userId = 1L;
         User user = new User();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
 
         userService.update(userPutVm, userId);
 
@@ -293,7 +297,7 @@ public class UserServiceTest {
         Long userId = 1L;
         User user = new User();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
         when(passwordEncoder.encode(userPutVm.password())).thenReturn("encodedPassword");
 
         userService.update(userPutVm, userId);
@@ -320,7 +324,7 @@ public class UserServiceTest {
         Long userId = 1L;
         User user = new User();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
 
         userService.update(userPutVm, userId);
 
