@@ -4,7 +4,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.setting.SettingGroup;
+import com.backend.elearning.common.setting.SettingStore;
+import com.backend.elearning.identity.model.AccountLockout;
 import java.util.concurrent.Callable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -12,6 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
@@ -30,6 +35,12 @@ class StudentAccountLimitTest extends CourseApiTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private SettingStore settingStore;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     private String student;
 
     @BeforeEach
@@ -42,9 +53,17 @@ class StudentAccountLimitTest extends CourseApiTest {
         });
     }
 
+    /** Other test classes use the same database. */
+    @AfterEach
+    void deleteSettings() {
+        jdbcTemplate.update("delete from setting");
+    }
+
+    /** The login limit applies only while the lockout is off. */
     @ParameterizedTest
     @ValueSource(strings = {"", "password-change:"})
     void loginsDoNotCountAsPasswordChanges(String prefix) throws Exception {
+        settingStore.save(SettingGroup.ACCOUNT_LOCKOUT, new AccountLockout(false, 10, 15, 15), 1L);
         String login = """
                 {"email": "%s", "password": "wrong"}""".formatted(prefix + student);
         expectLimit(PASSWORD_ATTEMPTS, ErrorCode.AUTH_ERROR, () -> send(post("/api/v1/auth/login"), login));
