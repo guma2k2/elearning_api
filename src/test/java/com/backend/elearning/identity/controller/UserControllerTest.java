@@ -20,6 +20,7 @@ import com.backend.elearning.identity.model.UserGetDetailVm;
 import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.StaffAccountService;
 import com.backend.elearning.identity.service.UserService;
 import java.util.Collections;
 import org.junit.jupiter.api.Test;
@@ -55,6 +56,9 @@ public class UserControllerTest {
 
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private StaffAccountService staffAccountService;
 
     @Autowired
     private ObjectMapper objectMapper;

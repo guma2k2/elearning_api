@@ -98,19 +98,27 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserVm update(UserPutVm userPutVm, Long userId) {
         log.info("received userId: {}", userId);
-        if (userRepository.countByExistedEmail(userPutVm.email(), userId) > 0) {
-            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPutVm.email());
-        }
         User user = userRepository
                 .findByIdForUpdate(userId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
         boolean admin = SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name());
-        boolean ownAccount = SecurityUtils.currentUserEmail().equals(user.getEmail());
+        // Not decided by email, which may have changed while this request waited for the lock.
+        boolean ownAccount = userId.equals(CurrentStaff.id());
         if (!admin && !ownAccount) {
             throw new ApplicationException(ErrorCode.UNAUTHORIZED);
         }
-        boolean emailChanged = !Objects.equals(user.getEmail(), userPutVm.email());
-        user.setEmail(userPutVm.email());
+        String email = ownAccount && userPutVm.email() == null ? user.getEmail() : userPutVm.email();
+        boolean emailChanged = !Objects.equals(user.getEmail(), email);
+        Optional<String> newPassword =
+                Optional.ofNullable(userPutVm.password()).filter(pass -> !pass.isEmpty() && !pass.isBlank());
+        // Staff change their own password and email through StaffAccountService, which asks for the current password.
+        if (ownAccount && (emailChanged || newPassword.isPresent())) {
+            throw new ApplicationException(ErrorCode.BAD_REQUEST);
+        }
+        if (userRepository.countByExistedEmail(email, userId) > 0) {
+            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, email);
+        }
+        user.setEmail(email);
         user.setFirstName(userPutVm.firstName());
         user.setLastName(userPutVm.lastName());
         user.setGender(userPutVm.gender());
@@ -123,14 +131,10 @@ public class UserServiceImpl implements UserService {
                 .filter(photo -> !photo.isEmpty() && !photo.isBlank())
                 .ifPresent(user::setPhoto);
 
-        Optional<String> newPassword =
-                Optional.ofNullable(userPutVm.password()).filter(pass -> !pass.isEmpty() && !pass.isBlank());
         newPassword.ifPresent(pass -> user.setPassword(passwordEncoder.encode(pass)));
         userRepository.save(user);
-        if (emailChanged || !user.isActive() || (newPassword.isPresent() && !ownAccount)) {
+        if (emailChanged || newPassword.isPresent() || !user.isActive()) {
             loginSessionService.endAllOfStaff(userId);
-        } else if (newPassword.isPresent()) {
-            loginSessionService.endOthersOfStaff(userId, SecurityUtils.currentSessionId());
         }
         return UserVm.fromModel(user);
     }

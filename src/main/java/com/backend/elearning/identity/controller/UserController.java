@@ -3,10 +3,13 @@ package com.backend.elearning.identity.controller;
 import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.identity.model.PasswordChangeVM;
+import com.backend.elearning.identity.model.StaffEmailChangeVM;
 import com.backend.elearning.identity.model.UserGetDetailVm;
 import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
+import com.backend.elearning.identity.service.StaffAccountService;
 import com.backend.elearning.identity.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -28,9 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
+    private final StaffAccountService staffAccountService;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, StaffAccountService staffAccountService) {
         this.userService = userService;
+        this.staffAccountService = staffAccountService;
     }
 
     @GetMapping("/admin/users/{id}")
@@ -73,6 +78,26 @@ public class UserController {
             @Valid @RequestBody UserPutVm userPostVm, @PathVariable("id") Long id) {
         UserVm userVm = userService.update(userPostVm, id);
         return ResponseEntity.ok(ApiResponse.success(userVm));
+    }
+
+    @PutMapping("/admin/users/password")
+    @Operation(
+            method = "PUT",
+            summary = "Change the password of the logged-in staff user",
+            description = "Send a request via API with the current password to change your own password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(@Valid @RequestBody PasswordChangeVM request) {
+        staffAccountService.changePassword(request);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    }
+
+    @PutMapping("/admin/users/email")
+    @Operation(
+            method = "PUT",
+            summary = "Change the email of the logged-in staff user",
+            description = "Send a request via API with the current password to change your own email")
+    public ResponseEntity<ApiResponse<Void>> changeEmail(@Valid @RequestBody StaffEmailChangeVM request) {
+        staffAccountService.changeEmail(request);
+        return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }
 
     @DeleteMapping("/admin/users/{id}")

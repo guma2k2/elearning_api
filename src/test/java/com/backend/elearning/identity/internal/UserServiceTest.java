@@ -51,7 +51,7 @@ public class UserServiceTest {
     @BeforeEach
     void beforeEach() {
         userService = new UserServiceImpl(userRepository, passwordEncoder, loginSessionService);
-        authenticateAs("admin@example.com", ERole.ROLE_ADMIN);
+        authenticateAs(9L, ERole.ROLE_ADMIN);
     }
 
     @AfterEach
@@ -59,8 +59,10 @@ public class UserServiceTest {
         SecurityContextHolder.clearContext();
     }
 
-    private static void authenticateAs(String email, ERole role) {
-        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(email, null, role.name()));
+    private static void authenticateAs(Long userId, ERole role) {
+        User account = User.builder().id(userId).role(role).build();
+        SecurityContextHolder.getContext()
+                .setAuthentication(new TestingAuthenticationToken(account, null, role.name()));
     }
 
     @Test
@@ -74,7 +76,7 @@ public class UserServiceTest {
     void update_shouldKeepRoleAndActive_whenInstructorUpdatesOwnProfile() {
         User instructor = instructor();
         when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(instructor));
-        authenticateAs(instructor.getEmail(), ERole.ROLE_INSTRUCTOR);
+        authenticateAs(2L, ERole.ROLE_INSTRUCTOR);
 
         userService.update(escalatingRequest(), 2L);
 
@@ -86,7 +88,7 @@ public class UserServiceTest {
     @Test
     void update_shouldBeRejected_whenInstructorUpdatesAnotherUser() {
         when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(instructor()));
-        authenticateAs("other@example.com", ERole.ROLE_INSTRUCTOR);
+        authenticateAs(3L, ERole.ROLE_INSTRUCTOR);
 
         ApplicationException ex =
                 assertThrows(ApplicationException.class, () -> userService.update(escalatingRequest(), 2L));
@@ -221,6 +223,7 @@ public class UserServiceTest {
                 1990,
                 ERole.ROLE_STUDENT);
         Long userId = 1L;
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(new User()));
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(1L);
 
         assertThrows(ApplicationException.class, () -> userService.update(userPutVm, userId));
@@ -242,7 +245,6 @@ public class UserServiceTest {
                 1990,
                 ERole.ROLE_STUDENT);
         Long userId = 999L;
-        when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.empty());
 
         assertThrows(ApplicationException.class, () -> userService.update(userPutVm, userId));
