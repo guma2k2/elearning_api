@@ -1,6 +1,6 @@
 # API Reference
 
-Complete catalog of all **26 controllers** (**112 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
+Complete catalog of all **27 controllers** (**115 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
 
 - All JSON responses follow the `ApiResponse<T>` envelope and global `snake_case` naming described in [README.md](../README.md).
 - Interactive OpenAPI UI is served at `/swagger-ui.html` (spec at `/v3/api-docs`).
@@ -89,6 +89,7 @@ Complete catalog of all **26 controllers** (**112 REST endpoints**, including 3 
 | `POST` | `/api/v1/admin/lectures` | Instructor / Admin | Create lecture |
 | `PUT` | `/api/v1/admin/lectures/{id}` | Instructor / Admin | Update lecture |
 | `DELETE` | `/api/v1/admin/lectures/{id}` | Instructor / Admin | Delete lecture, keeping the students' data (fails for the last video of a course on sale) |
+| `GET` | `/api/v1/lectures/{id}/video` | Enrolled student / Course owner / Admin | Get a link for watching the video, valid for 4 hours |
 
 ### `QuizController` & `QuestionController` — `/api/v1`
 | Method | Path | Access | Description |
@@ -252,11 +253,17 @@ Complete catalog of all **26 controllers** (**112 REST endpoints**, including 3 
 ### `MediaController` — `/api/v1/medias`
 | Method | Path | Response Type | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/medias` | `ApiResponse<Media>` | Upload file (returns `duration` for videos) |
-| `PUT` | `/api/v1/medias/{id}` | `ApiResponse<Media>` | Replace existing media asset |
-| `GET` | `/api/v1/medias/{id}` | `ApiResponse<String>` | Get Cloudinary delivery URL |
+| `POST` | `/api/v1/medias` | `ApiResponse<Media>` | Upload an image or a file (students: images only) |
+| `POST` | `/api/v1/medias/presigned-upload` | `ApiResponse<PresignedUploadVM>` | Get a link for uploading an image or a file straight to S3 |
+| `GET` | `/api/v1/medias/{id}` | `ApiResponse<String>` | Get the public URL |
 | `DELETE` | `/api/v1/medias/{id}` | `ApiResponse<Void>` | Delete media asset |
-| `GET` | `/api/v1/medias/download` | `byte[]` (`octet-stream`) | Stream binary download by `fileUrl` & `fileName` |
+| `GET` | `/api/v1/medias/download` | `byte[]` (`octet-stream`) | Stream binary download by `fileUrl` & `fileName` (images and files only) |
+
+### `VideoController` — `/api/v1/admin/videos` (Instructor / Admin)
+| Method | Path | Response Type | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/admin/videos` | `ApiResponse<VideoUploadVM>` | Get a link for uploading a lecture video straight to S3 |
+| `POST` | `/api/v1/admin/videos/{id}/complete` | `ApiResponse<VideoVM>` | Report a finished upload, so that a lecture can use the video |
 
 ---
 

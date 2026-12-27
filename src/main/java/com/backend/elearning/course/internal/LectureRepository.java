@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,11 +15,28 @@ import org.springframework.stereotype.Repository;
 public interface LectureRepository extends JpaRepository<Lecture, Long> {
 
     @Query("""
-            select l.videoId
+            select count(l)
             from Lecture l
-            where l.section.course.id = :courseId and l.videoId is not null and l.deletedAt is null
+            where l.section.course.id = :courseId and l.video is not null and l.deletedAt is null
             """)
-    List<String> findVideoIdsByCourseId(@Param("courseId") Long courseId);
+    long countWithVideo(@Param("courseId") Long courseId);
+
+    @Query("select l.video.id from Lecture l where l.video is not null and l.deletedAt is null")
+    Set<UUID> findVideoIds();
+
+    @Query("select count(l) > 0 from Lecture l where l.video.id = :videoId and l.deletedAt is null")
+    boolean existsVisibleWithVideo(@Param("videoId") UUID videoId);
+
+    /** With its course and the owner of the course, for checking access. */
+    @Query("""
+            select l
+            from Lecture l
+            join fetch l.section s
+            join fetch s.course c
+            join fetch c.user
+            where l.id = :id and l.deletedAt is null
+            """)
+    Optional<Lecture> findByIdWithCourse(@Param("id") Long id);
 
     @Query("select l.id from Lecture l where l.section.course.id = :courseId and l.deletedAt is null")
     Set<Long> findIdsByCourseId(@Param("courseId") Long courseId);

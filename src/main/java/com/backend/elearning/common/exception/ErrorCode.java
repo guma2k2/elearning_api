@@ -63,6 +63,7 @@ public enum ErrorCode {
     SECTION_HAS_ITEMS("section_has_items", "Section %s has lectures or quizzes and cannot be deleted"),
     SECTION_IN_USE("section_in_use", "Section cannot be deleted"),
     LECTURE_NOT_FOUND("lecture_not_found", "Lecture %s not found"),
+    LECTURE_HAS_NO_VIDEO("lecture_has_no_video", "Lecture %s has no video"),
     LECTURE_SECTION_MISMATCH("lecture_section_mismatch", "Section %s does not match"),
     QUIZ_NOT_FOUND("quiz_not_found", "Quiz %s not found"),
     QUESTION_NOT_FOUND("question_not_found", "Question %s not found"),
@@ -106,8 +107,8 @@ public enum ErrorCode {
     MEDIA_UPLOAD_FAILED("media_upload_failed", "Media operation failed: %s"),
     MEDIA_TYPE_NOT_ALLOWED("media_type_not_allowed", "File type %s is not allowed"),
     MEDIA_URL_NOT_ALLOWED("media_url_not_allowed", "This file address is not allowed"),
-    PRESIGNED_UPLOAD_NOT_SUPPORTED(
-            "presigned_upload_not_supported", "Direct upload is not available with the current storage"),
+    VIDEO_NOT_FOUND("video_not_found", "Video %s not found"),
+    VIDEO_NOT_UPLOADED("video_not_uploaded", "Video %s is not uploaded yet"),
     MAIL_SEND_FAILED("mail_send_failed", "Failed to send email: %s"),
     EXPORT_FAILED("export_failed", "Failed to export data: %s"),
     INVALID_MONTH("invalid_month", "Month must be between 1 and 12"),

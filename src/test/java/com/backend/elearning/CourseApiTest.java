@@ -21,6 +21,7 @@ import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.learning.model.LearningCourse;
+import com.backend.elearning.media.model.Video;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
@@ -28,6 +29,7 @@ import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewStatus;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -69,10 +71,11 @@ import org.springframework.transaction.support.TransactionOperations;
         spring.mail.host=localhost
         spring.mail.username=test
         spring.mail.password=test
-        spring.cloudinary.name=test
-        spring.cloudinary.api.key=test
-        spring.cloudinary.api.secret=test
-        media.storage=cloudinary
+        media.s3.region=ap-southeast-1
+        media.s3.bucket=test-bucket
+        media.s3.public-base-url=https://cdn.example.com
+        media.cloudfront.key-pair-id=placeholder
+        media.cloudfront.private-key=placeholder
         oauth2.google.client-id=test
         oauth2.google.client-secret=test
         oauth2.github.client-id=test
@@ -90,6 +93,7 @@ import org.springframework.transaction.support.TransactionOperations;
         purchase-retry.interval=1h
         order-expiry.interval=1h
         payment-reconciliation.interval=1h
+        unused-video-removal.initial-delay=1h
         """)
 abstract class CourseApiTest {
 
@@ -115,6 +119,10 @@ abstract class CourseApiTest {
     protected Long sectionId;
     protected Long lectureId;
     protected Long quizId;
+
+    /** Uploaded by the owner of the course. */
+    protected UUID videoId;
+
     protected Long questionId;
 
     @BeforeEach
@@ -149,10 +157,12 @@ abstract class CourseApiTest {
                     .course(course)
                     .build();
             entityManager.persist(section);
+            Video video = video(instructor);
+            entityManager.persist(video);
             Lecture lecture = Lecture.builder()
                     .title("First lecture")
                     .number(1.1f)
-                    .videoId("secret-video")
+                    .video(video)
                     .lectureDetails("secret-details")
                     .duration(125)
                     .section(section)
@@ -186,6 +196,7 @@ abstract class CourseApiTest {
             sectionId = section.getId();
             lectureId = lecture.getId();
             quizId = quiz.getId();
+            videoId = video.getId();
             questionId = question.getId();
         });
     }
@@ -309,6 +320,22 @@ abstract class CourseApiTest {
         }
     }
 
+    /** Saves an uploaded video that is in no lecture yet. */
+    protected UUID saveVideo(String uploader) {
+        return transaction.execute(_ -> {
+            Video video = video(findStaff(uploader));
+            entityManager.persist(video);
+            return video.getId();
+        });
+    }
+
+    protected User findStaff(String email) {
+        return entityManager
+                .createQuery("select u from User u where u.email = :email", User.class)
+                .setParameter("email", email)
+                .getSingleResult();
+    }
+
     protected Student findStudent(String email) {
         return entityManager
                 .createQuery("select s from Student s where s.email = :email", Student.class)
@@ -343,6 +370,22 @@ abstract class CourseApiTest {
                 .active(true)
                 .role(ERole.ROLE_INSTRUCTOR)
                 .build();
+    }
+
+    private static Video video(User uploader) {
+        return Video.builder()
+                .id(UUID.randomUUID())
+                .uploadedBy(uploader)
+                .fileName("lecture.mp4")
+                .contentType("video/mp4")
+                .sizeBytes(1000)
+                .uploadedAt(LocalDateTime.of(2026, 1, 1, 0, 0))
+                .build();
+    }
+
+    /** With the saved account, which videos need, because they belong to its id. */
+    protected RequestPostProcessor asStaff(String email) {
+        return user(findStaff(email));
     }
 
     protected static RequestPostProcessor as(String email, String role) {

@@ -11,9 +11,12 @@ import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
 import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.media.service.VideoService;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,11 +40,18 @@ public class LectureServiceTest {
     @Mock
     private CourseEdits courseEdits;
 
+    @Mock
+    private VideoService videoService;
+
+    @Mock
+    private EnrollmentLookup enrollmentLookup;
+
     private LectureService lectureService;
 
     @BeforeEach
     void beforeEach() {
-        lectureService = new LectureServiceImpl(lectureRepository, sectionRepository, courseEdits);
+        lectureService = new LectureServiceImpl(
+                lectureRepository, sectionRepository, courseEdits, videoService, enrollmentLookup);
         SecurityContextHolder.setContext(
                 new SecurityContextImpl(new TestingAuthenticationToken("admin", null, ERole.ROLE_ADMIN.name())));
     }
@@ -55,7 +65,7 @@ public class LectureServiceTest {
     void shouldThrowNotFoundException_whenSectionNotFound() {
         // Given: A LecturePostVM with a sectionId that does not exist in the repository.
         LecturePostVM lecturePostVM =
-                new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "VideoId", 999L);
+                new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, UUID.randomUUID(), 999L);
         when(sectionRepository.findCourseId(lecturePostVM.sectionId())).thenReturn(Optional.empty());
 
         // When: create is called with the LecturePostVM.
@@ -68,7 +78,7 @@ public class LectureServiceTest {
         // Given: A valid LecturePostVM with an existing section.
         Section section = new Section();
         LecturePostVM lecturePostVM =
-                new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "VideoId", 1L);
+                new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, UUID.randomUUID(), 1L);
         when(sectionRepository.findCourseId(lecturePostVM.sectionId())).thenReturn(Optional.of(1L));
         when(sectionRepository.findByIdAndDeletedAtIsNull(lecturePostVM.sectionId()))
                 .thenReturn(Optional.of(section));
@@ -87,7 +97,7 @@ public class LectureServiceTest {
     void shouldThrowNotFoundException_whenLectureNotFound() {
         // Given: A LecturePostVM and a lectureId that does not exist in the repository.
         LecturePostVM lecturePutVM =
-                new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
+                new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, UUID.randomUUID(), 1L);
         when(lectureRepository.findCourseId(lecturePutVM.id())).thenReturn(Optional.empty());
 
         // When: update is called with the LecturePostVM and the lectureId.
@@ -103,7 +113,7 @@ public class LectureServiceTest {
         Lecture lecture = new Lecture();
         lecture.setSection(section);
         LecturePostVM lecturePutVM =
-                new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
+                new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, UUID.randomUUID(), 1L);
         when(lectureRepository.findCourseId(lecturePutVM.id())).thenReturn(Optional.of(1L));
         when(lectureRepository.findByIdSection(lecturePutVM.id())).thenReturn(Optional.of(lecture));
 
@@ -120,7 +130,7 @@ public class LectureServiceTest {
         Lecture lecture = new Lecture();
         lecture.setSection(section);
         LecturePostVM lecturePutVM =
-                new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, "NewVideoId", 1L);
+                new LecturePostVM(1L, "Updated Title", 2.0f, "Updated Details", 75, UUID.randomUUID(), 1L);
         when(lectureRepository.findCourseId(lecturePutVM.id())).thenReturn(Optional.of(1L));
         when(lectureRepository.findByIdSection(lecturePutVM.id())).thenReturn(Optional.of(lecture));
         when(lectureRepository.saveAndFlush(Mockito.any(Lecture.class)))

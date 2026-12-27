@@ -12,9 +12,11 @@ import com.backend.elearning.course.model.Question;
 import com.backend.elearning.course.model.QuestionType;
 import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.Section;
+import com.backend.elearning.media.model.Video;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,7 +65,7 @@ abstract class LearningApiTest extends CourseApiTest {
     }
 
     protected RequestPostProcessor instructor() {
-        return as(owner, "INSTRUCTOR");
+        return asStaff(owner);
     }
 
     // --- Requests
@@ -133,11 +135,11 @@ abstract class LearningApiTest extends CourseApiTest {
 
     // --- Content and saved data
 
-    protected Long addLecture(float number, String video, int duration) {
+    protected Long addLecture(float number, UUID video, int duration) {
         Lecture lecture = Lecture.builder()
                 .title("Lecture " + number)
                 .number(number)
-                .videoId(video)
+                .video(video == null ? null : entityManager.getReference(Video.class, video))
                 .duration(duration)
                 .section(entityManager.getReference(Section.class, sectionId))
                 .build();

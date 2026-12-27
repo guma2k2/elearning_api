@@ -8,11 +8,16 @@ import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.Section;
+import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
+import com.backend.elearning.media.model.Video;
+import com.backend.elearning.media.model.VideoLinkVM;
+import com.backend.elearning.media.service.VideoService;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,11 +34,21 @@ public class LectureServiceImpl implements LectureService {
 
     private final CourseEdits courseEdits;
 
+    private final VideoService videoService;
+
+    private final EnrollmentLookup enrollmentLookup;
+
     public LectureServiceImpl(
-            LectureRepository lectureRepository, SectionRepository sectionRepository, CourseEdits courseEdits) {
+            LectureRepository lectureRepository,
+            SectionRepository sectionRepository,
+            CourseEdits courseEdits,
+            VideoService videoService,
+            EnrollmentLookup enrollmentLookup) {
         this.lectureRepository = lectureRepository;
         this.sectionRepository = sectionRepository;
         this.courseEdits = courseEdits;
+        this.videoService = videoService;
+        this.enrollmentLookup = enrollmentLookup;
     }
 
     @Override
@@ -49,7 +64,7 @@ public class LectureServiceImpl implements LectureService {
         Lecture lecture = Lecture.builder()
                 .title(lecturePostVM.title())
                 .number(lecturePostVM.number())
-                .videoId(lecturePostVM.video())
+                .video(findNewVideo(lecturePostVM))
                 .lectureDetails(lecturePostVM.lectureDetails())
                 .duration(lecturePostVM.duration())
                 .section(section)
@@ -72,12 +87,15 @@ public class LectureServiceImpl implements LectureService {
         if (!Objects.equals(lecture.getSection().getId(), lecturePutVM.sectionId())) {
             throw new ApplicationException(ErrorCode.LECTURE_SECTION_MISMATCH, lecturePutVM.sectionId());
         }
-        if (lecturePutVM.video() == null || lecturePutVM.video().isBlank()) {
+        if (lecturePutVM.video() == null) {
             requireOtherVideo(course, lecture);
         }
         lecture.setTitle(lecturePutVM.title());
         lecture.setNumber(lecturePutVM.number());
-        lecture.setVideoId(lecturePutVM.video());
+        // An unchanged video is not checked, because an admin may have added it.
+        if (!Objects.equals(lecture.getVideoId(), lecturePutVM.video())) {
+            lecture.setVideo(findNewVideo(lecturePutVM));
+        }
         lecture.setLectureDetails(lecturePutVM.lectureDetails());
         lecture.setDuration(lecturePutVM.duration());
         Lecture savedLecture = lectureRepository.saveAndFlush(lecture);
@@ -98,19 +116,31 @@ public class LectureServiceImpl implements LectureService {
         });
     }
 
+    private @Nullable Video findNewVideo(LecturePostVM lecture) {
+        return lecture.video() == null ? null : videoService.useInLecture(lecture.video());
+    }
+
     /** A course on sale keeps at least one lecture with a video. Call it before the lecture loses its video. */
     private void requireOtherVideo(Course course, Lecture lecture) {
-        if (lecture.getVideoId() == null
-                || lecture.getVideoId().isBlank()
-                || course.getStatus() != CourseStatus.PUBLISHED) {
+        if (lecture.getVideo() == null || course.getStatus() != CourseStatus.PUBLISHED) {
             return;
         }
-        long videos = lectureRepository.findVideoIdsByCourseId(course.getId()).stream()
-                .filter(video -> !video.isBlank())
-                .count();
-        if (videos == 1) {
+        if (lectureRepository.countWithVideo(course.getId()) == 1) {
             throw new ApplicationException(ErrorCode.COURSE_NOT_READY, course.getId(), LECTURE_VIDEO);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VideoLinkVM createWatchLink(Long lectureId) {
+        Lecture lecture = lectureRepository
+                .findByIdWithCourse(lectureId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.LECTURE_NOT_FOUND, lectureId));
+        enrollmentLookup.requireCourseAccess(lecture.getSection().getCourse());
+        if (lecture.getVideo() == null) {
+            throw new ApplicationException(ErrorCode.LECTURE_HAS_NO_VIDEO, lectureId);
+        }
+        return videoService.createWatchLink(lecture.getVideoId());
     }
 
     @Override

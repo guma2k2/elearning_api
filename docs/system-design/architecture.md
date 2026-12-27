@@ -13,10 +13,10 @@ flowchart TD
     common["common (OPEN): config, constant, entity, exception, response, security, util, validation"]
 
     notification["notification (L8): Bell, Realtime & Email"]
-    media["media (L1): Cloudinary Storage"]
+    media["media (L2): S3 Storage & Videos"]
     payment["payment (L3): VNPay & SePay"]
 
-    identity["identity (L2): Auth, User, Student"]
+    identity["identity (L1): Auth, User, Student"]
     course["course (L3): Catalog & Curriculum"]
     order["order (L4): Cart, Coupon, Promotion, Order"]
 
@@ -27,6 +27,7 @@ flowchart TD
 
     analytics["analytics (L8): Dashboard & Exports"]
 
+    media --> identity
     course --> identity
     course --> media
     order --> identity
@@ -87,8 +88,8 @@ flowchart TD
 | Level | Module | Allowed Dependencies | Public Interfaces |
 |---|---|---|---|
 | L0 | `common` | *(OPEN module — accessible by all)* | `config`, `constant`, `entity`, `exception`, `response`, `security`, `util`, `validation` |
-| L1 | `media` | `common :: **` | `controller`, `service`, `model` |
-| L2 | `identity` | `common :: **` | `api` (account events), `controller`, `service`, `model` |
+| L1 | `identity` | `common :: **` | `api` (account events), `controller`, `service`, `model` |
+| L2 | `media` | `common :: **`, `identity :: **` | `controller`, `service` (`VideoUsage`, implemented by `course`), `model` |
 | L3 | `course` | `common :: **`, `identity :: **`, `media :: **` | `api` (`CourseReviewedEvent`), `controller`, `service`, `model` |
 | L3 | `payment` | `common :: **`, `identity :: **` | `api` (`PaymentCompletedEvent`, `PaymentFailedEvent`, `PaymentReviewEvent`, `BankTransferReceivedEvent`, `RefundRequiredEvent`, `PaymentReviewStartedEvent`, `TransactionUnmatchedEvent`), `controller`, `service`, `model` |
 | L4 | `order` | `common :: **`, `identity :: **`, `course :: **`, `payment :: **` | `api` (`OrderCompletedEvent`, `DailyRevenueDto`, `CourseRevenueDto`), `controller`, `service`, `model` |
@@ -120,7 +121,7 @@ Every business module under `src/main/java/com/backend/elearning/<module>/` foll
     ├── *ServiceImpl.java      # Service implementations
     ├── *Specifications.java   # JPA Specification builders
     ├── *EventListener.java    # @ApplicationModuleListener handlers
-    └── *Config / *Utils       # Module-private configs (CloudinaryConfig, VNPayConfig, SePayConfig)
+    └── *Config / *Utils       # Module-private configs (S3Config, VNPayConfig, SePayConfig)
 ```
 
 ### Encapsulation Rules
@@ -160,7 +161,7 @@ spring:
       enabled: true
 ```
 
-Blocking I/O (JDBC, SMTP, Cloudinary uploads, Google OAuth2 via `RestClient`) executes cleanly on virtual threads without platform-thread pinning (`0` `synchronized` blocks exist in the codebase).
+Blocking I/O (JDBC, SMTP, S3 uploads, Google OAuth2 via `RestClient`) executes cleanly on virtual threads without platform-thread pinning (`0` `synchronized` blocks exist in the codebase).
 
 ---
 

@@ -164,7 +164,7 @@ Coupon and promotion times are Vietnam time (UTC+7), whatever the time zone of t
 | Login | 10 per email per 15 minutes. Reset by a successful login |
 | Verify code | 5 per email per 15 minutes |
 | Register, resend code, forgot password (shared) | 3 per email per 15 minutes |
-| Upload, presigned upload (shared) | 60 per user per hour |
+| Upload, presigned upload, video upload link (shared) | 60 per user per hour |
 | New lecture question | 10 per student per hour, across all courses |
 | New `student-answer` | 30 per student per hour, across all courses |
 | All `/auth` endpoints | 100 per IP per minute |
@@ -334,7 +334,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "type": "lecture",
   "title": "What is Spring?",
   "number": 1.1,
-  "video_id": "https://example.com/video.mp4",
+  "video_id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
   "lecture_details": "Lecture text",
   "duration": 125.0,
   "formatted_duration": "02:05",
@@ -1372,7 +1372,7 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
               "type": "lecture",
               "title": "What is Spring?",
               "number": 1.1,
-              "video_id": "https://example.com/video.mp4",
+              "video_id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
               "lecture_details": "Lecture text",
               "duration": 125.0,
               "formatted_duration": "02:05",
@@ -1802,7 +1802,7 @@ Every create, update and delete in this section returns `course_under_review` wh
         "type": "lecture",
         "title": "What is Spring?",
         "number": 1.1,
-        "video_id": "https://example.com/video.mp4",
+        "video_id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
         "lecture_details": "Lecture text",
         "duration": 125.0,
         "formatted_duration": "02:05",
@@ -1877,8 +1877,8 @@ Every create, update and delete in this section returns `course_under_review` wh
 |---|---|---|---|
 | `title` | string | Yes | Not blank, max 80 |
 | `number` | number | Yes | |
-| `video` | string | No | Video URL, max 255. Returned as `video_id` |
-| `duration` | integer | Yes | Seconds, 0 or more |
+| `video` | UUID | No | Id of a [video](#lecture-videos) that is ready and that you uploaded. Admins can use every video. Returned as `video_id` |
+| `duration` | integer | Yes | Seconds, 0 or more. At least 1 with a video |
 | `lecture_details` | string | No | Max 20,000 |
 | `section_id` | integer | Yes | Existing section |
 
@@ -1910,7 +1910,7 @@ The video and the text can also be added later with the update endpoint.
 }
 ```
 
-**Errors:** `section_not_found`
+**Errors:** `bad_request` (also for a `video` that is not an id), `section_not_found`, `video_not_found`, `video_not_uploaded`
 
 #### PUT `/api/v1/admin/lectures/{id}`
 
@@ -1918,8 +1918,8 @@ The video and the text can also be added later with the update endpoint.
 |---|---|---|---|
 | `title` | string | Yes | Not blank, max 80 |
 | `number` | number | Yes | |
-| `video` | string | No | Video URL, max 255. Returned as `video_id` |
-| `duration` | integer | Yes | Seconds, 0 or more |
+| `video` | UUID | No | Id of a [video](#lecture-videos) that is ready and that you uploaded. Admins can use every video. Returned as `video_id` |
+| `duration` | integer | Yes | Seconds, 0 or more. At least 1 with a video |
 | `lecture_details` | string | No | Max 20,000 |
 | `section_id` | integer | Yes | Must be the lecture's current section |
 
@@ -1927,14 +1927,14 @@ The video and the text can also be added later with the update endpoint.
 {
   "title": "What is Spring?",
   "number": 1.1,
-  "video": "https://example.com/video.mp4",
+  "video": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
   "duration": 125,
   "lecture_details": "Lecture text",
   "section_id": 1
 }
 ```
 
-This is a full update: omitting `video` or `lecture_details` clears it.
+This is a full update: omitting `video` or `lecture_details` clears it. An unchanged `video` is not checked again, so you can edit a lecture whose video an admin added.
 
 **Response:** [Lecture](#lecture).
 
@@ -1947,7 +1947,7 @@ This is a full update: omitting `video` or `lecture_details` clears it.
     "type": "lecture",
     "title": "What is Spring?",
     "number": 1.1,
-    "video_id": "https://example.com/video.mp4",
+    "video_id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
     "lecture_details": "Lecture text",
     "duration": 125.0,
     "formatted_duration": "",
@@ -1958,7 +1958,7 @@ This is a full update: omitting `video` or `lecture_details` clears it.
 }
 ```
 
-**Errors:** `lecture_not_found`, `lecture_section_mismatch`, `course_not_ready` (it clears the last video of a course on sale)
+**Errors:** `bad_request`, `lecture_not_found`, `lecture_section_mismatch`, `video_not_found`, `video_not_uploaded`, `course_not_ready` (it clears the last video of a course on sale)
 
 #### DELETE `/api/v1/admin/lectures/{id}`
 
@@ -4042,18 +4042,18 @@ For both exports, check the response `Content-Type`: `application/json` means an
 
 ## 19. Media
 
-Upload a file first, then save the returned `url` in the related field (`photo`, `image`, `video`).
+Upload an image or a file first, then save the returned `url` in the related field (`photo`, `image`). Videos have [their own steps](#lecture-videos).
 
 ### POST `/api/v1/medias`
 
-**Access:** Any user. **Content type:** `multipart/form-data`
+**Access:** Any user. Students can upload only images. **Content type:** `multipart/form-data`
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `file` | file | Yes | Max 100 MB |
-| `type` | string | Yes | `IMAGE`, `VIDEO` or `FILE`, case-insensitive |
+| `file` | file | Yes | Max 5 MB for `IMAGE`, 100 MB for `FILE` |
+| `type` | string | Yes | `IMAGE` or `FILE`, case-insensitive |
 
-The file's content type must match `type`: `image/*` for `IMAGE` (SVG is refused), `video/*` for `VIDEO`, anything for `FILE`.
+The file's content type must match `type`: `image/*` for `IMAGE` (SVG is refused), anything except `video/*` for `FILE`.
 
 **Response:** the stored file
 
@@ -4063,29 +4063,26 @@ The file's content type must match `type`: `image/*` for `IMAGE` (SVG is refused
   "message": "success",
   "data": {
     "id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
-    "url": "https://res.cloudinary.com/demo/video/upload/v1/0b0c1c5e.mp4",
-    "duration": "125.4",
-    "file_name": "intro.mp4"
+    "url": "https://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+    "file_name": "photo.png"
   }
 }
 ```
 
-`duration` is a string in seconds, only for videos stored on Cloudinary. Otherwise it is `null`.
-
-**Errors:** `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
+**Errors:** `unauthorized` (a student uploads a file), `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
 
 ### POST `/api/v1/medias/presigned-upload`
 
-Gets an address for uploading straight to storage. Only available when the server uses S3 storage. **Access:** Any user
+Gets an address for uploading straight to storage. **Access:** Any user, with the same rules as above
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `type` | string | Yes | Not blank. As above |
 | `content_type` | string | Yes | Not blank. Must match `type`, as above |
-| `content_length` | integer | Yes | Exact file size in bytes. Greater than 0, max 100 MB |
+| `content_length` | integer | Yes | Exact file size in bytes. Greater than 0, max 5 MB for `IMAGE`, 100 MB for `FILE` |
 
 ```json
-{ "type": "VIDEO", "content_type": "video/mp4", "content_length": 1048576 }
+{ "type": "IMAGE", "content_type": "image/png", "content_length": 1048576 }
 ```
 
 **Response:** the upload address
@@ -4097,16 +4094,16 @@ Gets an address for uploading straight to storage. Only available when the serve
   "data": {
     "id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
     "upload_url": "https://bucket.s3.amazonaws.com/media/0b0c1c5e...",
-    "headers": { "content-type": "video/mp4" },
+    "headers": { "content-type": "image/png", "content-length": "1048576", "if-none-match": "*", "cache-control": "public, max-age=86400" },
     "url": "https://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
     "expires_at": "2026-12-23T15:30:48Z"
   }
 }
 ```
 
-Send the file with `PUT` to `upload_url` within 10 minutes, with every header in `headers` and without the `Authorization` header. Then save `url`.
+Send the file with `PUT` to `upload_url` within 10 minutes, with every header in `headers` and without the `Authorization` header. Browsers send `content-length` themselves. Then save `url`.
 
-**Errors:** `bad_request`, `presigned_upload_not_supported` (fall back to `POST /medias`), `media_type_not_allowed`, `max_upload_size_exceeded`, `too_many_requests`
+**Errors:** `bad_request`, `unauthorized` (a student uploads a file), `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
 
 ### GET `/api/v1/medias/{id}`
 
@@ -4118,13 +4115,13 @@ Send the file with `PUT` to `upload_url` within 10 minutes, with every header in
 {
   "status": "200",
   "message": "success",
-  "data": "https://res.cloudinary.com/demo/video/upload/v1/0b0c1c5e.mp4"
+  "data": "https://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11"
 }
 ```
 
 ### GET `/api/v1/medias/download`
 
-**Access:** Any user. **Query:** `fileUrl` (required, an `https` URL returned by this API), `fileName` (required)
+**Access:** Any user. **Query:** `fileUrl` (required, an `https` URL of an image or a file returned by this API, not of a video), `fileName` (required)
 
 **Response:** the file as binary (`application/octet-stream`), not the envelope. Errors are returned as JSON.
 
@@ -4141,6 +4138,81 @@ Send the file with `PUT` to `upload_url` within 10 minutes, with every header in
 ```
 
 **Errors:** `media_upload_failed`
+
+### Lecture videos
+
+A video goes straight from the browser to storage. It is private: the `video_id` of a lecture is only an id, and playing the video needs a watch link.
+
+**To add a video to a lecture:**
+
+1. Call `POST /admin/videos`.
+2. Send the file with `PUT` to `upload_url` within 10 minutes, with every header in `headers` and without the `Authorization` header. Browsers send `content-length` themselves. An interrupted upload starts again from step 1.
+3. Call `POST /admin/videos/{id}/complete`.
+4. Save the lecture with `"video": "<id>"` within 1 day. Videos that no lecture has used for 1 day are deleted.
+
+**To play it,** call `GET /lectures/{id}/video` and use `url` as the source of the player. When the link has expired, the player cannot load more: call the API again and continue from the same position.
+
+#### POST `/api/v1/admin/videos`
+
+**Access:** Instructor, Admin.
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `file_name` | string | Yes | Not blank, max 255 |
+| `content_type` | string | Yes | `video/mp4` or `video/webm`. MP4 with H.264 and AAC plays in most browsers |
+| `content_length` | integer | Yes | Exact file size in bytes. Greater than 0, max 2 GB |
+
+```json
+{ "file_name": "intro.mp4", "content_type": "video/mp4", "content_length": 104857600 }
+```
+
+**Response:** the upload address
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+    "upload_url": "https://bucket.s3.ap-southeast-1.amazonaws.com/videos/0b0c1c5e-...?X-Amz-Signature=...",
+    "headers": { "content-type": "video/mp4", "content-length": "104857600", "if-none-match": "*" },
+    "expires_at": "2027-01-15T03:40:00Z"
+  }
+}
+```
+
+**Errors:** `bad_request`, `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
+
+#### POST `/api/v1/admin/videos/{id}/complete`
+
+**Access:** The uploader, Admin. No body. Calling it again also succeeds.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": { "id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11", "file_name": "intro.mp4", "size_bytes": 104857600 }
+}
+```
+
+**Errors:** `video_not_found` (also for someone else's video), `video_not_uploaded` (the file is not there yet, call it again later), `media_upload_failed`
+
+#### GET `/api/v1/lectures/{id}/video`
+
+**Access:** Enrolled students, the course owner, Admin. Every call returns a new link.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "url": "https://cdn.example.com/videos/0b0c1c5e-...?Expires=1800000000&Signature=...&Key-Pair-Id=K2JCJMDEHXQW5F",
+    "expires_at": "2027-01-15T07:30:00Z"
+  }
+}
+```
+
+**Errors:** `lecture_not_found`, `lecture_has_no_video`, `course_not_enrolled`, `unauthorized` (another instructor), `media_upload_failed` (the server cannot sign links)
 
 ---
 

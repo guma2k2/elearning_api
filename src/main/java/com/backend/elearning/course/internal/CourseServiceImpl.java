@@ -492,7 +492,7 @@ public class CourseServiceImpl implements CourseService {
         if (!Course.isPriceValid(course.isFree(), course.getPrice())) {
             missing.add("price");
         }
-        if (lectureRepository.findVideoIdsByCourseId(course.getId()).stream().allMatch(String::isBlank)) {
+        if (lectureRepository.countWithVideo(course.getId()) == 0) {
             missing.add(LectureServiceImpl.LECTURE_VIDEO);
         }
         if (!missing.isEmpty()) {

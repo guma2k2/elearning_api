@@ -63,10 +63,11 @@ import org.springframework.transaction.support.TransactionOperations;
         spring.mail.host=localhost
         spring.mail.username=test
         spring.mail.password=test
-        spring.cloudinary.name=test
-        spring.cloudinary.api.key=test
-        spring.cloudinary.api.secret=test
-        media.storage=cloudinary
+        media.s3.region=ap-southeast-1
+        media.s3.bucket=test-bucket
+        media.s3.public-base-url=https://cdn.example.com
+        media.cloudfront.key-pair-id=placeholder
+        media.cloudfront.private-key=placeholder
         oauth2.google.client-id=test
         oauth2.google.client-secret=test
         oauth2.github.client-id=test

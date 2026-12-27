@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -27,7 +28,7 @@ class WatchedTimeTest extends LearningApiTest {
     }
 
     private Long watched(int duration, int position, int watched) {
-        Long lecture = addLecture(3, "video", duration);
+        Long lecture = addLecture(3, videoId, duration);
         jdbcTemplate.update("""
                 insert into learning_lecture
                     (student_id, lecture_id, access_time, finished, watching_second, watched_second)
@@ -48,7 +49,7 @@ class WatchedTimeTest extends LearningApiTest {
 
     @Test
     void aLongBreakCountsAsTwoMinutes() throws Exception {
-        Long lecture = addLecture(3, "video", 1000);
+        Long lecture = addLecture(3, videoId, 1000);
         saveLecture(lecture, 0, false);
         passSeconds(10);
         saveLecture(lecture, 10, false);
@@ -70,9 +71,9 @@ class WatchedTimeTest extends LearningApiTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"null, 125", "' ', 125", "video, 0"})
-    void aLectureWithoutATimedVideoIsFinishedByTheClient(String video, int duration) throws Exception {
-        Long lecture = addLecture(3, video.equals("null") ? null : video, duration);
+    @CsvSource({"false, 125", "true, 0"})
+    void aLectureWithoutATimedVideoIsFinishedByTheClient(boolean withVideo, int duration) throws Exception {
+        Long lecture = addLecture(3, withVideo ? videoId : null, duration);
 
         saveLecture(lecture, 500, false)
                 .andExpect(jsonPath("$.data.finished").value(false))
@@ -93,7 +94,7 @@ class WatchedTimeTest extends LearningApiTest {
     void aNewDurationIsUsedAtTheNextSave() throws Exception {
         Long lecture = watched(100, 50, 50);
 
-        saveVideo(HttpMethod.PUT, "/" + lecture, "\"video\"", 50)
+        saveVideo(HttpMethod.PUT, "/" + lecture, quoted(videoId), 50)
                 .andExpect(jsonPath("$.status").value("200"));
 
         assertThat(jdbcTemplate.queryForObject(
@@ -105,7 +106,8 @@ class WatchedTimeTest extends LearningApiTest {
     @Test
     void aVideoNeedsADuration() throws Exception {
         for (ResultActions refused : new ResultActions[] {
-            saveVideo(HttpMethod.POST, "", "\"video\"", 0), saveVideo(HttpMethod.PUT, "/" + lectureId, "\"video\"", 0)
+            saveVideo(HttpMethod.POST, "", quoted(videoId), 0),
+            saveVideo(HttpMethod.PUT, "/" + lectureId, quoted(videoId), 0)
         }) {
             expectError(refused, "400", ErrorCode.BAD_REQUEST);
         }
@@ -117,6 +119,10 @@ class WatchedTimeTest extends LearningApiTest {
             saveVideo(HttpMethod.POST, "", none, 0)
                     .andExpect(jsonPath("$.status").value("200"));
         }
+    }
+
+    private static String quoted(UUID id) {
+        return "\"%s\"".formatted(id);
     }
 
     private ResultActions saveVideo(HttpMethod method, String id, String video, int duration) throws Exception {

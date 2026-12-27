@@ -74,7 +74,7 @@ class ContentValidationTest extends CourseApiTest {
                                 "duration",
                                 60,
                                 "video",
-                                "video",
+                                videoId.toString(),
                                 "section_id",
                                 sectionId),
                 "quizzes", Map.of("title", "Quiz", "number", 1, "section_id", sectionId),
@@ -101,7 +101,6 @@ class ContentValidationTest extends CourseApiTest {
                 Arguments.of("sections", "objective", 255),
                 Arguments.of("lectures", "title", 80),
                 Arguments.of("lectures", "lecture_details", 20_000),
-                Arguments.of("lectures", "video", 255),
                 Arguments.of("quizzes", "title", 255),
                 Arguments.of("quizzes", "description", 2_000),
                 Arguments.of("questions", "title", 2_000),
@@ -117,7 +116,7 @@ class ContentValidationTest extends CourseApiTest {
 
         for (Long id : savedIds(resource, field, longest)) {
             staffContent(resource, id)
-                    .andExpect(jsonPath("$..['%s']".formatted(savedName(field)), hasItem(valueOf(field, longest))));
+                    .andExpect(jsonPath("$..['%s']".formatted(field), hasItem(valueOf(field, longest))));
         }
     }
 
@@ -234,13 +233,14 @@ class ContentValidationTest extends CourseApiTest {
     @Test
     void newLectureKeepsEverythingThatWasSent() throws Exception {
         Map<String, Object> body = new HashMap<>(validBodies.get("lectures"));
-        body.putAll(Map.of("video", "new-video", "lecture_details", "New details", "duration", 75));
+        UUID newVideo = saveVideo(owner);
+        body.putAll(Map.of("video", newVideo.toString(), "lecture_details", "New details", "duration", 75));
 
         Long id = create("lectures", body);
 
         String lecture = "$.data.curriculums[?(@.type == 'lecture' && @.id == %d)]".formatted(id);
         staffContent("lectures", id)
-                .andExpect(jsonPath(lecture + ".video_id").value("new-video"))
+                .andExpect(jsonPath(lecture + ".video_id").value(newVideo.toString()))
                 .andExpect(jsonPath(lecture + ".lecture_details").value("New details"))
                 .andExpect(jsonPath(lecture + ".formatted_duration").value("01:15"));
     }
@@ -281,7 +281,7 @@ class ContentValidationTest extends CourseApiTest {
     private ResultActions send(MockHttpServletRequestBuilder request, Map<String, Object> body) throws Exception {
         return mockMvc.perform(request.contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body))
-                .with(as(owner, "INSTRUCTOR")));
+                .with(asStaff(owner)));
     }
 
     /** Puts answer fields into the answer. A new question must not send the id of a stored answer. */
@@ -312,10 +312,6 @@ class ContentValidationTest extends CourseApiTest {
         return List.of("objectives", "requirements", "target_audiences").contains(field)
                 ? List.of("Short line", text)
                 : text;
-    }
-
-    private static String savedName(String field) {
-        return field.equals("video") ? "video_id" : field;
     }
 
     private Long answerId() {

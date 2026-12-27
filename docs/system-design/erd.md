@@ -79,11 +79,22 @@ erDiagram
         bigint id PK
         varchar title "NOT NULL, max 80"
         float number
-        varchar video_id
+        uuid video_id FK
         text lecture_details
         int duration "seconds"
         timestamp deleted_at "hidden when set"
         bigint section_id FK
+    }
+
+    video {
+        uuid id PK "also the file name on S3"
+        bigint uploaded_by FK "staff, null after the account is deleted"
+        varchar file_name
+        varchar content_type "max 50"
+        bigint size_bytes
+        timestamp uploaded_at "null: not ready"
+        timestamp unused_since "null: in use"
+        timestamp deleted_at "being deleted"
     }
 
     quiz {
@@ -115,6 +126,8 @@ erDiagram
     category ||--o{ course : "classifies"
     course ||--o{ section : "has"
     section ||--o{ lecture : "contains"
+    video |o--o{ lecture : "shown in"
+    user |o--o{ video : "uploads"
     section ||--o{ quiz : "contains"
     quiz ||--o{ question : "has"
     question ||--o{ answer : "has"

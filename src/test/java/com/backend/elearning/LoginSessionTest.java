@@ -499,11 +499,4 @@ class LoginSessionTest extends CourseApiTest {
     private void expectInvalid(String token) throws Exception {
         expectError(send(token), "401", ErrorCode.INVALID_TOKEN);
     }
-
-    private User findStaff(String email) {
-        return entityManager
-                .createQuery("select u from User u where u.email = :email", User.class)
-                .setParameter("email", email)
-                .getSingleResult();
-    }
 }

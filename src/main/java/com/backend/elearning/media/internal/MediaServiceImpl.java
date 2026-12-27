@@ -5,6 +5,7 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.ratelimit.RateLimitRule;
 import com.backend.elearning.common.ratelimit.RateLimiter;
 import com.backend.elearning.common.security.SecurityUtils;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.media.model.EMediaType;
 import com.backend.elearning.media.model.Media;
 import com.backend.elearning.media.model.PresignedUploadPostVM;
@@ -45,7 +46,7 @@ public class MediaServiceImpl implements MediaService {
     public Media uploadFile(MultipartFile multipartFile, String type) {
         rateLimiter.consume(RateLimitRule.UPLOAD, SecurityUtils.currentUserEmail());
         EMediaType mediaType = EMediaType.from(type);
-        String contentType = checkContentType(mediaType, multipartFile.getContentType());
+        String contentType = checkUpload(mediaType, multipartFile.getContentType(), multipartFile.getSize());
         return mediaStorage.upload(multipartFile, UUID.randomUUID().toString(), mediaType, contentType);
     }
 
@@ -53,10 +54,7 @@ public class MediaServiceImpl implements MediaService {
     public PresignedUploadVM createPresignedUpload(PresignedUploadPostVM request) {
         rateLimiter.consume(RateLimitRule.UPLOAD, SecurityUtils.currentUserEmail());
         EMediaType mediaType = EMediaType.from(request.type());
-        String contentType = checkContentType(mediaType, request.contentType());
-        if (request.contentLength() > maxFileSize.toBytes()) {
-            throw new ApplicationException(ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED);
-        }
+        String contentType = checkUpload(mediaType, request.contentType(), request.contentLength());
         return mediaStorage.presignUpload(
                 UUID.randomUUID().toString(), mediaType, contentType, request.contentLength());
     }
@@ -81,6 +79,19 @@ public class MediaServiceImpl implements MediaService {
         }
     }
 
+    /** Returns the content type to store. */
+    private String checkUpload(EMediaType type, String declaredContentType, long size) {
+        String contentType = checkContentType(type, declaredContentType);
+        if (type != EMediaType.IMAGE && SecurityUtils.currentUserHasAuthority(ERole.ROLE_STUDENT.name())) {
+            throw new ApplicationException(ErrorCode.UNAUTHORIZED);
+        }
+        DataSize maxSize = type == EMediaType.IMAGE ? MediaConstant.MAX_IMAGE_SIZE : maxFileSize;
+        if (size > maxSize.toBytes()) {
+            throw new ApplicationException(ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED);
+        }
+        return contentType;
+    }
+
     private String checkContentType(EMediaType type, String declaredContentType) {
         String contentType = StringUtils.hasText(declaredContentType)
                 ? declaredContentType.split(";")[0].trim().toLowerCase(Locale.ROOT)
@@ -92,8 +103,8 @@ public class MediaServiceImpl implements MediaService {
                             case IMAGE ->
                                 contentType.startsWith(MediaConstant.IMAGE_CONTENT_TYPE_PREFIX)
                                         && !contentType.startsWith(MediaConstant.SVG_CONTENT_TYPE_PREFIX);
-                            case VIDEO -> contentType.startsWith(MediaConstant.VIDEO_CONTENT_TYPE_PREFIX);
-                            case FILE -> true;
+                            // Files are public, and videos must not be.
+                            case FILE -> !contentType.startsWith(MediaConstant.VIDEO_CONTENT_TYPE_PREFIX);
                         };
         if (!allowed) {
             throw new ApplicationException(ErrorCode.MEDIA_TYPE_NOT_ALLOWED, contentType);
@@ -101,13 +112,18 @@ public class MediaServiceImpl implements MediaService {
         return contentType;
     }
 
-    // Only our own storage may be fetched; any other address could reach internal services.
+    // Only our own storage may be fetched; any other address could reach internal services. The exact path keeps out
+    // videos, which are private and too large for the memory of the server.
     private URI checkDownloadUrl(String fileUrl) {
         try {
             URI uri = new URI(fileUrl);
-            boolean knownHost = MediaConstant.Cloudinary.DELIVERY_HOST.equalsIgnoreCase(uri.getHost())
-                    || mediaStorage.getDeliveryHost().equalsIgnoreCase(uri.getHost());
-            if (MediaConstant.HTTPS_SCHEME.equalsIgnoreCase(uri.getScheme()) && knownHost && uri.getPort() == -1) {
+            boolean publicFile = MediaConstant.Cloudinary.DELIVERY_HOST.equalsIgnoreCase(uri.getHost())
+                    || mediaStorage.getDeliveryHost().equalsIgnoreCase(uri.getHost())
+                            && MediaConstant.S3
+                                    .PUBLIC_PATH_PATTERN
+                                    .matcher(uri.getRawPath())
+                                    .matches();
+            if (MediaConstant.HTTPS_SCHEME.equalsIgnoreCase(uri.getScheme()) && publicFile && uri.getPort() == -1) {
                 return uri;
             }
         } catch (URISyntaxException _) {

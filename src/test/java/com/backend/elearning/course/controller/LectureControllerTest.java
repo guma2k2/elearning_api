@@ -17,6 +17,8 @@ import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.service.LectureService;
+import com.backend.elearning.media.model.Video;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
@@ -58,8 +60,8 @@ public class LectureControllerTest {
         Section section = new Section(); // Mock or create a Section instance
         section.setId(1L); // Set section ID
         LecturePostVM lecturePostVM =
-                new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, "video.mp4", section.getId());
-        Lecture lecture = new Lecture(lecturePostVM, section);
+                new LecturePostVM(1L, "Lecture Title", 1.0f, "Lecture Details", 60, UUID.randomUUID(), section.getId());
+        Lecture lecture = lecture(lecturePostVM, section);
         LectureVm lectureVm = new LectureVm(lecture);
 
         when(lectureService.create(any(LecturePostVM.class))).thenReturn(lectureVm);
@@ -70,7 +72,8 @@ public class LectureControllerTest {
                         .content(objectMapper.writeValueAsString(lecturePostVM)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.title").value(lectureVm.getTitle()))
-                .andExpect(jsonPath("$.data.video_id").value(lectureVm.getVideoId()));
+                .andExpect(
+                        jsonPath("$.data.video_id").value(lectureVm.getVideoId().toString()));
     }
 
     @Test
@@ -85,9 +88,9 @@ public class LectureControllerTest {
                 2.0f,
                 "Updated Lecture Details",
                 90,
-                "updated_video.mp4",
+                UUID.randomUUID(),
                 section.getId());
-        Lecture lecture = new Lecture(lecturePutVM, section);
+        Lecture lecture = lecture(lecturePutVM, section);
         LectureVm lectureVm = new LectureVm(lecture);
 
         when(lectureService.update(any(LecturePostVM.class), eq(lectureId))).thenReturn(lectureVm);
@@ -98,7 +101,16 @@ public class LectureControllerTest {
                         .content(objectMapper.writeValueAsString(lecturePutVM)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.title").value(lectureVm.getTitle()))
-                .andExpect(jsonPath("$.data.video_id").value(lectureVm.getVideoId()));
+                .andExpect(
+                        jsonPath("$.data.video_id").value(lectureVm.getVideoId().toString()));
+    }
+
+    private static Lecture lecture(LecturePostVM request, Section section) {
+        return Lecture.builder()
+                .title(request.title())
+                .video(Video.builder().id(request.video()).build())
+                .section(section)
+                .build();
     }
 
     @Test

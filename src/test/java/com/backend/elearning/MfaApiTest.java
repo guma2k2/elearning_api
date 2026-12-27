@@ -290,11 +290,4 @@ abstract class MfaApiTest extends CourseApiTest {
                 left join "user" u on u.id = s.user_id
                 where a.email = ? or u.email = ?""", Integer.class, email, email);
     }
-
-    protected User findStaff(String email) {
-        return entityManager
-                .createQuery("select u from User u where u.email = :email", User.class)
-                .setParameter("email", email)
-                .getSingleResult();
-    }
 }

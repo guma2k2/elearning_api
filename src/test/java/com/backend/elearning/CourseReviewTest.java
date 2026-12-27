@@ -17,9 +17,11 @@ import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
+import com.backend.elearning.media.model.Video;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -122,7 +124,7 @@ class CourseReviewTest extends CourseApiTest {
         expectMissing(course -> course.setDescription("\n "), "description");
         expectMissing(course -> course.setPrice(null), "price");
         expectMissing(course -> course.setPrice(0L), "price");
-        setVideo(" ");
+        setVideo(null);
         expectMissing(_ -> {}, "lecture video");
         expectMissing(
                 course -> {
@@ -132,7 +134,7 @@ class CourseReviewTest extends CourseApiTest {
                 },
                 "image, description, price, lecture video");
 
-        setVideo("video");
+        setVideo(videoId);
         updateCourse(course -> {
             course.setPrice(null);
             course.setFree(true);
@@ -405,7 +407,7 @@ class CourseReviewTest extends CourseApiTest {
         return mockMvc.perform(put(LECTURE, lectureId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"title": "Changed", "number": 2, "duration": 60, "video": "video", "section_id": %d}""".formatted(sectionId))
+                        {"title": "Changed", "number": 2, "duration": 60, "video": "%s", "section_id": %d}""".formatted(videoId, sectionId))
                 .with(ownerLogin));
     }
 
@@ -427,9 +429,10 @@ class CourseReviewTest extends CourseApiTest {
         return LocalDateTime.parse(JsonPath.<String>read(body(load(ADMIN)), "$.data.content_updated_at"));
     }
 
-    private void setVideo(String video) {
-        transaction.executeWithoutResult(
-                _ -> entityManager.find(Lecture.class, lectureId).setVideoId(video));
+    private void setVideo(UUID video) {
+        transaction.executeWithoutResult(_ -> entityManager
+                .find(Lecture.class, lectureId)
+                .setVideo(video == null ? null : entityManager.getReference(Video.class, video)));
     }
 
     private Course course() {

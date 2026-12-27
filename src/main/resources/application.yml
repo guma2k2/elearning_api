@@ -53,11 +53,6 @@ spring:
     type: redis
     redis:
       key-prefix: "elearning:"
-  cloudinary:
-    api:
-      secret: ${SPRING_CLOUDINARY_API_SECRET}
-      key: ${SPRING_CLOUDINARY_API_KEY}
-    name: ${SPRING_CLOUDINARY_NAME}
   servlet:
     multipart:
       max-request-size: 100MB
@@ -71,11 +66,17 @@ management:
     redis:
       enabled: false
 media:
-  storage: ${MEDIA_STORAGE:cloudinary}
   s3:
-    region: ${MEDIA_S3_REGION:}
-    bucket: ${MEDIA_S3_BUCKET:}
-    public-base-url: ${MEDIA_PUBLIC_BASE_URL:}
+    region: ${MEDIA_S3_REGION}
+    bucket: ${MEDIA_S3_BUCKET}
+    public-base-url: ${MEDIA_PUBLIC_BASE_URL}
+  # Signs the links for watching videos.
+  cloudfront:
+    key-pair-id: ${MEDIA_CLOUDFRONT_KEY_PAIR_ID}
+    private-key: ${MEDIA_CLOUDFRONT_PRIVATE_KEY}
+  video:
+    max-size: ${MEDIA_VIDEO_MAX_SIZE:2GB}
+    link-ttl: ${MEDIA_VIDEO_LINK_TTL:4h}
 rate-limit:
   rules:
     login:
@@ -185,6 +186,11 @@ order-expiry:
 # Asks VNPay about expired payments whose result never arrived.
 payment-reconciliation:
   interval: 1m
+
+# Deletes videos that no lecture has used for 1 day. The first run is soon after startup, so restarts cannot skip it.
+unused-video-removal:
+  initial-delay: 1m
+  interval: 1h
 
 # Deletes expired login sessions. The first run is soon after startup, so daily restarts cannot skip it.
 session-clean-up:

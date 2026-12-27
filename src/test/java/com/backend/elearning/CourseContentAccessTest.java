@@ -24,6 +24,7 @@ import com.backend.elearning.learning.model.LearningQuiz;
 import com.backend.elearning.learning.model.Note;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -150,10 +151,12 @@ class CourseContentAccessTest extends CourseApiTest {
     void enrollmentInAnotherCourseGivesNoAccess() throws Exception {
         String firstSlug = slug;
         String firstStudent = enrolledStudent;
+        UUID firstVideo = videoId;
         createCourse();
 
         expectError(learn(as(firstStudent, "STUDENT")), "403", ErrorCode.COURSE_NOT_ENROLLED);
         slug = firstSlug;
+        videoId = firstVideo;
         expectStudentContent(learn(as(firstStudent, "STUDENT")));
     }
 
@@ -398,7 +401,7 @@ class CourseContentAccessTest extends CourseApiTest {
     private ResultActions expectItems(ResultActions result, String items) throws Exception {
         return result.andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("200"))
-                .andExpect(jsonPath(items + "[0].video_id").value("secret-video"))
+                .andExpect(jsonPath(items + "[0].video_id").value(videoId.toString()))
                 .andExpect(jsonPath(items + "[0].lecture_details").value("secret-details"))
                 .andExpect(jsonPath(items + "[0].formatted_duration").value("02:05"))
                 .andExpect(jsonPath(items + "[0].finished").value(false))

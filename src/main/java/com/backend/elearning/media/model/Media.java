@@ -16,7 +16,5 @@ public class Media {
 
     private String url;
 
-    private String duration;
-
     private String fileName;
 }

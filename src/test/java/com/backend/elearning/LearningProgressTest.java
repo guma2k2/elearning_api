@@ -100,7 +100,7 @@ class LearningProgressTest extends LearningApiTest {
                 .andExpect(jsonPath("$.data.passed").value(false))
                 .andExpect(jsonPath("$.data.finished").value(true));
         send(HttpMethod.PUT, LECTURES + "/" + lectureId, """
-                {"title": "Longer", "number": 1, "duration": 9000, "video": "new", "section_id": %d}""".formatted(sectionId), instructor())
+                {"title": "Longer", "number": 1, "duration": 9000, "video": "%s", "section_id": %d}""".formatted(saveVideo(owner), sectionId), instructor())
                 .andExpect(jsonPath("$.status").value("200"));
         addQuestion(quizId, QuestionType.SINGLE_CHOICE, true);
         saveLecture(lectureId, 2, false);

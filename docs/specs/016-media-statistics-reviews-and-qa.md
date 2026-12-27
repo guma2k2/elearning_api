@@ -255,40 +255,40 @@ The client sends the file to `upload_url` with `PUT` and these headers (browsers
 
 #### A1. Uploads
 
-- [ ] An instructor and an admin get an upload link. A student gets `unauthorized`, and an anonymous caller gets `unauthenticated`.
-- [ ] `video/quicktime`, `image/png` and an empty type are refused. Exactly 2 GB is accepted, and one more byte is refused.
-- [ ] `complete` before the upload returns `video_not_uploaded`, and succeeds after it. Calling it twice, also at the same time, succeeds.
-- [ ] When S3 fails, `complete` returns `media_upload_failed`, and the video is still not ready.
-- [ ] Another instructor who calls `complete` or puts the video into their own lecture gets `video_not_found`. An admin can do both.
-- [ ] A video that is not ready, an unknown id and a link are all refused in a lecture, and nothing is saved. A link returns `bad_request`.
-- [ ] An instructor can change the title of a lecture whose video an admin added.
-- [ ] A course on sale still needs at least one lecture with a video, as in spec 010.
-- [ ] A student can upload a 5 MB image, but not a larger one and not a `FILE`. Both upload APIs give the same result.
-- [ ] `VIDEO`, and `FILE` with the type `video/mp4`, are refused by both APIs.
-- [ ] `download` refuses a validly signed video link and paths like `/media/../videos/{id}`. An old image on Cloudinary can still be downloaded.
+- [x] An instructor and an admin get an upload link. A student gets `unauthorized`, and an anonymous caller gets `unauthenticated`.
+- [x] `video/quicktime`, `image/png` and an empty type are refused. Exactly 2 GB is accepted, and one more byte is refused.
+- [x] `complete` before the upload returns `video_not_uploaded`, and succeeds after it. Calling it twice, also at the same time, succeeds.
+- [x] When S3 fails, `complete` returns `media_upload_failed`, and the video is still not ready.
+- [x] Another instructor who calls `complete` or puts the video into their own lecture gets `video_not_found`. An admin can do both.
+- [x] A video that is not ready, an unknown id and a link are all refused in a lecture, and nothing is saved. A link returns `bad_request`.
+- [x] An instructor can change the title of a lecture whose video an admin added.
+- [x] A course on sale still needs at least one lecture with a video, as in spec 010.
+- [x] A student can upload a 5 MB image, but not a larger one and not a `FILE`. Both upload APIs give the same result.
+- [x] `VIDEO`, and `FILE` with the type `video/mp4`, are refused by both APIs.
+- [x] `download` refuses a validly signed video link and paths like `/media/../videos/{id}`. An old image on Cloudinary can still be downloaded.
 
 #### A2. Watching
 
-- [ ] An enrolled student, the course owner and an admin get a link. A student who is not enrolled, another instructor, an anonymous caller, and a student with the same email as the course owner do not.
-- [ ] An enrolled student still gets a link when the course is `UNPUBLISHED`. An admin gets one when it is `UNDER_REVIEW`.
-- [ ] A deleted lecture returns `lecture_not_found`. A lecture without a video returns `lecture_has_no_video`.
-- [ ] The signature can be verified with the public key, and `expires_at` is 4 hours after the call.
-- [ ] The responses of the learning screen and for staff contain no video link.
+- [x] An enrolled student, the course owner and an admin get a link. A student who is not enrolled, another instructor, an anonymous caller, and a student with the same email as the course owner do not.
+- [x] An enrolled student still gets a link when the course is `UNPUBLISHED`. An admin gets one when it is `UNDER_REVIEW`.
+- [x] A deleted lecture returns `lecture_not_found`. A lecture without a video returns `lecture_has_no_video`.
+- [x] The signature can be verified with the public key, and `expires_at` is 4 hours after the call.
+- [x] The responses of the learning screen and for staff contain no video link.
 - [ ] On real AWS: a valid link plays and can be skipped through. An expired link, a changed link, a link without a signature and a direct S3 link are refused. Images still open without a signature.
 
 #### A3. Removing videos
 
-- [ ] A video unused for less than 1 day is kept. From 1 day on, its file and its row are deleted.
-- [ ] Unfinished uploads, replaced videos and the videos of deleted lectures are removed. A video still used by another lecture is kept.
-- [ ] A video is put into a lecture while the job is deleting it: either the lecture is saved and the video stays, or the response is `video_not_found` and the video is deleted (tested on PostgreSQL).
-- [ ] When S3 fails for one video, the others are still deleted, and that one is deleted by a later run.
+- [x] A video unused for less than 1 day is kept. From 1 day on, its file and its row are deleted.
+- [x] Unfinished uploads, replaced videos and the videos of deleted lectures are removed. A video still used by another lecture is kept.
+- [x] A video is put into a lecture while the job is deleting it: either the lecture is saved and the video stays, or the response is `video_not_found` and the video is deleted (tested on PostgreSQL).
+- [x] When S3 fails for one video, the others are still deleted, and that one is deleted by a later run.
 
 #### General
 
-- [ ] The script runs twice without errors on an old database.
-- [ ] A staff account that uploaded videos can be deleted, and students can still watch those videos.
+- [x] The script runs twice without errors on an old database.
+- [x] A staff account that uploaded videos can be deleted, and students can still watch those videos.
 - [ ] No Cloudinary code, settings or dependency is left, except for allowing downloads of old files.
-- [ ] The app starts with placeholder AWS settings.
+- [x] The app starts with placeholder AWS settings.
 
 ### Impact on existing work
 

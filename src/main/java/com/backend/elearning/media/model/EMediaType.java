@@ -6,7 +6,6 @@ import java.util.Arrays;
 
 public enum EMediaType {
     IMAGE,
-    VIDEO,
     FILE;
 
     public static EMediaType from(String value) {

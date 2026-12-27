@@ -143,11 +143,11 @@ sequenceDiagram
 
 ## 2. Course Authoring & Admin Publishing Workflow
 
-Instructors upload media to Cloudinary, build course curriculum (`Course` → `Section` → `Lecture` / `Quiz` → `Question` → `Answer`), and submit courses for admin review.
+Instructors upload images and videos to S3 (section 7), build course curriculum (`Course` → `Section` → `Lecture` / `Quiz` → `Question` → `Answer`), and submit courses for admin review.
 
 ```mermaid
 flowchart LR
-    M["Upload Media via MediaController (Cloudinary)"] --> C["Create Course (POST /api/v1/admin/courses)"]
+    M["Upload images and videos (S3)"] --> C["Create Course (POST /api/v1/admin/courses)"]
     C --> S["Add Sections (POST /api/v1/admin/sections)"]
     S --> L["Add Lectures (POST /api/v1/admin/lectures)"]
     S --> Q["Add Quizzes (POST /api/v1/admin/quizzes)"]
@@ -380,7 +380,44 @@ sequenceDiagram
 
 ## 7. Media Upload & Binary File Download
 
-- **Upload / Replace** (`POST /api/v1/medias`, `PUT /api/v1/medias/{id}`): Uploads `MultipartFile` to Cloudinary with `resource_type: auto`. For `video` uploads, extracts and returns video `duration`.
-- **Get URL** (`GET /api/v1/medias/{id}`): Generates the Cloudinary delivery URL.
-- **Delete** (`DELETE /api/v1/medias/{id}`): Removes the asset from Cloudinary by `public_id`.
-- **Binary Download** (`GET /api/v1/medias/download?fileUrl=...&fileName=...`): Fetches file bytes via Spring `RestClient` and streams `application/octet-stream` directly as `ResponseEntity<byte[]>`.
+All files are in one private S3 bucket behind CloudFront:
+
+| Folder | Content | Who can open it |
+|---|---|---|
+| `media/` | Images and files | Everyone with the link |
+| `videos/` | Lecture videos | Only with a signed link that is still valid |
+
+### Images and files
+
+- **Upload** (`POST /api/v1/medias`, or `POST /api/v1/medias/presigned-upload` to send the file straight to S3): both refuse videos and have the same limits. Students can upload images up to 5 MB, staff also files up to 100 MB.
+- **Get URL** (`GET /api/v1/medias/{id}`) and **delete** (`DELETE /api/v1/medias/{id}`, admins only).
+- **Binary download** (`GET /api/v1/medias/download?fileUrl=...&fileName=...`): only accepts links to `media/{uuid}` and old Cloudinary links. It fetches file bytes via Spring `RestClient` and streams `application/octet-stream` directly as `ResponseEntity<byte[]>`.
+
+### Lecture videos
+
+```mermaid
+sequenceDiagram
+    participant I as Instructor
+    participant A as API
+    participant S as S3
+    participant C as CloudFront
+    participant W as Student
+
+    I->>A: POST /admin/videos (name, type, size)
+    A-->>I: id and upload link (10 minutes)
+    I->>S: PUT the file
+    I->>A: POST /admin/videos/{id}/complete
+    A->>S: Is the file there?
+    A-->>I: The video is ready
+    I->>A: Save the lecture with the id
+    W->>A: GET /lectures/{id}/video
+    A->>A: Check access, sign the link
+    A-->>W: Watch link (4 hours)
+    W->>C: Play the video
+```
+
+- **Only the uploader and admins** can use a video. A lecture checks this when its `video` changes, not when it stays the same.
+- **Access is checked for every watch link:** enrolled students, the course owner and admins, whatever the status of the course. Other APIs only return the id.
+- **Unused videos are deleted.** `UnusedVideoRemoval` runs every hour and deletes videos that no visible lecture has used for 1 day, including unfinished uploads. Putting the video into a lecture starts the count again.
+- **Locks:** the job and saving a lecture both lock the `video` row before they check it. So a video is never deleted while a lecture takes it. S3 is only called when no transaction is open. If S3 fails, the row keeps `deleted_at`, and the next run tries again.
+- `media` cannot call `course`, so it asks through `VideoUsage`, which `course` implements.

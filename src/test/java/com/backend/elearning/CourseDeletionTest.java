@@ -19,12 +19,14 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.learning.model.LearningLecture;
 import com.backend.elearning.learning.model.LearningQuiz;
 import com.backend.elearning.learning.model.Note;
+import com.backend.elearning.media.model.Video;
 import com.backend.elearning.order.model.Cart;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -131,7 +133,7 @@ class CourseDeletionTest extends CourseApiTest {
 
     @Test
     void hiddenContentDisappearsFromEveryScreen() throws Exception {
-        Long secondLecture = addLecture("second-video");
+        Long secondLecture = addLecture(videoId);
         updateCourse(course -> course.setStatus(CourseStatus.PUBLISHED));
         expectDeleted(LECTURES + lectureId);
         expectDeleted(QUIZZES + quizId);
@@ -235,8 +237,8 @@ class CourseDeletionTest extends CourseApiTest {
 
     @Test
     void percentageCountsOnlyVisibleAndFinishedItems() throws Exception {
-        Long second = addLecture("second");
-        Long third = addLecture("third");
+        Long second = addLecture(videoId);
+        Long third = addLecture(videoId);
         save(lectureProgress(lectureId, true));
         save(lectureProgress(second, true));
         save(lectureProgress(third, false));
@@ -263,7 +265,7 @@ class CourseDeletionTest extends CourseApiTest {
 
     @Test
     void courseOnSaleKeepsOneLectureWithAVideo() throws Exception {
-        Long withoutVideo = addLecture(" ");
+        Long withoutVideo = addLecture(null);
         updateCourse(course -> course.setStatus(CourseStatus.PUBLISHED));
         String before = contentAndStudentData();
 
@@ -282,7 +284,7 @@ class CourseDeletionTest extends CourseApiTest {
         expectOk(send(PUT, LECTURES + withoutVideo, itemBody(), instructor));
         expectDeleted(LECTURES + withoutVideo);
         expectDeleted(QUIZZES + quizId);
-        addLecture("second-video");
+        addLecture(videoId);
         expectDeleted(LECTURES + lectureId);
     }
 
@@ -301,8 +303,8 @@ class CourseDeletionTest extends CourseApiTest {
     @Test
     void onlyOneOfTheLastTwoVideosCanBeDeletedAtTheSameTime() throws Exception {
         for (int i = 0; i < 10; i++) {
-            Long first = addLecture("first");
-            Long second = addLecture("second");
+            Long first = addLecture(videoId);
+            Long second = addLecture(videoId);
             updateCourse(course -> course.setStatus(CourseStatus.PUBLISHED));
             if (i == 0) {
                 expectDeleted(LECTURES + lectureId);
@@ -336,7 +338,7 @@ class CourseDeletionTest extends CourseApiTest {
     @Test
     void savingProgressOrANoteDuringTheDeleteNeverFailsUnexpectedly() throws Exception {
         for (int i = 0; i < 10; i++) {
-            Long lecture = addLecture("video");
+            Long lecture = addLecture(videoId);
             String use = i % 2 == 0
                     ? progressBody().replace(lectureId.toString(), lecture.toString())
                     : noteBody(null).replace(lectureId.toString(), lecture.toString());
@@ -434,11 +436,11 @@ class CourseDeletionTest extends CourseApiTest {
                 {"title": "Changed", "description": "Changed", "lecture_id": %d}""".formatted(lectureId);
     }
 
-    private Long addLecture(String video) {
+    private Long addLecture(UUID video) {
         return save(Lecture.builder()
                         .title("Added lecture")
                         .number(5)
-                        .videoId(video)
+                        .video(video == null ? null : entityManager.getReference(Video.class, video))
                         .duration(60)
                         .section(entityManager.getReference(Section.class, sectionId))
                         .build())

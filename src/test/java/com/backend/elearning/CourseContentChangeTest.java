@@ -36,7 +36,7 @@ class CourseContentChangeTest extends CourseApiTest {
     @ParameterizedTest
     @ValueSource(strings = {"INSTRUCTOR", "ADMIN"})
     void ownerAndAdminCanChangeEverything(String role) throws Exception {
-        RequestPostProcessor staff = as(role.equals("ADMIN") ? "admin" : owner, role);
+        RequestPostProcessor staff = role.equals("ADMIN") ? as("admin", role) : asStaff(owner);
 
         Long newSection = create(SECTIONS, sectionBody(courseId), staff);
         expectStatus("200", new Change(HttpMethod.PUT, SECTIONS + newSection, sectionBody(courseId)), staff);
@@ -80,7 +80,7 @@ class CourseContentChangeTest extends CourseApiTest {
         expectStatus(
                 "204",
                 new Change(HttpMethod.DELETE, COURSES + courseId, ""),
-                as(role.equals("ADMIN") ? "admin" : owner, role));
+                role.equals("ADMIN") ? as("admin", role) : asStaff(owner));
     }
 
     @Test
@@ -101,22 +101,22 @@ class CourseContentChangeTest extends CourseApiTest {
         String before = content();
 
         for (Change change : allChanges(sectionBody(courseId), itemBody(sectionId), quizId)) {
-            for (RequestPostProcessor staff : List.of(as(owner, "INSTRUCTOR"), as("admin", "ADMIN"))) {
+            for (RequestPostProcessor staff : List.of(asStaff(owner), as("admin", "ADMIN"))) {
                 expectError(send(change, staff), "400", ErrorCode.COURSE_UNDER_REVIEW);
             }
             expectError(send(change, as(otherInstructor, "INSTRUCTOR")), "403", ErrorCode.UNAUTHORIZED);
             assertThat(content()).as(change.toString()).isEqualTo(before);
         }
 
-        send(new Change(HttpMethod.POST, COURSES + courseId + "/unpublish", ""), as(owner, "INSTRUCTOR"))
+        send(new Change(HttpMethod.POST, COURSES + courseId + "/unpublish", ""), asStaff(owner))
                 .andExpect(jsonPath("$.status").value("204"));
-        expectStatus("200", new Change(HttpMethod.PUT, COURSES + courseId, courseBody()), as(owner, "INSTRUCTOR"));
+        expectStatus("200", new Change(HttpMethod.PUT, COURSES + courseId, courseBody()), asStaff(owner));
     }
 
     @ParameterizedTest
     @EnumSource(value = CourseStatus.class, names = "UNDER_REVIEW", mode = EnumSource.Mode.EXCLUDE)
     void everyEditKeepsTheStatusAndMovesTheEditTime(CourseStatus status) throws Exception {
-        RequestPostProcessor staff = as(owner, "INSTRUCTOR");
+        RequestPostProcessor staff = asStaff(owner);
         updateCourse(course -> course.setStatus(status));
         Long emptySection = create(SECTIONS, sectionBody(courseId), staff);
         Long unusedLecture = create(LECTURES, itemBody(emptySection), staff);
@@ -164,7 +164,7 @@ class CourseContentChangeTest extends CourseApiTest {
                 new Change(HttpMethod.PUT, LECTURES + targetLecture, ownItem),
                 new Change(HttpMethod.PUT, QUIZZES + targetQuiz, ownItem),
                 new Change(HttpMethod.PUT, QUESTIONS + targetQuestion, questionBody(quizId, null)))) {
-            expectError(send(change, as(owner, "INSTRUCTOR")), "403", ErrorCode.UNAUTHORIZED);
+            expectError(send(change, asStaff(owner)), "403", ErrorCode.UNAUTHORIZED);
             assertThat(content()).as(change.toString()).isEqualTo(before);
         }
     }
@@ -180,7 +180,7 @@ class CourseContentChangeTest extends CourseApiTest {
                     {"id": %d, "answer_text": "Changed answer", "correct": false},
                     {"id": %d, "answer_text": "Changed answer", "correct": false}]}""".formatted(quizId, ownAnswer, otherAnswer);
 
-        for (RequestPostProcessor staff : List.of(as(owner, "INSTRUCTOR"), as("admin", "ADMIN"))) {
+        for (RequestPostProcessor staff : List.of(asStaff(owner), as("admin", "ADMIN"))) {
             expectError(
                     send(new Change(HttpMethod.PUT, QUESTIONS + questionId, body), staff),
                     "400",
@@ -275,9 +275,9 @@ class CourseContentChangeTest extends CourseApiTest {
     }
 
     /** Fits lectures and quizzes. With a video, because the course is on sale. */
-    private static String itemBody(Long sectionId) {
+    private String itemBody(Long sectionId) {
         return """
-                {"title": "Changed", "number": 2, "duration": 60, "video": "video", "section_id": %d}""".formatted(sectionId);
+                {"title": "Changed", "number": 2, "duration": 60, "video": "%s", "section_id": %d}""".formatted(videoId, sectionId);
     }
 
     private static String questionBody(Long quizId, Long answerId) {
