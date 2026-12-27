@@ -55,7 +55,7 @@ public class NoteServiceImpl implements NoteService {
                 .time(notePostVM.second())
                 .build();
 
-        return NoteVM.fromModel(noteRepository.saveAndFlush(note), lecture.getId());
+        return NoteVM.fromModel(noteRepository.saveAndFlush(note));
     }
 
     @Override
@@ -69,7 +69,7 @@ public class NoteServiceImpl implements NoteService {
                 note.getLecture().getSection().getCourse().getId());
         note.setContent(notePostVM.content());
         note.setTime(notePostVM.second());
-        return NoteVM.fromModel(noteRepository.saveAndFlush(note), null);
+        return NoteVM.fromModel(noteRepository.saveAndFlush(note));
     }
 
     @Override
@@ -85,8 +85,7 @@ public class NoteServiceImpl implements NoteService {
     public List<NoteVM> getBySectionStudent(Long sectionId) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         List<Note> notes = noteRepository.findBySection(sectionId, email);
-        List<NoteVM> noteVMS =
-                notes.stream().map(note -> NoteVM.fromModel(note, null)).toList();
+        List<NoteVM> noteVMS = notes.stream().map(NoteVM::fromModel).toList();
         return noteVMS;
     }
 
@@ -94,8 +93,7 @@ public class NoteServiceImpl implements NoteService {
     public List<NoteVM> getAllByCourse(Long courseId) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         List<Note> notes = noteRepository.findByCourse(courseId, email);
-        List<NoteVM> noteVMS =
-                notes.stream().map(note -> NoteVM.fromModel(note, null)).toList();
+        List<NoteVM> noteVMS = notes.stream().map(NoteVM::fromModel).toList();
         return noteVMS;
     }
 }

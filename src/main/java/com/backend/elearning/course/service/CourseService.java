@@ -9,6 +9,7 @@ import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.CourseStatusPostVM;
 import com.backend.elearning.course.model.CourseVM;
 import com.backend.elearning.course.model.ELevel;
+import com.backend.elearning.course.model.RequiredItems;
 import com.backend.elearning.course.model.StaffCourseVM;
 import java.util.Collection;
 import java.util.List;
@@ -37,6 +38,9 @@ public interface CourseService {
 
     /** Full content without an access check. The caller must have checked access to the course. */
     CourseLearningVm getCourseBySlug(String slug);
+
+    /** What a student has to finish in the course. */
+    RequiredItems getRequiredItems(Long courseId);
 
     List<CourseListGetVM> getByUserId(Long userId);
 

@@ -2,6 +2,7 @@ package com.backend.elearning.learning.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.util.VietnamClock;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.identity.model.Student;
@@ -19,6 +20,7 @@ public class OrderCompletedEventListener {
     private final LearningCourseRepository learningCourseRepository;
     private final StudentService studentService;
     private final CourseService courseService;
+    private final VietnamClock clock;
 
     @ApplicationModuleListener
     public void on(OrderCompletedEvent event) {
@@ -32,8 +34,11 @@ public class OrderCompletedEventListener {
                 Course course = courseService
                         .findEntityById(courseId)
                         .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
-                LearningCourse learningCourse =
-                        LearningCourse.builder().student(student).course(course).build();
+                LearningCourse learningCourse = LearningCourse.builder()
+                        .student(student)
+                        .course(course)
+                        .enrolledAt(clock.now())
+                        .build();
                 learningCourseRepository.save(learningCourse);
             }
         }

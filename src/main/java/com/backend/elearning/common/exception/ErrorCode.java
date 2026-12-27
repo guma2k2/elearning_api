@@ -110,6 +110,12 @@ public enum ErrorCode {
     MAIL_SEND_FAILED("mail_send_failed", "Failed to send email: %s"),
     EXPORT_FAILED("export_failed", "Failed to export data: %s"),
     INVALID_MONTH("invalid_month", "Month must be between 1 and 12"),
+    QUIZ_NOT_GRADABLE("quiz_not_gradable", "Quiz %s has no question that can be graded"),
+    CERTIFICATE_NOT_AVAILABLE("certificate_not_available", "Course %s does not offer a certificate"),
+    CERTIFICATE_NOT_READY("certificate_not_ready", "You still have %s items to finish in course %s"),
+    CERTIFICATE_REVOKED("certificate_revoked", "Your certificate for course %s was revoked"),
+    CERTIFICATE_NOT_FOUND("certificate_not_found", "Certificate %s not found"),
+    STUDENT_NAME_REQUIRED("student_name_required", "Add your first and last name to your profile first"),
     INVALID_INPUT("invalid_input", "%s"),
     ;
 

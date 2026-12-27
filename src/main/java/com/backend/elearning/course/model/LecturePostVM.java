@@ -1,5 +1,6 @@
 package com.backend.elearning.course.model;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -23,4 +24,11 @@ public record LecturePostVM(
         @Size(max = 255, message = "video must have at most 255 characters")
         String video,
 
-        @NotNull(message = "section_id must not be null") Long sectionId) {}
+        @NotNull(message = "section_id must not be null") Long sectionId) {
+
+    /** Students could finish a video without a duration themselves. */
+    @AssertTrue(message = "duration must be at least 1 for a lecture with a video")
+    public boolean isVideoDurationGiven() {
+        return video == null || video.isBlank() || duration > 0;
+    }
+}

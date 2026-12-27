@@ -54,6 +54,11 @@ public class Lecture extends AbstractAuditEntity {
     @JoinColumn(name = "section_id")
     private Section section;
 
+    /** Only then can the watched time decide whether a student finished it. */
+    public boolean hasTimedVideo() {
+        return videoId != null && !videoId.isBlank() && duration > 0;
+    }
+
     public Lecture(LecturePostVM lecturePostVM, Section section) {
         this.title = lecturePostVM.title();
         this.number = lecturePostVM.number();

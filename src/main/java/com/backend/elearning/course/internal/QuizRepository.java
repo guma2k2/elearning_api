@@ -4,6 +4,7 @@ import com.backend.elearning.course.model.Quiz;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +12,14 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface QuizRepository extends JpaRepository<Quiz, Long> {
+
+    @Query("""
+            select distinct q.id
+            from Answer a
+            join a.question.quiz q
+            where a.correct = true and q.section.course.id = :courseId and q.deletedAt is null
+            """)
+    Set<Long> findGradableIdsByCourseId(@Param("courseId") Long courseId);
 
     @Query("select s.section.course.id from Quiz s where s.id = :id and s.deletedAt is null")
     Optional<Long> findCourseId(@Param("id") Long id);

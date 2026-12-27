@@ -42,9 +42,11 @@ class CourseContentAccessTest extends CourseApiTest {
     private static final String STAFF_QUESTION = "/api/v1/admin/questions/{id}";
     private static final String LEARN = "/api/v1/courses/{slug}/learn";
     private static final String LECTURE_PROGRESS = "/api/v1/learning-lectures";
-    private static final String QUIZ_PROGRESS = "/api/v1/learning-quizzes";
+    private static final String QUIZ_ATTEMPTS = "/api/v1/learning-quizzes/%d/attempts";
+    private static final String NO_ANSWERS = "{\"answers\": []}";
     private static final String NOTES = "/api/v1/notes";
     private static final String ITEMS = "$.data.sections[0].curriculums";
+    private static final String LEARNING_ITEMS = "$.data.course.sections[0].curriculums";
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
@@ -121,9 +123,10 @@ class CourseContentAccessTest extends CourseApiTest {
 
     @Test
     void enrolledStudentOwnerAndAdminCanLearn() throws Exception {
-        for (RequestPostProcessor caller :
-                List.of(as(enrolledStudent, "STUDENT"), as(owner, "INSTRUCTOR"), as("admin", "ADMIN"))) {
-            expectFullContent(learn(caller), "$.data.course.sections[0].curriculums")
+        RequestPostProcessor student = as(enrolledStudent, "STUDENT");
+        for (RequestPostProcessor caller : List.of(student, as(owner, "INSTRUCTOR"), as("admin", "ADMIN"))) {
+            ResultActions result = learn(caller);
+            (caller == student ? expectStudentContent(result) : expectFullContent(result, LEARNING_ITEMS))
                     .andExpect(jsonPath("$.data.section_id").value(sectionId))
                     .andExpect(jsonPath("$.data.curriculum_id").isNumber())
                     .andExpect(jsonPath("$.data.type").value("lecture"))
@@ -151,7 +154,7 @@ class CourseContentAccessTest extends CourseApiTest {
 
         expectError(learn(as(firstStudent, "STUDENT")), "403", ErrorCode.COURSE_NOT_ENROLLED);
         slug = firstSlug;
-        expectFullContent(learn(as(firstStudent, "STUDENT")), "$.data.course.sections[0].curriculums");
+        expectStudentContent(learn(as(firstStudent, "STUDENT")));
     }
 
     @Test
@@ -165,7 +168,7 @@ class CourseContentAccessTest extends CourseApiTest {
                         .with(student))
                 .andExpect(jsonPath("$.status").value("204"));
 
-        expectFullContent(learn(student), "$.data.course.sections[0].curriculums");
+        expectStudentContent(learn(student));
     }
 
     @ParameterizedTest
@@ -173,7 +176,7 @@ class CourseContentAccessTest extends CourseApiTest {
     void enrolledStudentKeepsAccessWhateverTheStatus(CourseStatus status) throws Exception {
         updateCourse(course -> course.setStatus(status));
 
-        expectFullContent(learn(as(enrolledStudent, "STUDENT")), "$.data.course.sections[0].curriculums");
+        expectStudentContent(learn(as(enrolledStudent, "STUDENT")));
     }
 
     @Test
@@ -185,19 +188,8 @@ class CourseContentAccessTest extends CourseApiTest {
                 .setParameter("oldEmail", enrolledStudent)
                 .executeUpdate());
 
-        expectFullContent(learn(as(newEmail, "STUDENT")), "$.data.course.sections[0].curriculums");
+        expectStudentContent(learn(as(newEmail, "STUDENT")));
         expectError(learn(as(enrolledStudent, "STUDENT")), "403", ErrorCode.COURSE_NOT_ENROLLED);
-    }
-
-    @Test
-    void studentEnrolledTwiceHasAccess() throws Exception {
-        transaction.executeWithoutResult(_ -> enroll(enrolledStudent));
-
-        expectFullContent(learn(as(enrolledStudent, "STUDENT")), "$.data.course.sections[0].curriculums");
-        mockMvc.perform(post("/api/v1/learning-course")
-                        .param("courseId", courseId.toString())
-                        .with(as(enrolledStudent, "STUDENT")))
-                .andExpect(jsonPath("$.status").value("204"));
     }
 
     @Test
@@ -205,7 +197,7 @@ class CourseContentAccessTest extends CourseApiTest {
         RequestPostProcessor student = as(otherStudent, "STUDENT");
         expectError(sendDuringEnrollment(otherStudent, () -> learn(student)), "403", ErrorCode.COURSE_NOT_ENROLLED);
 
-        expectFullContent(learn(student), "$.data.course.sections[0].curriculums");
+        expectStudentContent(learn(student));
     }
 
     @Test
@@ -247,15 +239,6 @@ class CourseContentAccessTest extends CourseApiTest {
     }
 
     @Test
-    void studentEnrolledTwiceSavesProgressAndNotes() throws Exception {
-        transaction.executeWithoutResult(_ -> enroll(enrolledStudent));
-
-        expectAllSaved(enrolledStudent);
-
-        assertThat(savedRecords(enrolledStudent)).isEqualTo(3);
-    }
-
-    @Test
     void studentWithoutEnrollmentSavesNothing() throws Exception {
         String studentOfAnotherCourse = enrolledStudent;
         createCourse();
@@ -263,7 +246,8 @@ class CourseContentAccessTest extends CourseApiTest {
         for (String student : List.of(otherStudent, studentOfAnotherCourse)) {
             expectError(
                     save(LECTURE_PROGRESS, lectureProgress(lectureId), student), "403", ErrorCode.COURSE_NOT_ENROLLED);
-            expectError(save(QUIZ_PROGRESS, quizProgress(quizId), student), "403", ErrorCode.COURSE_NOT_ENROLLED);
+            expectError(
+                    save(QUIZ_ATTEMPTS.formatted(quizId), NO_ANSWERS, student), "403", ErrorCode.COURSE_NOT_ENROLLED);
             expectError(save(NOTES, note(lectureId), student), "403", ErrorCode.COURSE_NOT_ENROLLED);
 
             assertThat(savedRecords(student)).isZero();
@@ -292,7 +276,8 @@ class CourseContentAccessTest extends CourseApiTest {
 
         expectError(
                 save(LECTURE_PROGRESS, lectureProgress(lectureId), otherStudent), "403", ErrorCode.COURSE_NOT_ENROLLED);
-        expectError(save(QUIZ_PROGRESS, quizProgress(quizId), otherStudent), "403", ErrorCode.COURSE_NOT_ENROLLED);
+        expectError(
+                save(QUIZ_ATTEMPTS.formatted(quizId), NO_ANSWERS, otherStudent), "403", ErrorCode.COURSE_NOT_ENROLLED);
 
         assertThat(savedRecords(otherStudent)).isEqualTo(2);
         for (String record : List.of("LearningLecture", "LearningQuiz")) {
@@ -334,14 +319,17 @@ class CourseContentAccessTest extends CourseApiTest {
                 "400",
                 ErrorCode.LECTURE_NOT_FOUND);
         expectError(save(NOTES, note(UNKNOWN_ID), enrolledStudent), "400", ErrorCode.LECTURE_NOT_FOUND);
-        expectError(save(QUIZ_PROGRESS, quizProgress(UNKNOWN_ID), enrolledStudent), "400", ErrorCode.QUIZ_NOT_FOUND);
+        expectError(
+                save(QUIZ_ATTEMPTS.formatted(UNKNOWN_ID), NO_ANSWERS, enrolledStudent),
+                "400",
+                ErrorCode.QUIZ_NOT_FOUND);
     }
 
     private void expectAllSaved(String student) throws Exception {
         save(LECTURE_PROGRESS, lectureProgress(lectureId), student)
-                .andExpect(jsonPath("$.status").value("204"));
-        save(QUIZ_PROGRESS, quizProgress(quizId), student)
-                .andExpect(jsonPath("$.status").value("204"));
+                .andExpect(jsonPath("$.status").value("200"));
+        save(QUIZ_ATTEMPTS.formatted(quizId), NO_ANSWERS, student)
+                .andExpect(jsonPath("$.status").value("200"));
         save(NOTES, note(lectureId), student)
                 .andExpect(jsonPath("$.status").value("200"))
                 .andExpect(jsonPath("$.data.content").value("My note"));
@@ -355,11 +343,6 @@ class CourseContentAccessTest extends CourseApiTest {
     private static String lectureProgress(Long lectureId) {
         return """
                 {"lecture_id": %d, "watching_second": 60, "finished": true}""".formatted(lectureId);
-    }
-
-    private static String quizProgress(Long quizId) {
-        return """
-                {"quiz_id": %d, "finished": true}""".formatted(quizId);
     }
 
     private static String note(Long lectureId) {
@@ -397,7 +380,22 @@ class CourseContentAccessTest extends CourseApiTest {
         };
     }
 
+    /** The same as the full content, but without the correct answers. */
+    private ResultActions expectStudentContent(ResultActions result) throws Exception {
+        String answer = LEARNING_ITEMS + "[1].questions[0].answers[0]";
+        return expectItems(result, LEARNING_ITEMS)
+                .andExpect(jsonPath(answer + ".reason").doesNotExist())
+                .andExpect(jsonPath(answer + ".correct").doesNotExist());
+    }
+
     private ResultActions expectFullContent(ResultActions result, String items) throws Exception {
+        String answer = items + "[1].questions[0].answers[0]";
+        return expectItems(result, items)
+                .andExpect(jsonPath(answer + ".reason").value("secret-reason"))
+                .andExpect(jsonPath(answer + ".correct").value(true));
+    }
+
+    private ResultActions expectItems(ResultActions result, String items) throws Exception {
         return result.andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("200"))
                 .andExpect(jsonPath(items + "[0].video_id").value("secret-video"))
@@ -407,10 +405,6 @@ class CourseContentAccessTest extends CourseApiTest {
                 .andExpect(jsonPath(items + "[0].watching_second").value(0))
                 .andExpect(jsonPath(items + "[1].questions[0].title").value("secret-question"))
                 .andExpect(jsonPath(items + "[1].questions[0].answers[0].answer_text")
-                        .value("secret-answer"))
-                .andExpect(
-                        jsonPath(items + "[1].questions[0].answers[0].reason").value("secret-reason"))
-                .andExpect(
-                        jsonPath(items + "[1].questions[0].answers[0].correct").value(true));
+                        .value("secret-answer"));
     }
 }

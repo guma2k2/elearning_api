@@ -1,8 +1,13 @@
 package com.backend.elearning.learning.internal;
 
 import com.backend.elearning.learning.model.LearningLecture;
+import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -10,41 +15,27 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface LearningLectureRepository extends JpaRepository<LearningLecture, Long> {
 
-    @Query("""
-           select ll
-           from LearningLecture ll
-           left join fetch ll.student s
-           left join fetch ll.lecture l
-           left join fetch l.section se
-           left join fetch se.course c
-           where ll.accessTime = (
-               select max(ll2.accessTime)
-               from LearningLecture ll2
-               where ll2.student.id = s.id
-           )
-           and s.email = :email
-           and c.slug = :slug
-            """)
-    Optional<LearningLecture> findMaxAccessTimeByEmailAndCourseSlug(
-            @Param("email") String email, @Param("slug") String slug);
+    /** Returns 1 when the row is new. Waits for another request that is adding the same row. */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+        insert into learning_lecture (student_id, lecture_id, access_time, finished, watching_second, watched_second)
+        values (:studentId, :lectureId, :accessTime, false, 0, 0)
+        on conflict (student_id, lecture_id) do nothing
+    """)
+    int insertIfAbsent(
+            @Param("studentId") Long studentId,
+            @Param("lectureId") Long lectureId,
+            @Param("accessTime") LocalDateTime accessTime);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from LearningLecture p where p.student.id = :studentId and p.lecture.id = :lectureId")
+    Optional<LearningLecture> findForUpdate(@Param("studentId") Long studentId, @Param("lectureId") Long lectureId);
 
     @Query("""
-        select count(distinct l.id)
-        from LearningLecture  ll
-        join  ll.student st
-        join  ll.lecture l
-        join  l.section s
-        join  s.course c
-        where st.email = :email and c.id = :courseId and ll.finished = true and l.deletedAt is null
+        select new com.backend.elearning.learning.internal.ItemProgress(
+            p.lecture.id, p.finished, p.watchingSecond, p.accessTime)
+        from LearningLecture p
+        where p.student.email = :email and p.lecture.section.course.id = :courseId
     """)
-    Long countByCourseAndStudent(@Param("email") String email, @Param("courseId") Long courseId);
-
-    @Query("""
-        select ll
-        from LearningLecture ll
-        left join fetch ll.student s
-        left join fetch  ll.lecture l
-        where s.email = :email and l.id = :lectureId and ll.finished = true
-    """)
-    Optional<LearningLecture> findByEmailAndLectureId(@Param("email") String email, @Param("lectureId") Long lectureId);
+    List<ItemProgress> findProgress(@Param("email") String email, @Param("courseId") Long courseId);
 }

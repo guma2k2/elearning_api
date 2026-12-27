@@ -179,7 +179,6 @@ class DiscussionAccessTest extends CourseApiTest {
         Long question = saveQuestion(enrolledStudent);
         saveStudentAnswer(question, enrolledStudent);
         saveStaffAnswer(question, owner);
-        transaction.executeWithoutResult(_ -> enroll(enrolledStudent));
 
         for (String list : lists()) {
             for (RequestPostProcessor caller :

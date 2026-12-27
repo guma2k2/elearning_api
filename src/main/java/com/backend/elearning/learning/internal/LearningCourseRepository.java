@@ -33,7 +33,6 @@ public interface LearningCourseRepository extends JpaRepository<LearningCourse, 
     """)
     Long countStudentByCourseId(@Param("courseId") Long courseId);
 
-    // Works for a student enrolled twice, which the database does not prevent.
     boolean existsByStudentEmailAndCourseId(String email, Long courseId);
 
     @Query("select lc.course.id from LearningCourse lc where lc.student.email = :email and lc.course.id in :courseIds")
