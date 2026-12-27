@@ -56,6 +56,7 @@ Các điểm dưới đây đọc từ code trên `dev`.
 - Lưu thông báo và trạng thái đã đọc, để người không mở web lúc đó vẫn thấy.
 - Gửi 5 loại thông báo qua email và trong app.
 - Cho admin bật, tắt email và realtime của từng loại.
+- Cập nhật `docs/main-flows.md` và `docs/system-design`, vì nếu không chúng sẽ mô tả cách hoạt động cũ.
 
 ## Không làm
 
@@ -71,7 +72,6 @@ Các điểm dưới đây đọc từ code trên `dev`.
 - Không phân trang hay kiểm tra nội dung Q&A, và không bỏ email khỏi các API Q&A. Các phần đó thuộc spec riêng.
 - Không gồm thay đổi ở website. Phần đó sẽ cập nhật sau.
 - Không thêm dependency vào `pom.xml`.
-- Không cập nhật `docs/main-flows.md` và `docs/system-design`.
 
 ## Quy tắc
 
@@ -312,8 +312,8 @@ Tin ở `/user/queue/notifications` là một phần tử của `content` ở tr
 **Phần B**
 
 - **Hướng phụ thuộc:** `notification` nghe event trong `api/` của `course`, `order`, `payment` và `discussion`. Không module nào phụ thuộc ngược lại. `discussion` chưa có `api/`.
-- **Event chỉ nên chứa id, không chứa tiêu đề hay nội dung.** Cột `serialized_event` của Spring Modulith 2.2 không khai báo độ dài, nên Hibernate tạo thành `varchar(255)`. Event dài hơn sẽ làm hỏng chính việc đang lưu. `notification` tự đọc nội dung lúc xử lý. Nếu lúc đó câu hỏi hoặc câu trả lời đã bị xóa thì bỏ qua.
-- **Hai bước:** listener thứ nhất lưu dòng `notification` bằng `insert ... on conflict do nothing`. Mỗi dòng mới phát một event riêng, không gộp id của nhiều admin vào một event vì giới hạn 255 ký tự ở trên. Sau đó hai listener khác lo đẩy realtime và gửi email. Listener gửi email dùng `Propagation.NOT_SUPPORTED` như `VerificationCodeRequestedEventListener`.
+- **Event chỉ nên chứa id, enum và số tiền, không chứa tiêu đề hay nội dung.** Cột `serialized_event` của Spring Modulith 2.2 không khai báo độ dài, nên Hibernate tạo thành `varchar(255)`. Event dài hơn sẽ làm hỏng chính việc đang lưu. `notification` tự đọc nội dung lúc xử lý. Nếu lúc đó câu hỏi hoặc câu trả lời đã bị xóa thì bỏ qua.
+- **Hai bước:** listener thứ nhất lưu dòng `notification` bằng `insert ... on conflict do nothing`. Mỗi dòng mới phát một event riêng, không gộp id của nhiều admin vào một event vì giới hạn 255 ký tự ở trên. Sau đó hai listener khác lo đẩy realtime và gửi email. Tất cả các listener này dùng `Propagation.NOT_SUPPORTED` như `VerificationCodeRequestedEventListener`. Listener có transaction giữ một kết nối database trong khi cần thêm một kết nối nữa để đánh dấu event đã xong, nên một event cho nhiều admin sẽ dùng hết connection pool.
 - **Không gửi email ngay trong listener của `OrderCompletedEvent`.** `PurchaseEventRetry` chạy lại mọi listener lỗi của event này, tối đa 10 lần, nên email lỗi sẽ bị gửi lại, trái với quy tắc 24.
 - **`event_key`:** `order:{id}`, `question:{id}`, `student-answer:{id}`, `user-answer:{id}`, `refund:{payment_id}`, `transaction:{id}:{reason}`. Duyệt khóa và mở lại kiểm tra có thể xảy ra nhiều lần với cùng một id, nên event cần một UUID riêng. Khóa của giao dịch phải có `reason`: một giao dịch `NO_CODE` được admin gán cho đơn sai số tiền sẽ thành `MISMATCHED`, rồi quay lại `UNMATCHED` với `ALREADY_PAID` khi đơn được trả bằng khoản khác. Nếu chỉ dùng `transaction:{id}` thì mất thông báo thứ hai.
 - **Quy tắc 12:** `OrderCompletedEvent` có `course_ids` rỗng khi học viên đã có mọi khóa trong đơn. Trường hợp này chỉ có thông báo `REFUND` cho admin.
@@ -352,36 +352,36 @@ ui:
 
 ### B. Thông báo
 
-- [ ] Mỗi loại ở quy tắc 12 tạo đúng thông báo cho đúng người, cả email và trong app.
-- [ ] Đơn 0đ có thông báo. Đơn chỉ gồm khóa đã có không báo mua thành công, và admin nhận `REFUND`.
-- [ ] Ba trường hợp ở quy tắc 13 đúng. Người tự trả lời câu hỏi của mình không nhận thông báo.
-- [ ] Duyệt, từ chối và gỡ khóa có đúng `result` và lý do. Duyệt lại khóa đang bán và instructor tự gỡ khóa không có thông báo.
-- [ ] Mỗi chỗ chuyển giao dịch sang `UNMATCHED` tạo một thông báo cho mỗi admin đang hoạt động. Admin đóng kiểm tra không tạo thông báo.
-- [ ] Giao dịch `NO_CODE` được gán cho một đơn sai số tiền, sau đó đơn được trả bằng khoản khác: mỗi admin có hai thông báo `TRANSACTION` cho giao dịch đó.
-- [ ] Học viên và staff có cùng email, hoặc cùng id, không nhận thông báo của nhau, ở cả API và realtime.
-- [ ] Tài khoản bị vô hiệu hóa không nhận email và không có dòng mới.
-- [ ] Mail server lỗi: câu hỏi vẫn được lưu, thông báo vẫn hiện trong app, và email không được gửi lại.
-- [ ] Người không mở web lúc đó vẫn thấy thông báo khi tải danh sách. Người mở 2 tab nhận ở cả 2 tab.
-- [ ] Đổi tên khóa hoặc xóa câu hỏi không làm đổi thông báo cũ.
-- [ ] Tên khóa có `<script>` và ký tự xuống dòng hiện đúng dạng chữ trong email, và email vẫn gửi được.
-- [ ] Khi chưa đặt biến nào, nút trong cả 5 loại email mở `ui.url`. Đặt `UI_LINK_STUDENT_QUESTION` thành `https://example.com/learn/{course_slug}?question={question_id}` thì email có đúng slug và id. Slug có dấu tiếng Việt vẫn tạo ra link mở được.
-- [ ] Danh sách, `unread`, số chưa đọc và phân trang đúng. `pageSize` 51 trả về lỗi như các API phân trang khác.
-- [ ] Đọc thông báo của người khác trả về `notification_not_found` và không thay đổi gì. Đọc hai lần giữ thời điểm đầu.
+- [x] Mỗi loại ở quy tắc 12 tạo đúng thông báo cho đúng người, cả email và trong app.
+- [x] Đơn 0đ có thông báo. Đơn chỉ gồm khóa đã có không báo mua thành công, và admin nhận `REFUND`.
+- [x] Ba trường hợp ở quy tắc 13 đúng. Người tự trả lời câu hỏi của mình không nhận thông báo.
+- [x] Duyệt, từ chối và gỡ khóa có đúng `result` và lý do. Duyệt lại khóa đang bán và instructor tự gỡ khóa không có thông báo.
+- [x] Mỗi chỗ chuyển giao dịch sang `UNMATCHED` tạo một thông báo cho mỗi admin đang hoạt động. Admin đóng kiểm tra không tạo thông báo.
+- [x] Giao dịch `NO_CODE` được gán cho một đơn sai số tiền, sau đó đơn được trả bằng khoản khác: mỗi admin có hai thông báo `TRANSACTION` cho giao dịch đó.
+- [x] Học viên và staff có cùng email, hoặc cùng id, không nhận thông báo của nhau, ở cả API và realtime.
+- [x] Tài khoản bị vô hiệu hóa không nhận email và không có dòng mới.
+- [x] Mail server lỗi: câu hỏi vẫn được lưu, thông báo vẫn hiện trong app, và email không được gửi lại.
+- [x] Người không mở web lúc đó vẫn thấy thông báo khi tải danh sách. Người mở 2 tab nhận ở cả 2 tab.
+- [x] Đổi tên khóa hoặc xóa câu hỏi không làm đổi thông báo cũ.
+- [x] Tên khóa có `<script>` và ký tự xuống dòng hiện đúng dạng chữ trong email, và email vẫn gửi được.
+- [x] Khi chưa đặt biến nào, nút trong cả 5 loại email mở `ui.url`. Đặt `UI_LINK_STUDENT_QUESTION` thành `https://example.com/learn/{course_slug}?question={question_id}` thì email có đúng slug và id. Slug có dấu tiếng Việt vẫn tạo ra link mở được.
+- [x] Danh sách, `unread`, số chưa đọc và phân trang đúng. `pageSize` 51 trả về lỗi như các API phân trang khác.
+- [x] Đọc thông báo của người khác trả về `notification_not_found` và không thay đổi gì. Đọc hai lần giữ thời điểm đầu.
 
 ### C. Setting
 
-- [ ] Chưa lưu lần nào thì API trả về 10 công tắc đều bật.
-- [ ] Mỗi tổ hợp của `email` và `realtime` cho đúng kết quả ở quy tắc 22, 23 và 41.
-- [ ] Thiếu một loại hoặc một công tắc, hoặc giá trị null, trả về `bad_request` và không lưu gì.
-- [ ] Học viên và instructor nhận `unauthorized`, người chưa đăng nhập nhận `unauthenticated`.
-- [ ] Tắt mọi công tắc thì 4 loại email tài khoản vẫn được gửi.
+- [x] Chưa lưu lần nào thì API trả về 10 công tắc đều bật.
+- [x] Mỗi tổ hợp của `email` và `realtime` cho đúng kết quả ở quy tắc 22, 23 và 41.
+- [x] Thiếu một loại hoặc một công tắc, hoặc giá trị null, trả về `bad_request` và không lưu gì.
+- [x] Học viên và instructor nhận `unauthorized`, người chưa đăng nhập nhận `unauthenticated`.
+- [x] Tắt mọi công tắc thì 4 loại email tài khoản vẫn được gửi.
 
 ### Chung
 
-- [ ] Xử lý cùng một sự kiện hai lần, kể cả cùng lúc, chỉ tạo một thông báo và một email cho mỗi người (kiểm tra trên PostgreSQL).
-- [ ] Hai request cùng lúc đánh dấu đã đọc đều thành công.
-- [ ] Xóa một staff có thông báo không bị lỗi.
-- [ ] Script chạy hai lần không lỗi trên database cũ. Sau đó lưu được setting mới.
+- [x] Xử lý cùng một sự kiện hai lần, kể cả cùng lúc, chỉ tạo một thông báo và một email cho mỗi người (kiểm tra trên PostgreSQL).
+- [x] Hai request cùng lúc đánh dấu đã đọc đều thành công.
+- [x] Xóa một staff có thông báo không bị lỗi.
+- [x] Script chạy hai lần không lỗi trên database cũ. Sau đó lưu được setting mới.
 - [ ] `.\mvnw.cmd test` chạy thành công, gồm cả `ModulithStructureTest`.
 
 ## Ảnh hưởng đến phần đang có

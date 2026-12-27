@@ -204,4 +204,10 @@ public class UserServiceImpl implements UserService {
     public Optional<User> findEntityById(Long id) {
         return userRepository.findById(id);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<User> findActiveAdmins() {
+        return userRepository.findByRoleAndActiveTrue(ERole.ROLE_ADMIN);
+    }
 }

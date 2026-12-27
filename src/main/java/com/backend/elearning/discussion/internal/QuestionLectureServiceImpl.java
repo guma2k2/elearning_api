@@ -8,6 +8,7 @@ import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
 import com.backend.elearning.course.service.SectionService;
+import com.backend.elearning.discussion.api.QuestionCreatedEvent;
 import com.backend.elearning.discussion.model.AnswerLecture;
 import com.backend.elearning.discussion.model.QuestionLecture;
 import com.backend.elearning.discussion.model.QuestionLectureGetVM;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +46,7 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
     private final CourseService courseService;
     private final SectionService sectionService;
     private final EnrollmentLookup enrollmentLookup;
+    private final ApplicationEventPublisher eventPublisher;
 
     public QuestionLectureServiceImpl(
             QuestionLectureRepo questionLectureRepo,
@@ -53,7 +56,8 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
             StudentAnswerRepo studentAnswerRepo,
             CourseService courseService,
             SectionService sectionService,
-            EnrollmentLookup enrollmentLookup) {
+            EnrollmentLookup enrollmentLookup,
+            ApplicationEventPublisher eventPublisher) {
         this.questionLectureRepo = questionLectureRepo;
         this.studentService = studentService;
         this.lectureService = lectureService;
@@ -62,6 +66,7 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
         this.courseService = courseService;
         this.sectionService = sectionService;
         this.enrollmentLookup = enrollmentLookup;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -83,6 +88,7 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
                 .build();
 
         QuestionLecture savedQuestionLecture = questionLectureRepo.saveAndFlush(questionLecture);
+        eventPublisher.publishEvent(new QuestionCreatedEvent(savedQuestionLecture.getId()));
         return QuestionLectureVM.fromModel(savedQuestionLecture);
     }
 

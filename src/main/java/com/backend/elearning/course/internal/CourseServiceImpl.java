@@ -3,8 +3,11 @@ package com.backend.elearning.course.internal;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.common.util.ConvertTitleToSlug;
 import com.backend.elearning.common.util.Discounts;
+import com.backend.elearning.course.api.CourseReviewResult;
+import com.backend.elearning.course.api.CourseReviewedEvent;
 import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseLearningVm;
@@ -37,12 +40,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -64,6 +69,7 @@ public class CourseServiceImpl implements CourseService {
     private final CourseEdits courseEdits;
     private final List<ContentUseCheck> contentUseChecks;
     private final CoursePromotions coursePromotions;
+    private final ApplicationEventPublisher eventPublisher;
     private static final String LECTURE_TYPE = "lecture";
     private static final String QUIZ_TYPE = "quiz";
     private static final String sortBy = "updatedAt";
@@ -81,7 +87,8 @@ public class CourseServiceImpl implements CourseService {
             UserService userService,
             CourseEdits courseEdits,
             List<ContentUseCheck> contentUseChecks,
-            CoursePromotions coursePromotions) {
+            CoursePromotions coursePromotions,
+            ApplicationEventPublisher eventPublisher) {
         this.courseRepository = courseRepository;
         this.categoryRepository = categoryRepository;
         this.sectionService = sectionService;
@@ -91,6 +98,7 @@ public class CourseServiceImpl implements CourseService {
         this.courseEdits = courseEdits;
         this.contentUseChecks = contentUseChecks;
         this.coursePromotions = coursePromotions;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -419,7 +427,23 @@ public class CourseServiceImpl implements CourseService {
         } else {
             course.setReasonRefused(courseStatusPostVM.reason());
         }
+        CourseStatus oldStatus = course.getStatus();
         course.setStatus(newStatus);
+        if (newStatus != oldStatus) {
+            publishReview(courseId, oldStatus, newStatus);
+        }
+    }
+
+    private void publishReview(Long courseId, CourseStatus oldStatus, CourseStatus newStatus) {
+        CourseReviewResult result;
+        if (newStatus == CourseStatus.PUBLISHED) {
+            result = CourseReviewResult.APPROVED;
+        } else {
+            result = oldStatus == CourseStatus.PUBLISHED ? CourseReviewResult.TAKEN_DOWN : CourseReviewResult.REFUSED;
+        }
+        Long reviewerId =
+                userService.getByEmail(SecurityUtils.currentUserEmail()).getId();
+        eventPublisher.publishEvent(new CourseReviewedEvent(UUID.randomUUID(), courseId, result, reviewerId));
     }
 
     @Override

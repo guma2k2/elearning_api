@@ -324,6 +324,39 @@ sequenceDiagram
 
 ---
 
+### Notifications
+
+| Type | When | Who |
+|---|---|---|
+| `PURCHASE_COMPLETED` | An order gives the student at least one new course | The student |
+| `NEW_QUESTION` | A student asks a question | The course owner |
+| `NEW_ANSWER` | Someone answers | The student who asked. When that student writes again, the course owner |
+| `COURSE_REVIEWED` | An admin approves, refuses or takes down a course | The course owner |
+| `PAYMENT_ACTION_REQUIRED` | A new item in one of the lists in "What admins have to check", except `PROCESSING_FAILED` | Every active admin |
+
+```mermaid
+sequenceDiagram
+    participant M as Other module
+    participant L as Listener of notification
+    participant DB as notification table
+    participant P as NotificationPusher
+    participant E as NotificationMailer
+
+    M->>L: Event (after commit)
+    L->>DB: One row for each active recipient, unless it exists
+    DB-->>P: NotificationSavedEvent for each new row
+    P-->>P: /user/queue/notifications
+    DB-->>E: NotificationSavedEvent for each new row
+    E-->>E: Email to the current address
+```
+
+- Admins turn email and realtime on or off for each type with `PUT /api/v1/admin/settings/notifications`. With realtime off, the notification is not shown in the bell either. With both off, nothing is saved.
+- The people who answer or review are not notified about it themselves.
+- A row keeps the titles and content from the time it was created. `event_key` prevents a second notification when an event is handled again.
+- A failed email or push is not repeated, and does not affect the other. Only `OrderCompletedEvent` is handled again after a failure.
+
+---
+
 ## 6. Role-Scoped Analytics Dashboard & Excel Exports
 
 `StatisticService` dynamically scopes queries based on the authenticated user's `ERole`:

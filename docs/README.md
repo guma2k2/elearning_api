@@ -38,7 +38,6 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | Module | Layer | Key Features |
 |---|---|---|
 | `common` (`OPEN`) | L0 | Auditing base entity, `ApiResponse` / `PageResponse`, `GlobalExceptionHandler`, `AuthEntryPointException`, JWT security filter/config, OpenAPI, CORS, WebSocket config |
-| `notification` | L1 | SMTP email dispatch (`MailService`) |
 | `media` | L1 | Cloudinary file upload/update/delete, URL lookup, binary download |
 | `payment` | L1 | VNPay web/mobile checkout URL generation, callback handling, payment persistence and expiry, payments of 0 without VNPay, `PaymentCompletedEvent` |
 | `identity` | L2 | Login, register, email OTP verification & resend, Google OAuth2 (web/mobile), forgot/update password, user & student management |
@@ -48,6 +47,7 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | `learning` | L6 | Course enrollments (event-driven + manual), lecture video progress, quiz completion, timestamped notes |
 | `discussion` | L7 | Lecture Q&A threads, student/instructor answers, real-time STOMP WebSocket chat broadcast |
 | `analytics` | L8 | Admin/instructor dashboard metrics, yearly/monthly revenue series, course revenue report, Excel `.xlsx` exports |
+| `notification` | L8 | Notifications in the bell, in realtime and by email, their settings, and the account emails (`MailService`) |
 
 ---
 
@@ -124,5 +124,6 @@ Source: [`SecurityFilterChainConfig.java`](../src/main/java/com/backend/elearnin
 |---|---|
 | `ROLE_ADMIN` | `/api/v1/users/*`, `/api/v1/admin/category/*`, `/api/v1/admin/coupons/*`, `/api/v1/admin/reviews/*`, `/api/v1/admin/students/*`, `/api/v1/admin/orders/*`, `/api/v1/admin/courses/*/status/*` |
 | `ROLE_INSTRUCTOR` or `ROLE_ADMIN` | `/api/v1/admin/courses/*`, `/api/v1/admin/lectures/*`, `/api/v1/admin/quizzes/*`, `/api/v1/statistic/*` |
+| Any login | `/api/v1/notifications/*` |
 | `ROLE_STUDENT` | `/api/v1/payments/*`, `/api/v1/orders`, `/api/v1/orders/*/status/*`, `/api/v1/orders/user`, `/api/v1/notes/*`, `/api/v1/learning-course/*`, `/api/v1/learning-lectures/*`, `/api/v1/learning-quizzes/*`, `/api/v1/carts/*` |
 | Public (`permitAll`) | All other routes (e.g., `/api/v1/auth/**`, public catalog browsing, `/swagger-ui.html`, `/v3/api-docs`, `/ws`, `/sockjs/ws`) |

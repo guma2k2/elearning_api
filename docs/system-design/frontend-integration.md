@@ -25,6 +25,7 @@ API contract for client applications: path, access, validation, request and resp
 19. [Media](#19-media)
 20. [Error codes](#20-error-codes)
 21. [Known issues](#21-known-issues)
+22. [Notifications](#22-notifications)
 
 ---
 
@@ -3857,10 +3858,11 @@ STOMP over WebSocket. Send the access token in the `Authorization: Bearer <token
 | WebSocket endpoint | `/ws` |
 | SockJS endpoint | `/sockjs/ws` |
 | Subscribe | `/topic/questions/{questionId}`: enrolled students, the course owner and admins |
+| Subscribe | `/user/queue/notifications`: every account, for its own [notifications](#22-notifications) |
 
 These paths have no `/api/v1` prefix.
 
-**Message:** an Answer object, **without** the response envelope and without the author's `email`
+**Message** on `/topic/questions/{questionId}`: an Answer object, **without** the response envelope and without the author's `email`
 
 ```json
 {
@@ -4110,3 +4112,84 @@ Current server behaviour that affects the UI.
 | `PUT /admin/questions/{id}` | Returns `bad_request` when the quiz id is above 127 | None |
 | `GET /statistic/time` | `total` is 100 times too small, and 100 times smaller again in the export | Multiply by 100 for display, and again before exporting |
 | Login with an unverified or deactivated account | Returns `internal_error`, not a specific code | Offer "resend code" when login fails with `internal_error` |
+
+---
+
+## 22. Notifications
+
+**Access** for the bell: every logged-in account, which only sees its own notifications.
+
+### Notification object
+
+```json
+{
+  "id": 57,
+  "type": "NEW_ANSWER",
+  "data": {
+    "course_id": 12,
+    "course_title": "Spring Boot",
+    "course_slug": "spring-boot",
+    "lecture_id": 40,
+    "lecture_title": "Transactions",
+    "question_id": 8,
+    "question_title": "When does it roll back?",
+    "actor_name": "Tran Thi B",
+    "excerpt": "Only for unchecked exceptions by default."
+  },
+  "read": false,
+  "created_at": "2027-01-15T10:30:00"
+}
+```
+
+| `type` | `data` |
+|---|---|
+| `PURCHASE_COMPLETED` | `order_id`, `courses` with `id`, `title`, `slug` |
+| `NEW_QUESTION`, `NEW_ANSWER` | As above. `excerpt` has at most 200 characters |
+| `COURSE_REVIEWED` | `course_id`, `course_title`, `result` (`APPROVED`, `REFUSED`, `TAKEN_DOWN`), `reason` |
+| `PAYMENT_ACTION_REQUIRED` | `kind` (`REFUND`, `REVIEW`, `TRANSACTION`), `payment_id`, `order_id`, `transaction_id`, `amount` |
+
+A field without a value is `null`. The client writes the text in its own language. `data` contains what people wrote, so show it as text and never as HTML. Titles are from the time of the event, and the course or question may have been deleted since.
+
+### GET `/api/v1/notifications`
+
+**Query:** `pageNum` (default 0), `pageSize` (default 20, at most 50), `unread` (default `false`; `true` returns only unread ones)
+
+**Response:** a page of Notification objects, newest first
+
+### GET `/api/v1/notifications/unread-count`
+
+**Response:** `{ "count": 3 }` as `data`
+
+### PUT `/api/v1/notifications/{id}/read`
+
+**Response:** `"204"`, also when it was already read
+
+**Errors:** `notification_not_found`, also for a notification of another account
+
+### PUT `/api/v1/notifications/read`
+
+Marks all own notifications as read. **Response:** `"204"`
+
+### Realtime
+
+New notifications arrive on `/user/queue/notifications` as a Notification object without the response envelope, in every open tab. See [Realtime](#17-realtime-qa-websocket) for connecting. Messages sent while the connection was down are not repeated, so load the list again after reconnecting. Reading a notification in one tab is not sent to the others.
+
+### GET, PUT `/api/v1/admin/settings/notifications`
+
+**Access:** Admin
+
+**Request and response `data`:** all 5 types with both switches
+
+```json
+{
+  "purchase_completed": { "email": true, "realtime": true },
+  "new_question": { "email": true, "realtime": true },
+  "new_answer": { "email": true, "realtime": true },
+  "course_reviewed": { "email": true, "realtime": true },
+  "payment_action_required": { "email": true, "realtime": false }
+}
+```
+
+With `realtime` off, the notification is neither pushed nor shown in the list.
+
+**Errors:** `bad_request` when a type or a switch is missing or null

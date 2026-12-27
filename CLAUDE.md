@@ -1,6 +1,6 @@
 # AI Agent Guidelines
 
-`elearning_api` is a Spring Modulith modular monolith: Java 25, Spring Boot 4, PostgreSQL, Redis. Detailed rules load from `.claude/rules/`: anti-patterns, snake_case JSON, import hygiene, and Spring Boot 4 / Modulith 2 / Java 25.
+`elearning_api` is a Spring Modulith modular monolith: Java 25, Spring Boot 4, PostgreSQL, Redis. Detailed rules load from `.claude/rules/`: anti-patterns, snake_case JSON, import hygiene, test runs, and Spring Boot 4 / Modulith 2 / Java 25.
 
 ## Layers within a module
 - **`controller/`**: thin HTTP routing only. Never put business logic, queries, SQL, DB operations or email dispatch here. Always return `ApiResponse<T>` or `ApiResponse<PageResponse<T>>`.
@@ -25,4 +25,4 @@
 
 ## Before finishing a code change
 1. Review `git diff` against these rules and `.claude/rules/`, and fix violations.
-2. Run `.\mvnw.cmd test` for the unit tests and `ModulithStructureTest`.
+2. Run only the tests created or updated for the feature, as described in `.claude/rules/testing.md`. Run the full suite only when the user asks.

@@ -89,7 +89,8 @@ public class PaymentTransactionServiceImpl implements PaymentTransactionService 
             return;
         }
         payment.ifPresentOrElse(
-                found -> use(transaction, found), () -> transaction.leaveToAdmin(ETransactionReason.NO_CODE));
+                found -> use(transaction, found),
+                () -> paymentOutcome.leaveToAdmin(transaction, ETransactionReason.NO_CODE));
     }
 
     @Override
@@ -139,7 +140,7 @@ public class PaymentTransactionServiceImpl implements PaymentTransactionService 
     private void use(PaymentTransaction transaction, Payment payment) {
         transaction.setPayment(payment);
         if (payment.getStatus() == EPaymentStatus.COMPLETED) {
-            transaction.leaveToAdmin(ETransactionReason.ALREADY_PAID);
+            paymentOutcome.leaveToAdmin(transaction, ETransactionReason.ALREADY_PAID);
         } else if (transaction.getAmount() == payment.getAmount()) {
             transaction.changeStatus(ETransactionStatus.APPLIED);
             payment.setBankTranNo(transaction.getReferenceCode());

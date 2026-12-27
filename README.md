@@ -30,7 +30,7 @@ Solid arrows show direct downward dependencies through public `@NamedInterface` 
 flowchart TD
     common["common (OPEN)"]
 
-    notification["notification (L1): SMTP Mail"]
+    notification["notification (L8): Bell, Realtime & Email"]
     media["media (L1): Cloudinary"]
     payment["payment (L3): VNPay & SePay"]
 
@@ -45,7 +45,6 @@ flowchart TD
 
     analytics["analytics (L8): Dashboard & Exports"]
 
-    identity --> notification
     course --> identity
     course --> media
     order --> identity
@@ -75,8 +74,15 @@ flowchart TD
     analytics --> review
     analytics --> learning
 
+    notification --> identity
+    notification --> course
+    notification --> order
+    notification --> payment
+    notification --> discussion
+
     payment -. "PaymentCompletedEvent" .-> order
     order -. "OrderCompletedEvent" .-> learning
+    order -. "OrderCompletedEvent" .-> notification
 
     notification -.-> common
     media -.-> common
@@ -169,12 +175,24 @@ docker exec -i elearning-db psql -U root -d elearning < elearning_data.sql
 | `JWT_SECRET` | Secret signing key for HS256 JWT tokens |
 | `MFA_ENCRYPTION_KEY` | 32 random bytes in Base64, used to encrypt authenticator app secrets. Back it up: if it is lost, nobody with MFA can log in |
 | `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | PostgreSQL login |
-| `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | SMTP login (Gmail TLS, port `587`) for OTP & password-reset emails |
+| `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | SMTP login (Gmail TLS, port `587`) for account emails and notifications |
 | `SPRING_CLOUDINARY_NAME`, `SPRING_CLOUDINARY_API_KEY`, `SPRING_CLOUDINARY_API_SECRET` | Cloudinary account for media uploads |
 | `OUTBOUND_IDENTITY_CLIENT_ID`, `OUTBOUND_IDENTITY_CLIENT_SECRET` | Google OAuth2 client |
 | `PAYMENT_VNPAY_TMN_CODE`, `PAYMENT_VNPAY_SECRET_KEY` | VNPay merchant code and signing key |
 | `PAYMENT_SEPAY_API_KEY`, `PAYMENT_SEPAY_BANK`, `PAYMENT_SEPAY_ACCOUNT_NUMBER`, `PAYMENT_SEPAY_ACCOUNT_NAME` | Key that SePay sends with its webhook, and the bank account for transfers |
+| `UI_URL` | Address of the website, used in emails. Default: `http://localhost:3000` |
+| `UI_LINK_MY_COURSES`, `UI_LINK_STUDENT_QUESTION`, `UI_LINK_INSTRUCTOR_QUESTION`, `UI_LINK_INSTRUCTOR_COURSE`, `UI_LINK_ADMIN_PAYMENTS` | Optional. Where the button of each notification email leads, see below. Default: `UI_URL` |
 | `LOG_FILE` | Optional. Also writes logs to this file, for example `logs/elearning.log` |
+
+The links in emails can contain placeholders, for example `UI_LINK_STUDENT_QUESTION=https://example.com/learn/{course_slug}?question={question_id}`:
+
+| Variable | Email | Placeholders |
+|---|---|---|
+| `UI_LINK_MY_COURSES` | Purchase completed | None |
+| `UI_LINK_STUDENT_QUESTION` | New answer, to a student | `{course_slug}`, `{lecture_id}`, `{question_id}` |
+| `UI_LINK_INSTRUCTOR_QUESTION` | New question or answer, to the course owner | `{course_id}`, `{lecture_id}`, `{question_id}` |
+| `UI_LINK_INSTRUCTOR_COURSE` | Course reviewed | `{course_id}` |
+| `UI_LINK_ADMIN_PAYMENTS` | Payment needs an admin | `{kind}` |
 
 > **Security Note:** Never commit `.env`. Only `.env.example`, which holds placeholders, belongs in Git.
 

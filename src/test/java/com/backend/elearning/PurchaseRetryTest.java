@@ -42,6 +42,9 @@ class PurchaseRetryTest extends CourseApiTest {
     @Autowired
     private Staleness staleness;
 
+    @Autowired
+    private FakeMailSender mails;
+
     private UUID orderId;
     private Long studentId;
 
@@ -75,6 +78,7 @@ class PurchaseRetryTest extends CourseApiTest {
     @AfterEach
     void removeEvents() {
         allowEnrollments();
+        mails.setBroken(false);
         execute("delete from event_publication");
     }
 
@@ -141,6 +145,7 @@ class PurchaseRetryTest extends CourseApiTest {
     @Test
     void failedEmailEventIsNotRetried() {
         // Its listener creates a new password, so a retry would replace the one the student uses.
+        mails.setBroken(true);
         publish(new SocialStudentRegisteredEvent(studentId, OauthProvider.GOOGLE));
         awaitStatus("SocialStudentRegisteredEvent", "FAILED");
         String password = findStudent(otherStudent).getPassword();
@@ -199,9 +204,11 @@ class PurchaseRetryTest extends CourseApiTest {
         return ((Number) latest("completion_attempts", eventType)).intValue();
     }
 
+    /** Leaves out the notification about a purchase, which has its own listener for the same event. */
     private Object latest(String column, String eventType) {
         return entityManager
                 .createNativeQuery("select " + column + " from event_publication where event_type like :type"
+                        + " and listener_id not like '%OrderNotificationListener%'"
                         + " order by publication_date desc limit 1")
                 .setParameter("type", "%." + eventType)
                 .getResultList()

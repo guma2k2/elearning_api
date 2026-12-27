@@ -115,6 +115,7 @@ public enum ErrorCode {
     CERTIFICATE_NOT_READY("certificate_not_ready", "You still have %s items to finish in course %s"),
     CERTIFICATE_REVOKED("certificate_revoked", "Your certificate for course %s was revoked"),
     CERTIFICATE_NOT_FOUND("certificate_not_found", "Certificate %s not found"),
+    NOTIFICATION_NOT_FOUND("notification_not_found", "Notification %s not found"),
     STUDENT_NAME_REQUIRED("student_name_required", "Add your first and last name to your profile first"),
     INVALID_INPUT("invalid_input", "%s"),
     ;

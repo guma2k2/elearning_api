@@ -56,6 +56,7 @@ The points below come from the code on `dev`.
 - Save notifications and whether they were read, so people who did not have the website open still see them.
 - Send 5 types of notifications by email and in the app.
 - Let admins turn email and realtime on or off for each type.
+- Update `docs/main-flows.md` and `docs/system-design`, because they would otherwise describe the old behaviour.
 
 ## Don't
 
@@ -71,7 +72,6 @@ The points below come from the code on `dev`.
 - Don't add paging or content checks to Q&A, and don't remove emails from the Q&A APIs. Those belong to a separate spec.
 - Don't include website changes. Those come later.
 - Don't add dependencies to `pom.xml`.
-- Don't update `docs/main-flows.md` and `docs/system-design`.
 
 ## Rules
 
@@ -312,8 +312,8 @@ A message on `/user/queue/notifications` is one element of `content` above, with
 **Part B**
 
 - **Direction of dependencies:** `notification` listens to events in the `api/` of `course`, `order`, `payment` and `discussion`. None of them depends on `notification`. `discussion` has no `api/` yet.
-- **Events should contain only ids, no titles or content.** The `serialized_event` column of Spring Modulith 2.2 declares no length, so Hibernate creates it as `varchar(255)`. A longer event would break the very action being saved. `notification` reads the content itself when it handles the event. If the question or answer has been deleted by then, skip it.
-- **Two steps:** the first listener saves the `notification` rows with `insert ... on conflict do nothing`. Each new row publishes its own event. Do not put the ids of several admins into one event, because of the limit of 255 characters above. Two other listeners then push it in realtime and send the email. The email listener uses `Propagation.NOT_SUPPORTED`, like `VerificationCodeRequestedEventListener`.
+- **Events should contain only ids, enums and amounts, no titles or content.** The `serialized_event` column of Spring Modulith 2.2 declares no length, so Hibernate creates it as `varchar(255)`. A longer event would break the very action being saved. `notification` reads the content itself when it handles the event. If the question or answer has been deleted by then, skip it.
+- **Two steps:** the first listener saves the `notification` rows with `insert ... on conflict do nothing`. Each new row publishes its own event. Do not put the ids of several admins into one event, because of the limit of 255 characters above. Two other listeners then push it in realtime and send the email. All these listeners use `Propagation.NOT_SUPPORTED`, like `VerificationCodeRequestedEventListener`. A listener with a transaction holds one database connection while it needs a second one to complete its event, so an event for many admins would use up the connection pool.
 - **Do not send emails directly in the listener of `OrderCompletedEvent`.** `PurchaseEventRetry` runs every failed listener of this event again, up to 10 times, so a failed email would be sent again, against rule 24.
 - **`event_key`:** `order:{id}`, `question:{id}`, `student-answer:{id}`, `user-answer:{id}`, `refund:{payment_id}`, `transaction:{id}:{reason}`. A course review and a reopened payment review can happen several times with the same id, so their events need their own UUID. The key of a transaction needs the `reason`: a `NO_CODE` transaction that an admin assigns to an order with a different amount becomes `MISMATCHED`, and returns to `UNMATCHED` with `ALREADY_PAID` when other money pays the order. With only `transaction:{id}`, the second notification would be lost.
 - **Rule 12:** `OrderCompletedEvent` has empty `course_ids` when the student already has every course of the order. Then there is only a `REFUND` notification for admins.
@@ -351,36 +351,36 @@ ui:
 
 ### B. Notifications
 
-- [ ] Each type in rule 12 creates the right notification for the right people, both by email and in the app.
-- [ ] A 0đ order has a notification. An order with only owned courses does not report a successful purchase, and admins receive `REFUND`.
-- [ ] The three cases in rule 13 are right. A person who answers their own question is not notified.
-- [ ] Approving, refusing and taking down a course have the right `result` and reason. Approving a published course again, and an instructor unpublishing their own course, create no notification.
-- [ ] Each place that moves a transaction to `UNMATCHED` creates one notification for each active admin. An admin closing a review creates none.
-- [ ] A `NO_CODE` transaction is assigned to an order with a different amount, and other money then pays the order: each admin has two `TRANSACTION` notifications for that transaction.
-- [ ] A student and a staff user with the same email, or the same id, do not receive each other's notifications, through the API or in realtime.
-- [ ] A deactivated account receives no email and has no new row.
-- [ ] When the mail server fails, the question is still saved, the notification is still shown in the app, and the email is not sent again.
-- [ ] A person who did not have the website open sees the notification when they load the list. A person with 2 open tabs receives it in both.
-- [ ] Renaming a course or deleting a question does not change old notifications.
-- [ ] A course title with `<script>` and line breaks is shown as plain text in the email, and the email is still sent.
-- [ ] Without any of the variables, the button in all 5 types of email opens `ui.url`. With `UI_LINK_STUDENT_QUESTION` set to `https://example.com/learn/{course_slug}?question={question_id}`, the email has the right slug and id. A slug with Vietnamese accents still gives a working link.
-- [ ] The list, `unread`, the unread count and the paging are right. A `pageSize` of 51 returns the same error as other APIs with paging.
-- [ ] Reading another person's notification returns `notification_not_found` and changes nothing. Reading twice keeps the first time.
+- [x] Each type in rule 12 creates the right notification for the right people, both by email and in the app.
+- [x] A 0đ order has a notification. An order with only owned courses does not report a successful purchase, and admins receive `REFUND`.
+- [x] The three cases in rule 13 are right. A person who answers their own question is not notified.
+- [x] Approving, refusing and taking down a course have the right `result` and reason. Approving a published course again, and an instructor unpublishing their own course, create no notification.
+- [x] Each place that moves a transaction to `UNMATCHED` creates one notification for each active admin. An admin closing a review creates none.
+- [x] A `NO_CODE` transaction is assigned to an order with a different amount, and other money then pays the order: each admin has two `TRANSACTION` notifications for that transaction.
+- [x] A student and a staff user with the same email, or the same id, do not receive each other's notifications, through the API or in realtime.
+- [x] A deactivated account receives no email and has no new row.
+- [x] When the mail server fails, the question is still saved, the notification is still shown in the app, and the email is not sent again.
+- [x] A person who did not have the website open sees the notification when they load the list. A person with 2 open tabs receives it in both.
+- [x] Renaming a course or deleting a question does not change old notifications.
+- [x] A course title with `<script>` and line breaks is shown as plain text in the email, and the email is still sent.
+- [x] Without any of the variables, the button in all 5 types of email opens `ui.url`. With `UI_LINK_STUDENT_QUESTION` set to `https://example.com/learn/{course_slug}?question={question_id}`, the email has the right slug and id. A slug with Vietnamese accents still gives a working link.
+- [x] The list, `unread`, the unread count and the paging are right. A `pageSize` of 51 returns the same error as other APIs with paging.
+- [x] Reading another person's notification returns `notification_not_found` and changes nothing. Reading twice keeps the first time.
 
 ### C. Settings
 
-- [ ] Before anything is saved, the API returns all 10 switches on.
-- [ ] Each combination of `email` and `realtime` gives the result of rules 22, 23 and 41.
-- [ ] A missing type, a missing switch or a null value returns `bad_request`, and nothing is saved.
-- [ ] Students and instructors get `unauthorized`, and people who are not logged in get `unauthenticated`.
-- [ ] With every switch off, the 4 account emails are still sent.
+- [x] Before anything is saved, the API returns all 10 switches on.
+- [x] Each combination of `email` and `realtime` gives the result of rules 22, 23 and 41.
+- [x] A missing type, a missing switch or a null value returns `bad_request`, and nothing is saved.
+- [x] Students and instructors get `unauthorized`, and people who are not logged in get `unauthenticated`.
+- [x] With every switch off, the 4 account emails are still sent.
 
 ### General
 
-- [ ] Handling the same event twice, also at the same time, creates only one notification and one email per person (tested on PostgreSQL).
-- [ ] Two requests that mark as read at the same time both succeed.
-- [ ] Deleting a staff user who has notifications does not fail.
-- [ ] Running the script twice on an old database gives no error. After that, the new settings can be saved.
+- [x] Handling the same event twice, also at the same time, creates only one notification and one email per person (tested on PostgreSQL).
+- [x] Two requests that mark as read at the same time both succeed.
+- [x] Deleting a staff user who has notifications does not fail.
+- [x] Running the script twice on an old database gives no error. After that, the new settings can be saved.
 - [ ] `.\mvnw.cmd test` passes, including `ModulithStructureTest`.
 
 ## Impact on existing work

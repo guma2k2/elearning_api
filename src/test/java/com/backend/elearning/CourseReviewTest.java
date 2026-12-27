@@ -51,6 +51,7 @@ class CourseReviewTest extends CourseApiTest {
     @BeforeEach
     void completeCourse() {
         ownerLogin = as(owner, "INSTRUCTOR");
+        saveAdmin();
         updateCourse(course -> {
             course.setStatus(CourseStatus.UNPUBLISHED);
             course.setImageId("image");
@@ -246,7 +247,6 @@ class CourseReviewTest extends CourseApiTest {
 
     @Test
     void editedCoursesOnSaleAreListedUntilTheRecheck() throws Exception {
-        saveAdmin();
         expectEdited(ADMIN, null, false);
         expectDone(submit(ownerLogin));
         expectEdited(ADMIN, null, false);
@@ -270,7 +270,6 @@ class CourseReviewTest extends CourseApiTest {
 
     @Test
     void courseOnSaleSinceBeforeTheDeploymentIsListedAfterItsFirstEdit() throws Exception {
-        saveAdmin();
         updateCourse(course -> {
             course.setStatus(CourseStatus.PUBLISHED);
             course.setContentUpdatedAt(null);
@@ -282,7 +281,7 @@ class CourseReviewTest extends CourseApiTest {
         expectEdited(ADMIN, null, true);
     }
 
-    /** The paging API reads the role from the account and not from the login. */
+    /** The paging API and the review read the account and not only the login. */
     private void saveAdmin() {
         transaction.executeWithoutResult(_ -> {
             entityManager
