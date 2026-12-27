@@ -56,6 +56,7 @@ Các điểm dưới đây đọc từ code trên `dev`.
 - Lưu thông báo và trạng thái đã đọc, để người không mở web lúc đó vẫn thấy.
 - Gửi 5 loại thông báo qua email và trong app.
 - Cho admin bật, tắt email và realtime của từng loại.
+- Cập nhật `docs/main-flows.md` và `docs/system-design`, vì nếu không chúng sẽ mô tả cách hoạt động cũ.
 
 ## Không làm
 
@@ -71,7 +72,6 @@ Các điểm dưới đây đọc từ code trên `dev`.
 - Không phân trang hay kiểm tra nội dung Q&A, và không bỏ email khỏi các API Q&A. Các phần đó thuộc spec riêng.
 - Không gồm thay đổi ở website. Phần đó sẽ cập nhật sau.
 - Không thêm dependency vào `pom.xml`.
-- Không cập nhật `docs/main-flows.md` và `docs/system-design`.
 
 ## Quy tắc
 
@@ -312,7 +312,7 @@ Tin ở `/user/queue/notifications` là một phần tử của `content` ở tr
 **Phần B**
 
 - **Hướng phụ thuộc:** `notification` nghe event trong `api/` của `course`, `order`, `payment` và `discussion`. Không module nào phụ thuộc ngược lại. `discussion` chưa có `api/`.
-- **Event chỉ nên chứa id, không chứa tiêu đề hay nội dung.** Cột `serialized_event` của Spring Modulith 2.2 không khai báo độ dài, nên Hibernate tạo thành `varchar(255)`. Event dài hơn sẽ làm hỏng chính việc đang lưu. `notification` tự đọc nội dung lúc xử lý. Nếu lúc đó câu hỏi hoặc câu trả lời đã bị xóa thì bỏ qua.
+- **Event chỉ nên chứa id, enum và số tiền, không chứa tiêu đề hay nội dung.** Cột `serialized_event` của Spring Modulith 2.2 không khai báo độ dài, nên Hibernate tạo thành `varchar(255)`. Event dài hơn sẽ làm hỏng chính việc đang lưu. `notification` tự đọc nội dung lúc xử lý. Nếu lúc đó câu hỏi hoặc câu trả lời đã bị xóa thì bỏ qua.
 - **Hai bước:** listener thứ nhất lưu dòng `notification` bằng `insert ... on conflict do nothing`. Mỗi dòng mới phát một event riêng, không gộp id của nhiều admin vào một event vì giới hạn 255 ký tự ở trên. Sau đó hai listener khác lo đẩy realtime và gửi email. Listener gửi email dùng `Propagation.NOT_SUPPORTED` như `VerificationCodeRequestedEventListener`.
 - **Không gửi email ngay trong listener của `OrderCompletedEvent`.** `PurchaseEventRetry` chạy lại mọi listener lỗi của event này, tối đa 10 lần, nên email lỗi sẽ bị gửi lại, trái với quy tắc 24.
 - **`event_key`:** `order:{id}`, `question:{id}`, `student-answer:{id}`, `user-answer:{id}`, `refund:{payment_id}`, `transaction:{id}:{reason}`. Duyệt khóa và mở lại kiểm tra có thể xảy ra nhiều lần với cùng một id, nên event cần một UUID riêng. Khóa của giao dịch phải có `reason`: một giao dịch `NO_CODE` được admin gán cho đơn sai số tiền sẽ thành `MISMATCHED`, rồi quay lại `UNMATCHED` với `ALREADY_PAID` khi đơn được trả bằng khoản khác. Nếu chỉ dùng `transaction:{id}` thì mất thông báo thứ hai.

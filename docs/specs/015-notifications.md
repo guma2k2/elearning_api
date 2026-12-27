@@ -56,6 +56,7 @@ The points below come from the code on `dev`.
 - Save notifications and whether they were read, so people who did not have the website open still see them.
 - Send 5 types of notifications by email and in the app.
 - Let admins turn email and realtime on or off for each type.
+- Update `docs/main-flows.md` and `docs/system-design`, because they would otherwise describe the old behaviour.
 
 ## Don't
 
@@ -71,7 +72,6 @@ The points below come from the code on `dev`.
 - Don't add paging or content checks to Q&A, and don't remove emails from the Q&A APIs. Those belong to a separate spec.
 - Don't include website changes. Those come later.
 - Don't add dependencies to `pom.xml`.
-- Don't update `docs/main-flows.md` and `docs/system-design`.
 
 ## Rules
 
@@ -312,7 +312,7 @@ A message on `/user/queue/notifications` is one element of `content` above, with
 **Part B**
 
 - **Direction of dependencies:** `notification` listens to events in the `api/` of `course`, `order`, `payment` and `discussion`. None of them depends on `notification`. `discussion` has no `api/` yet.
-- **Events should contain only ids, no titles or content.** The `serialized_event` column of Spring Modulith 2.2 declares no length, so Hibernate creates it as `varchar(255)`. A longer event would break the very action being saved. `notification` reads the content itself when it handles the event. If the question or answer has been deleted by then, skip it.
+- **Events should contain only ids, enums and amounts, no titles or content.** The `serialized_event` column of Spring Modulith 2.2 declares no length, so Hibernate creates it as `varchar(255)`. A longer event would break the very action being saved. `notification` reads the content itself when it handles the event. If the question or answer has been deleted by then, skip it.
 - **Two steps:** the first listener saves the `notification` rows with `insert ... on conflict do nothing`. Each new row publishes its own event. Do not put the ids of several admins into one event, because of the limit of 255 characters above. Two other listeners then push it in realtime and send the email. The email listener uses `Propagation.NOT_SUPPORTED`, like `VerificationCodeRequestedEventListener`.
 - **Do not send emails directly in the listener of `OrderCompletedEvent`.** `PurchaseEventRetry` runs every failed listener of this event again, up to 10 times, so a failed email would be sent again, against rule 24.
 - **`event_key`:** `order:{id}`, `question:{id}`, `student-answer:{id}`, `user-answer:{id}`, `refund:{payment_id}`, `transaction:{id}:{reason}`. A course review and a reopened payment review can happen several times with the same id, so their events need their own UUID. The key of a transaction needs the `reason`: a `NO_CODE` transaction that an admin assigns to an order with a different amount becomes `MISMATCHED`, and returns to `UNMATCHED` with `ALREADY_PAID` when other money pays the order. With only `transaction:{id}`, the second notification would be lost.
