@@ -11,6 +11,7 @@ import com.backend.elearning.payment.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/payments")
 public class PaymentController {
@@ -43,6 +45,7 @@ public class PaymentController {
             case COMPLETED, ALREADY_COMPLETED ->
                 ResponseEntity.ok(ApiResponse.success(new PaymentVM.VNPayResponse("00", "Success", "")));
             case FAILED -> throw new ApplicationException(ErrorCode.PAYMENT_FAILED);
+            case UNDER_REVIEW -> throw new ApplicationException(ErrorCode.PAYMENT_UNDER_REVIEW);
             case NOT_FOUND, AMOUNT_MISMATCH, INVALID_SIGNATURE ->
                 throw new ApplicationException(ErrorCode.PAYMENT_INVALID, confirmation.getIpnMessage());
         };
@@ -50,6 +53,12 @@ public class PaymentController {
 
     @GetMapping("/vn-pay-ipn")
     public ResponseEntity<VNPayIpnResponse> payIpnHandler(@RequestParam Map<String, String> vnpParams) {
-        return ResponseEntity.ok(VNPayIpnResponse.from(paymentService.confirmPayment(vnpParams)));
+        try {
+            return ResponseEntity.ok(VNPayIpnResponse.from(paymentService.confirmPayment(vnpParams)));
+        } catch (Exception exception) {
+            // VNPay only understands its own format. Caught here, so that a failed commit is included.
+            log.error("Could not handle the payment result from VNPay", exception);
+            return ResponseEntity.ok(VNPayIpnResponse.UNKNOWN_ERROR);
+        }
     }
 }

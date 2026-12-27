@@ -10,6 +10,7 @@ public record OrderVM(
         String coupon,
         String createdAt,
         String status,
+        EFailureCode failureCode,
         List<OrderDetailVM> orderDetails,
         Long totalPrice) {
     public static OrderVM fromModel(Order order, List<OrderDetailVM> orderDetails, Long total) {
@@ -18,6 +19,13 @@ public record OrderVM(
         String createdAt =
                 order.getCreatedAt() != null ? DateTimeUtils.convertLocalDateTimeToString(order.getCreatedAt()) : "";
         return new OrderVM(
-                order.getId(), student, coupon, createdAt, order.getStatus().toString(), orderDetails, total);
+                order.getId(),
+                student,
+                coupon,
+                createdAt,
+                order.getStatus().toString(),
+                order.getFailureCode(),
+                orderDetails,
+                total);
     }
 }

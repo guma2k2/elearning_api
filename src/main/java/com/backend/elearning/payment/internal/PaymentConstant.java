@@ -8,6 +8,11 @@ import lombok.NoArgsConstructor;
 public final class PaymentConstant {
 
     public static final String SUCCESS_CODE = "00";
+    /** The bank took the money, but the transaction did not succeed at VNPay. */
+    public static final String REVERSED_CODE = "04";
+    /** The money was taken, but VNPay suspects a fraud. */
+    public static final String SUSPECTED_FRAUD_CODE = "07";
+
     public static final long AMOUNT_MULTIPLIER = 100L;
     public static final Duration TIME_TO_PAY = Duration.ofMinutes(15);
     public static final String HMAC_ALGORITHM = "HmacSHA512";

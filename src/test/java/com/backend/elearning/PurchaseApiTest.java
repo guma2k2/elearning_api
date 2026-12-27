@@ -38,7 +38,9 @@ abstract class PurchaseApiTest extends CourseApiTest {
 
     protected static final String COUPONS = "/api/v1/admin/coupons";
     protected static final String PROMOTIONS = "/api/v1/admin/promotions";
+    protected static final String IPN = "/api/v1/payments/vn-pay-ipn";
     protected static final String PAID = "00";
+    protected static final String BANK_TRAN_NO = "VNP14514775";
     protected static final RequestPostProcessor ADMIN = as("admin", "ADMIN");
     protected static final LocalDateTime NOW = LocalDateTime.of(2027, 1, 10, 12, 0);
 
@@ -156,6 +158,12 @@ abstract class PurchaseApiTest extends CourseApiTest {
 
     /** What VNPay's servers send after a payment. */
     protected String notifyPayment(UUID order, String resultCode) throws Exception {
+        return body(mockMvc.perform(paymentResult(IPN, order, resultCode, resultCode)));
+    }
+
+    /** A signed result, as VNPay sends it to its IPN address and with the student who returns to the website. */
+    protected MockHttpServletRequestBuilder paymentResult(
+            String url, UUID order, String responseCode, String transactionStatus) {
         Payment payment = payment(order);
         Map<String, String> params = new HashMap<>(Map.of(
                 "vnp_TmnCode",
@@ -166,14 +174,16 @@ abstract class PurchaseApiTest extends CourseApiTest {
                 String.valueOf(payment.getAmount() * 100),
                 "vnp_PayDate",
                 "20270110121000",
+                "vnp_BankTranNo",
+                BANK_TRAN_NO,
                 "vnp_ResponseCode",
-                resultCode,
+                responseCode,
                 "vnp_TransactionStatus",
-                resultCode));
+                transactionStatus));
         params.put("vnp_SecureHash", VNPayUtils.hmacSHA512("test-secret", VNPayUtils.getPaymentURL(params, false)));
-        MockHttpServletRequestBuilder request = get("/api/v1/payments/vn-pay-ipn");
+        MockHttpServletRequestBuilder request = get(url);
         params.forEach(request::param);
-        return body(mockMvc.perform(request));
+        return request;
     }
 
     /** Events are stored in the same transaction as the change, so none can be missed here. */

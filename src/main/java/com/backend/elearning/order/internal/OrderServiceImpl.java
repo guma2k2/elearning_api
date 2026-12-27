@@ -11,7 +11,9 @@ import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
+import com.backend.elearning.order.model.AdminOrderVM;
 import com.backend.elearning.order.model.Coupon;
+import com.backend.elearning.order.model.EFailureCode;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
@@ -49,6 +51,7 @@ public class OrderServiceImpl implements OrderService {
     private final PaymentService paymentService;
     private final EnrollmentLookup enrollmentLookup;
     private final EarlierOrders earlierOrders;
+    private final OrderLock orderLock;
 
     public OrderServiceImpl(
             OrderRepository orderRepository,
@@ -60,7 +63,8 @@ public class OrderServiceImpl implements OrderService {
             CouponUses couponUses,
             PaymentService paymentService,
             EnrollmentLookup enrollmentLookup,
-            EarlierOrders earlierOrders) {
+            EarlierOrders earlierOrders,
+            OrderLock orderLock) {
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
         this.studentService = studentService;
@@ -71,6 +75,7 @@ public class OrderServiceImpl implements OrderService {
         this.paymentService = paymentService;
         this.enrollmentLookup = enrollmentLookup;
         this.earlierOrders = earlierOrders;
+        this.orderLock = orderLock;
     }
 
     @Override
@@ -153,20 +158,26 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional
     public void updateOrderStatus(UUID orderId, OrderStatusPostVM orderStatusPostVM) {
         log.info("received orderStatusPostVM: {}", orderStatusPostVM);
-        Order order = orderRepository
-                .findById(orderId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.ORDER_NOT_FOUND, orderId));
-        if (orderStatusPostVM.status().equals(EOrderStatus.FAILURE) && orderStatusPostVM.reason() != null) {
-            order.setReasonFailed(orderStatusPostVM.reason());
+        Order order = orderLock.findForUpdate(orderId);
+        boolean canBeCancelled = order.getStatus() == EOrderStatus.PENDING
+                && orderStatusPostVM.status() == EOrderStatus.FAILURE
+                // The order becomes successful shortly after its payment.
+                && paymentService.findPaidOrderIdsForUpdate(List.of(orderId)).isEmpty();
+        if (!canBeCancelled) {
+            throw new ApplicationException(
+                    ErrorCode.INVALID_ORDER_STATUS, orderId, order.getStatus(), orderStatusPostVM.status());
         }
-        order.setStatus(orderStatusPostVM.status());
-        orderRepository.saveAndFlush(order);
+        order.setStatus(EOrderStatus.FAILURE);
+        order.setReasonFailed(orderStatusPostVM.reason());
+        order.setFailureCode(EFailureCode.CANCELLED_BY_ADMIN);
+        paymentService.cancelPendingPayments(List.of(orderId));
     }
 
     @Override
-    public PageResponse<OrderVM> getPageableOrders(
+    public PageResponse<AdminOrderVM> getPageableOrders(
             int pageNum, int pageSize, UUID keyword, EOrderStatus status, String date) {
 
         Pageable pageable = PageRequest.of(pageNum, pageSize);
@@ -187,7 +198,9 @@ public class OrderServiceImpl implements OrderService {
             }
         }
         List<Order> orders = orderPage.getContent();
-        List<OrderVM> orderVMS = orders.stream().map(this::toVM).toList();
+        List<AdminOrderVM> orderVMS = orders.stream()
+                .map(order -> AdminOrderVM.from(toVM(order), order.getReasonFailed()))
+                .toList();
         return new PageResponse<>(pageNum, pageSize, orderPage.getTotalPages(), orderPage.getTotalElements(), orderVMS);
     }
 

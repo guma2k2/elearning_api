@@ -128,7 +128,8 @@ class OrderExpiryTest extends PurchaseApiTest {
     @Test
     void orderThatAnAdminCompletedByHandKeepsItsStatus() throws Exception {
         UUID order = placeOrder(null, courseId);
-        sendJson(put("/api/v1/admin/orders/{id}/status", order), "{\"status\": \"SUCCESS\"}");
+        // Admins could do this before spec 012.
+        transaction.executeWithoutResult(_ -> order(order).setStatus(EOrderStatus.SUCCESS));
         setTime(EXPIRY);
 
         orderExpiry.closeExpiredOrders();

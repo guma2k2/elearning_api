@@ -1,6 +1,7 @@
 package com.backend.elearning.order.service;
 
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.order.model.AdminOrderVM;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.model.OrderStatusPostVM;
@@ -15,9 +16,11 @@ public interface OrderService {
 
     List<OrderVM> findAllByUserIdAndStatus(EOrderStatus status);
 
+    /** Admins can only cancel an unpaid order. */
     void updateOrderStatus(UUID orderId, OrderStatusPostVM orderStatusPostVM);
 
-    PageResponse<OrderVM> getPageableOrders(int pageNum, int pageSize, UUID orderId, EOrderStatus status, String date);
+    PageResponse<AdminOrderVM> getPageableOrders(
+            int pageNum, int pageSize, UUID orderId, EOrderStatus status, String date);
 
     long findTotalOrders();
 }

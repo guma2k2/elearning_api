@@ -3,6 +3,7 @@ package com.backend.elearning.order.internal;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.service.StudentService;
+import com.backend.elearning.order.model.EFailureCode;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.payment.service.PaymentService;
@@ -59,6 +60,7 @@ public class OrderExpiry {
         if (order.getStatus() == EOrderStatus.PENDING) {
             order.setStatus(EOrderStatus.FAILURE);
             order.setReasonFailed(EXPIRED_REASON);
+            order.setFailureCode(EFailureCode.EXPIRED);
         }
         // Also when an admin already changed the order by hand, otherwise every run would find it again.
         paymentService.cancelPendingPayments(List.of(orderId));

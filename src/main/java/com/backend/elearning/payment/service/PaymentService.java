@@ -2,8 +2,10 @@ package com.backend.elearning.payment.service;
 
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.payment.api.PaymentStatisticDto;
+import com.backend.elearning.payment.model.EReviewDecision;
 import com.backend.elearning.payment.model.PaymentConfirmation;
 import com.backend.elearning.payment.model.PaymentRequestVM;
+import com.backend.elearning.payment.model.PaymentReviewVM;
 import com.backend.elearning.payment.model.PaymentVM;
 import com.backend.elearning.payment.model.RefundVM;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,6 +33,12 @@ public interface PaymentService {
     PageResponse<RefundVM> getWaitingRefunds(int pageNum, int pageSize);
 
     void markRefunded(UUID paymentId);
+
+    PageResponse<PaymentReviewVM> getWaitingReviews(int pageNum, int pageSize);
+
+    void decideReview(UUID paymentId, EReviewDecision decision);
+
+    boolean isUnderReview(UUID orderId);
 
     PaymentVM.VNPayResponse createVNPayPayment(PaymentRequestVM request, HttpServletRequest httpServletRequest);
 

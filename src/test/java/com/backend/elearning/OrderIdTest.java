@@ -38,10 +38,7 @@ class OrderIdTest extends PurchaseApiTest {
         UUID order = placeOrder(null, courseId);
 
         requestPaymentLink(order).andExpect(jsonPath("$.status").value("200"));
-        mockMvc.perform(get(ORDERS)
-                        .param("orderId", order.toString())
-                        .param("date", order(order).getCreatedAt().toLocalDate().toString())
-                        .with(ADMIN))
+        mockMvc.perform(get(ORDERS).param("orderId", order.toString()).with(ADMIN))
                 .andExpect(jsonPath("$.data.total_elements").value(1))
                 .andExpect(jsonPath("$.data.content[0].id").value(order.toString()));
         pay(order, PAID);

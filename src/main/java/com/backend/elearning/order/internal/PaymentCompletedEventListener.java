@@ -81,6 +81,7 @@ public class PaymentCompletedEventListener {
 
         order.setStatus(EOrderStatus.SUCCESS);
         order.setReasonFailed(null);
+        order.setFailureCode(null);
         earlierOrders.cancelUnpaid(
                 otherDetails.stream()
                         .filter(detail -> !otherPaidDetails.contains(detail))

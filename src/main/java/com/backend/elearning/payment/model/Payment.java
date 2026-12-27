@@ -51,4 +51,21 @@ public class Payment {
 
     /** Null when nothing had to be paid. */
     private LocalDateTime expiresAt;
+
+    /** When VNPay reported the outcome. Null without a result. */
+    private LocalDateTime resultAt;
+
+    /** Kept after the review, to tell that there was one. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 30)
+    private EReviewReason reviewReason;
+
+    private LocalDateTime reviewedAt;
+
+    /** The id of the admin who decided. */
+    private Long reviewedBy;
+
+    public boolean isUnderReview() {
+        return reviewReason != null && reviewedAt == null && status != EPaymentStatus.COMPLETED;
+    }
 }

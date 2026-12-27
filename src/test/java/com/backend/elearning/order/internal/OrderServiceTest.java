@@ -87,7 +87,8 @@ public class OrderServiceTest {
                 couponUses,
                 paymentService,
                 enrollmentLookup,
-                new EarlierOrders(paymentService));
+                new EarlierOrders(paymentService),
+                new OrderLock(orderRepository, studentService));
         Authentication authentication = mock(Authentication.class);
         when(authentication.getName()).thenReturn("student@example.com");
         SecurityContext securityContext = mock(SecurityContext.class);

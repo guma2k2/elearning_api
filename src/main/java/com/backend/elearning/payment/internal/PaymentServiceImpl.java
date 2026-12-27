@@ -6,14 +6,19 @@ import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.common.util.DateTimeUtils;
 import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.api.PaymentFailedEvent;
+import com.backend.elearning.payment.api.PaymentReviewEvent;
 import com.backend.elearning.payment.api.PaymentStatisticDto;
 import com.backend.elearning.payment.internal.PaymentConstant.VNPayParam;
 import com.backend.elearning.payment.model.EPaymentStatus;
+import com.backend.elearning.payment.model.EReviewDecision;
+import com.backend.elearning.payment.model.EReviewReason;
 import com.backend.elearning.payment.model.Payment;
 import com.backend.elearning.payment.model.PaymentConfirmation;
 import com.backend.elearning.payment.model.PaymentRequestVM;
+import com.backend.elearning.payment.model.PaymentReviewVM;
 import com.backend.elearning.payment.model.PaymentVM;
 import com.backend.elearning.payment.model.RefundVM;
 import com.backend.elearning.payment.service.PaymentService;
@@ -25,6 +30,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -43,6 +49,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentRepository paymentRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final VietnamClock clock;
+    private final UserService userService;
 
     @Override
     @Transactional
@@ -118,6 +125,38 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<PaymentReviewVM> getWaitingReviews(int pageNum, int pageSize) {
+        Page<Payment> payments = paymentRepository.findUnderReview(PageRequest.of(pageNum, pageSize));
+        return PageResponse.from(
+                payments, payments.map(PaymentReviewVM::fromModel).getContent());
+    }
+
+    @Override
+    @Transactional
+    public void decideReview(UUID paymentId, EReviewDecision decision) {
+        Payment payment = paymentRepository
+                .findByIdForUpdate(paymentId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.PAYMENT_NOT_FOUND, paymentId));
+        if (!payment.isUnderReview()) {
+            throw new ApplicationException(ErrorCode.PAYMENT_NOT_IN_REVIEW, paymentId);
+        }
+        payment.setReviewedAt(clock.now());
+        payment.setReviewedBy(
+                userService.getByEmail(SecurityUtils.currentUserEmail()).getId());
+        switch (decision) {
+            case ACCEPT -> complete(payment, clock.now());
+            case CLOSE -> eventPublisher.publishEvent(new PaymentReviewEvent(payment.getOrderId()));
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isUnderReview(UUID orderId) {
+        return paymentRepository.findByOrderId(orderId).stream().anyMatch(Payment::isUnderReview);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public PaymentVM.VNPayResponse createVNPayPayment(PaymentRequestVM request, HttpServletRequest httpServletRequest) {
         Payment payment = paymentRepository
                 .findByOrderIdAndStudentEmail(request.orderId(), SecurityUtils.currentUserEmail())
@@ -174,24 +213,55 @@ public class PaymentServiceImpl implements PaymentService {
 
         boolean paid = PaymentConstant.SUCCESS_CODE.equals(vnpParams.get(VNPayParam.RESPONSE_CODE))
                 && PaymentConstant.SUCCESS_CODE.equals(vnpParams.get(VNPayParam.TRANSACTION_STATUS));
-        if (!paid) {
-            if (payment.getStatus() == EPaymentStatus.PENDING) {
-                payment.setStatus(EPaymentStatus.FAILED);
-                paymentRepository.save(payment);
-                eventPublisher.publishEvent(new PaymentFailedEvent(payment.getOrderId()));
-            }
-            return PaymentConfirmation.FAILED;
+        if (paid) {
+            payment.setResultAt(clock.now());
+            setBankDetails(payment, vnpParams);
+            complete(
+                    payment,
+                    DateTimeUtils.convertStringToLocalDateTime(
+                            vnpParams.get(VNPayParam.PAY_DATE), DateTimeUtils.PAYMENT_TYPE));
+            return PaymentConfirmation.COMPLETED;
+        }
+        if (payment.isUnderReview()) {
+            return PaymentConfirmation.UNDER_REVIEW;
         }
 
-        payment.setStatus(EPaymentStatus.COMPLETED);
+        payment.setResultAt(clock.now());
+        Optional<EReviewReason> reviewReason = findReviewReason(vnpParams);
+        // An admin's decision is final, unless VNPay reports a success.
+        if (reviewReason.isPresent() && payment.getReviewedAt() == null) {
+            setBankDetails(payment, vnpParams);
+            payment.setStatus(EPaymentStatus.FAILED);
+            payment.setReviewReason(reviewReason.get());
+            eventPublisher.publishEvent(new PaymentReviewEvent(payment.getOrderId()));
+            return PaymentConfirmation.UNDER_REVIEW;
+        }
+        if (payment.getStatus() == EPaymentStatus.PENDING) {
+            payment.setStatus(EPaymentStatus.FAILED);
+            eventPublisher.publishEvent(new PaymentFailedEvent(payment.getOrderId()));
+        }
+        return PaymentConfirmation.FAILED;
+    }
+
+    private static Optional<EReviewReason> findReviewReason(Map<String, String> vnpParams) {
+        String status = vnpParams.get(VNPayParam.TRANSACTION_STATUS);
+        if (PaymentConstant.SUSPECTED_FRAUD_CODE.equals(status)
+                || PaymentConstant.SUSPECTED_FRAUD_CODE.equals(vnpParams.get(VNPayParam.RESPONSE_CODE))) {
+            return Optional.of(EReviewReason.SUSPECTED_FRAUD);
+        }
+        return PaymentConstant.REVERSED_CODE.equals(status) ? Optional.of(EReviewReason.REVERSED) : Optional.empty();
+    }
+
+    private static void setBankDetails(Payment payment, Map<String, String> vnpParams) {
         payment.setBankCode(vnpParams.get(VNPayParam.BANK_CODE));
         payment.setBankTranNo(vnpParams.get(VNPayParam.BANK_TRAN_NO));
         payment.setCardType(vnpParams.get(VNPayParam.CARD_TYPE));
-        payment.setPayDate(DateTimeUtils.convertStringToLocalDateTime(
-                vnpParams.get(VNPayParam.PAY_DATE), DateTimeUtils.PAYMENT_TYPE));
-        paymentRepository.save(payment);
+    }
+
+    private void complete(Payment payment, LocalDateTime payDate) {
+        payment.setStatus(EPaymentStatus.COMPLETED);
+        payment.setPayDate(payDate);
         eventPublisher.publishEvent(new PaymentCompletedEvent(payment.getOrderId(), payment.getAmount()));
-        return PaymentConfirmation.COMPLETED;
     }
 
     private boolean hasValidSignature(Map<String, String> vnpParams) {

@@ -97,7 +97,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             left join fetch o.coupon
             left join fetch o.orderDetails
             where o.id = :orderId
-            and (:date IS NULL or DATE(o.createdAt) = DATE(:date))
+            and (:date IS NULL or DATE(o.createdAt) = DATE(cast(:date as string)))
         """)
     Page<Order> findAllCustomWithId(Pageable pageable, @Param("orderId") UUID orderId, @Param("date") String date);
 
@@ -108,7 +108,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             left join fetch o.coupon
             left join fetch o.orderDetails
             where o.status = :status
-            and (:date IS NULL or DATE(o.createdAt) = DATE(:date))
+            and (:date IS NULL or DATE(o.createdAt) = DATE(cast(:date as string)))
         """)
     Page<Order> findAllCustomWithStatus(
             Pageable pageable, @Param("status") EOrderStatus status, @Param("date") String date);
@@ -120,7 +120,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             left join fetch o.coupon
             left join fetch o.orderDetails
             where o.status = :status and o.id = :orderId
-            and (:date IS NULL or DATE(o.createdAt) = DATE(:date))
+            and (:date IS NULL or DATE(o.createdAt) = DATE(cast(:date as string)))
         """)
     Page<Order> findAllCustomWithStatusAndId(
             Pageable pageable,
@@ -140,7 +140,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             left join fetch o.student s
             left join fetch o.coupon
             left join fetch o.orderDetails
-            where (:date IS NULL or DATE(o.createdAt) = DATE(:date))
+            where (:date IS NULL or DATE(o.createdAt) = DATE(cast(:date as string)))
         """)
     Page<Order> findAllCustomAndDate(Pageable pageable, @Param("date") String date);
 }

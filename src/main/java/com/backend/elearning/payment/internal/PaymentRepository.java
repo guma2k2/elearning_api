@@ -35,6 +35,17 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     @Query("select p from Payment p where p.id = :id")
     Optional<Payment> findByIdForUpdate(@Param("id") UUID id);
 
+    /** The same condition as in {@link Payment#isUnderReview()}. */
+    @Query("""
+        select p
+        from Payment p
+        where p.reviewReason is not null and p.reviewedAt is null and p.status <> 'COMPLETED'
+        order by p.resultAt, p.id
+    """)
+    Page<Payment> findUnderReview(Pageable pageable);
+
+    List<Payment> findByOrderId(UUID orderId);
+
     Page<Payment> findByRefundAmountNotNullAndRefundedAtNullOrderByPayDateAscIdAsc(Pageable pageable);
 
     @Query("""

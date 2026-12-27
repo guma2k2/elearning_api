@@ -12,12 +12,12 @@ import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.common.security.TokenSessions;
 import com.backend.elearning.course.model.CourseGetVM;
+import com.backend.elearning.order.model.AdminOrderVM;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.OrderDetailPostDto;
 import com.backend.elearning.order.model.OrderDetailVM;
 import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.model.OrderStatusPostVM;
-import com.backend.elearning.order.model.OrderVM;
 import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.order.service.OrderService;
 import java.util.Arrays;
@@ -96,12 +96,14 @@ public class OrderControllerTest {
     void getPageableOrders_ShouldReturnPagedOrders_WhenValidParams() throws Exception {
         CourseGetVM course =
                 new CourseGetVM(1L, "Course Title", "Course Headline", "Course Description", "Beginner", "imageUrl");
-        OrderVM order = new OrderVM(
+        AdminOrderVM order = new AdminOrderVM(
                 ORDER_ID,
                 "student@example.com",
                 "COUPON123",
                 "2024-08-29 10:00:00",
                 "PENDING",
+                null,
+                null,
                 List.of(new OrderDetailVM(1L, course, 100L, 90L)),
                 100L);
         when(orderService.getPageableOrders(0, 10, ORDER_ID, EOrderStatus.PENDING, null))

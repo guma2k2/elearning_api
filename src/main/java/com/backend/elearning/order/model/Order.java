@@ -3,6 +3,7 @@ package com.backend.elearning.order.model;
 import com.backend.elearning.common.entity.AbstractAuditEntity;
 import com.backend.elearning.identity.model.Student;
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -47,6 +48,11 @@ public class Order extends AbstractAuditEntity {
     private EOrderStatus status;
 
     private String reasonFailed;
+
+    /** Null unless the order failed. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 30)
+    private EFailureCode failureCode;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderDetail> orderDetails = new ArrayList<>();

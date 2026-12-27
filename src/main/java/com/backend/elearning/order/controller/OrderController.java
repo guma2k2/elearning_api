@@ -4,6 +4,7 @@ import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.course.model.CourseListGetVM;
+import com.backend.elearning.order.model.AdminOrderVM;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.model.OrderStatusPostVM;
@@ -44,19 +45,20 @@ public class OrderController {
 
     @PutMapping("/admin/orders/{orderId}/status")
     public ResponseEntity<ApiResponse<Void>> updateOrderStatus(
-            @PathVariable("orderId") UUID orderId, @RequestBody OrderStatusPostVM status) {
+            @PathVariable("orderId") UUID orderId, @Valid @RequestBody OrderStatusPostVM status) {
         orderService.updateOrderStatus(orderId, status);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }
 
     @GetMapping("/admin/orders/paging")
-    public ResponseEntity<ApiResponse<PageResponse<OrderVM>>> getPageableCategory(
+    public ResponseEntity<ApiResponse<PageResponse<AdminOrderVM>>> getPageableCategory(
             @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
             @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
             @RequestParam(value = "orderId", required = false) UUID orderId,
             @RequestParam(value = "status", required = false) EOrderStatus status,
             @RequestParam(value = "date", required = false) String date) {
-        PageResponse<OrderVM> PageResponse = orderService.getPageableOrders(pageNum, pageSize, orderId, status, date);
+        PageResponse<AdminOrderVM> PageResponse =
+                orderService.getPageableOrders(pageNum, pageSize, orderId, status, date);
         return ResponseEntity.ok(ApiResponse.success(PageResponse));
     }
 

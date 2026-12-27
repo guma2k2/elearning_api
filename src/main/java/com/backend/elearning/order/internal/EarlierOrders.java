@@ -1,5 +1,6 @@
 package com.backend.elearning.order.internal;
 
+import com.backend.elearning.order.model.EFailureCode;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
@@ -38,6 +39,7 @@ public class EarlierOrders {
         unpaidOrders.forEach(order -> {
             order.setStatus(EOrderStatus.FAILURE);
             order.setReasonFailed(REPLACED_REASON.formatted(replacedBy));
+            order.setFailureCode(EFailureCode.REPLACED);
         });
         paymentService.cancelPendingPayments(
                 unpaidOrders.stream().map(Order::getId).toList());
