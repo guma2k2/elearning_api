@@ -18,6 +18,7 @@ public interface NoteRepository extends JpaRepository<Note, Long> {
         join fetch l.section s
         join n.student st
         where s.id = :sectionId and st.email = :email
+        order by s.number, s.id, l.number, l.id, n.time, n.id
     """)
     List<Note> findBySection(@Param("sectionId") Long sectionId, @Param("email") String email);
 
@@ -29,6 +30,7 @@ public interface NoteRepository extends JpaRepository<Note, Long> {
         join fetch l.section s
         join fetch s.course c
         where c.id = :courseId and st.email = :email
+        order by s.number, s.id, l.number, l.id, n.time, n.id
     """)
     List<Note> findByCourse(@Param("courseId") Long courseId, @Param("email") String email);
 

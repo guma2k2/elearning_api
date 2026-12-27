@@ -61,6 +61,7 @@ public class SecurityFilterChainConfig {
                                 "/api/v1/reviews/search/*",
                                 "/api/v1/coupons/code/*",
                                 "/api/v1/orders/beseller-courses",
+                                "/api/v1/certificates/*",
                                 "/api/v1/payments/vn-pay-ipn")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, SEPAY_WEBHOOK_PATH)
@@ -106,6 +107,7 @@ public class SecurityFilterChainConfig {
                                 "/api/v1/learning-course/**",
                                 "/api/v1/learning-lectures/**",
                                 "/api/v1/learning-quizzes/**",
+                                "/api/v1/certificates/**",
                                 "/api/v1/carts/**")
                         .hasRole(ROLE_STUDENT)
                         .anyRequest()

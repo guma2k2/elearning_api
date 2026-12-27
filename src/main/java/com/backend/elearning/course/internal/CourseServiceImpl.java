@@ -17,6 +17,7 @@ import com.backend.elearning.course.model.Curriculum;
 import com.backend.elearning.course.model.ECurriculumType;
 import com.backend.elearning.course.model.ELevel;
 import com.backend.elearning.course.model.Lecture;
+import com.backend.elearning.course.model.RequiredItems;
 import com.backend.elearning.course.model.SectionVM;
 import com.backend.elearning.course.model.StaffCourseVM;
 import com.backend.elearning.course.service.ContentUseCheck;
@@ -328,6 +329,13 @@ public class CourseServiceImpl implements CourseService {
                     return new CourseLearningVm(courseVM, section.id(), first.getId(), 0, type);
                 })
                 .orElseGet(() -> new CourseLearningVm(courseVM, null, null, 0, null));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RequiredItems getRequiredItems(Long courseId) {
+        return new RequiredItems(
+                lectureRepository.findIdsByCourseId(courseId), quizRepository.findGradableIdsByCourseId(courseId));
     }
 
     @Override

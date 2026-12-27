@@ -4,6 +4,7 @@ import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.learning.model.NotePostVM;
 import com.backend.elearning.learning.model.NoteVM;
 import com.backend.elearning.learning.service.NoteService;
+import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -38,13 +39,13 @@ public class NoteController {
     }
 
     @PostMapping("/notes")
-    public ResponseEntity<ApiResponse<NoteVM>> createNote(@RequestBody NotePostVM notePostVM) {
+    public ResponseEntity<ApiResponse<NoteVM>> createNote(@Valid @RequestBody NotePostVM notePostVM) {
         NoteVM noteVM = noteService.create(notePostVM);
         return ResponseEntity.ok(ApiResponse.success(noteVM));
     }
 
     @PutMapping("/notes")
-    public ResponseEntity<ApiResponse<NoteVM>> update(@RequestBody NotePostVM notePostVM) {
+    public ResponseEntity<ApiResponse<NoteVM>> update(@Valid @RequestBody NotePostVM notePostVM) {
         NoteVM noteVM = noteService.update(notePostVM);
         return ResponseEntity.ok(ApiResponse.success(noteVM));
     }

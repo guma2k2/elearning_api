@@ -1,12 +1,13 @@
 package com.backend.elearning.learning.controller;
 
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.common.security.TokenSessions;
 import com.backend.elearning.learning.model.LearningLecturePostVM;
+import com.backend.elearning.learning.model.LectureProgressVM;
 import com.backend.elearning.learning.service.LearningLectureService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,6 +51,8 @@ public class LearningLectureControllerTest {
         // Given
         LearningLecturePostVM request = new LearningLecturePostVM(1L, 120, true);
 
+        when(learningLectureService.save(request)).thenReturn(new LectureProgressVM(false, 120, 60));
+
         // When
         String requestBody = objectMapper.writeValueAsString(request);
 
@@ -58,7 +61,9 @@ public class LearningLectureControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("204"));
-        verify(learningLectureService).create(request);
+                .andExpect(jsonPath("$.status").value("200"))
+                .andExpect(jsonPath("$.data.finished").value(false))
+                .andExpect(jsonPath("$.data.watching_second").value(120))
+                .andExpect(jsonPath("$.data.watched_second").value(60));
     }
 }

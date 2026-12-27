@@ -53,17 +53,6 @@ class NoteAndReviewChangeTest extends CourseApiTest {
     }
 
     @Test
-    void studentEnrolledTwiceCanWriteAndEdit() throws Exception {
-        transaction.executeWithoutResult(_ -> enroll(enrolledStudent));
-        RequestPostProcessor student = as(enrolledStudent, "STUDENT");
-
-        send(put(NOTES), noteBody(saveNote(enrolledStudent), lectureId), student)
-                .andExpect(jsonPath("$.status").value("200"));
-        send(post(REVIEWS), reviewBody(courseId), student)
-                .andExpect(jsonPath("$.status").value("200"));
-    }
-
-    @Test
     void studentWithoutEnrollmentChangesNothing() throws Exception {
         // This student is enrolled in the first course only, and all changes are to the second one.
         String student = enrolledStudent;

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.util.VietnamClock;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.identity.model.Student;
@@ -38,6 +39,9 @@ class LearningCourseServiceTest {
 
     @Mock
     private CourseService courseService;
+
+    @Mock
+    private VietnamClock clock;
 
     @InjectMocks
     private LearningCourseServiceImpl learningCourseService;

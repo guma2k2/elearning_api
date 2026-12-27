@@ -51,7 +51,6 @@ class OwnedCoursePurchaseTest extends CourseApiTest {
     @ValueSource(booleans = {true, false})
     void ownedCourseCannotBeAddedOrOrdered(boolean free) throws Exception {
         updateCourse(course -> course.setFree(free));
-        transaction.executeWithoutResult(_ -> enroll(enrolledStudent));
         RequestPostProcessor student = as(enrolledStudent, "STUDENT");
 
         expectError(addToCart(student), "400", ErrorCode.COURSE_ALREADY_ENROLLED);

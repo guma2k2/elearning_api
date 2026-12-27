@@ -4,6 +4,7 @@ import com.backend.elearning.course.model.Lecture;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,6 +19,9 @@ public interface LectureRepository extends JpaRepository<Lecture, Long> {
             where l.section.course.id = :courseId and l.videoId is not null and l.deletedAt is null
             """)
     List<String> findVideoIdsByCourseId(@Param("courseId") Long courseId);
+
+    @Query("select l.id from Lecture l where l.section.course.id = :courseId and l.deletedAt is null")
+    Set<Long> findIdsByCourseId(@Param("courseId") Long courseId);
 
     @Query("select s.section.course.id from Lecture s where s.id = :id and s.deletedAt is null")
     Optional<Long> findCourseId(@Param("id") Long id);

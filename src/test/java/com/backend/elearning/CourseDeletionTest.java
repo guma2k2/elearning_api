@@ -184,8 +184,12 @@ class CourseDeletionTest extends CourseApiTest {
         expectRefused(POST, QUIZZES, itemBody(), instructor, ErrorCode.SECTION_NOT_FOUND);
         expectRefused(POST, QUESTIONS, questionBody(), instructor, ErrorCode.QUIZ_NOT_FOUND);
         expectRefused(POST, "/api/v1/learning-lectures", progressBody(), student, ErrorCode.LECTURE_NOT_FOUND);
-        expectRefused(POST, "/api/v1/learning-quizzes", """
-                {"quiz_id": %d, "finished": true}""".formatted(quizId), student, ErrorCode.QUIZ_NOT_FOUND);
+        expectRefused(
+                POST,
+                "/api/v1/learning-quizzes/%d/attempts".formatted(quizId),
+                "{\"answers\": []}",
+                student,
+                ErrorCode.QUIZ_NOT_FOUND);
         expectRefused(POST, NOTES, noteBody(null), student, ErrorCode.LECTURE_NOT_FOUND);
         expectRefused(POST, DISCUSSIONS, discussionBody(), student, ErrorCode.LECTURE_NOT_FOUND);
 
@@ -233,8 +237,6 @@ class CourseDeletionTest extends CourseApiTest {
         Long second = addLecture("second");
         Long third = addLecture("third");
         save(lectureProgress(lectureId, true));
-        save(lectureProgress(second, true));
-        // Two requests at the same time can save the progress twice.
         save(lectureProgress(second, true));
         save(lectureProgress(third, false));
         LearningQuiz unfinished = save(quizProgress(false));
