@@ -13,6 +13,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -176,7 +177,7 @@ class CouponApiTest extends PurchaseApiTest {
     void onlyAnUnusedCouponCanBeDeleted() throws Exception {
         Long used = createCoupon(code, 10, null);
         Long unused = createCoupon(code + "-2", 10, null);
-        Long order = placeOrder(code, courseId);
+        UUID order = placeOrder(code, courseId);
 
         expectError(remove(used), "400", ErrorCode.COUPON_HAS_ORDERS);
         remove(unused).andExpect(jsonPath("$.status").value("204"));

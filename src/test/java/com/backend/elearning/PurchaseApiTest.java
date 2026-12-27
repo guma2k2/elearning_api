@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -116,12 +117,15 @@ abstract class PurchaseApiTest extends CourseApiTest {
 
     // --- Orders and payments
 
-    protected Long placeOrder(String coupon, Long... courses) throws Exception {
+    protected UUID placeOrder(String coupon, Long... courses) throws Exception {
         return placeOrderAs(student, coupon, courses);
     }
 
-    protected Long placeOrderAs(String buyer, String coupon, Long... courses) throws Exception {
-        return id(sendOrderAs(buyer, coupon, courses));
+    protected UUID placeOrderAs(String buyer, String coupon, Long... courses) throws Exception {
+        return UUID.fromString(JsonPath.read(
+                body(sendOrderAs(buyer, coupon, courses)
+                        .andExpect(jsonPath("$.status").value("200"))),
+                "$.data"));
     }
 
     protected ResultActions sendOrder(String coupon, Long... courses) throws Exception {
@@ -138,20 +142,20 @@ abstract class PurchaseApiTest extends CourseApiTest {
                 .with(as(buyer, "STUDENT")));
     }
 
-    protected ResultActions requestPaymentLink(Long order) throws Exception {
+    protected ResultActions requestPaymentLink(UUID order) throws Exception {
         return mockMvc.perform(post("/api/v1/payments/vn-pay")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"order_id\": %d}".formatted(order))
+                .content("{\"order_id\": \"%s\"}".formatted(order))
                 .with(as(payment(order).getStudentEmail(), "STUDENT")));
     }
 
-    protected void pay(Long order, String resultCode) throws Exception {
+    protected void pay(UUID order, String resultCode) throws Exception {
         notifyPayment(order, resultCode);
         waitUntilEventsAreHandled();
     }
 
     /** What VNPay's servers send after a payment. */
-    protected String notifyPayment(Long order, String resultCode) throws Exception {
+    protected String notifyPayment(UUID order, String resultCode) throws Exception {
         Payment payment = payment(order);
         Map<String, String> params = new HashMap<>(Map.of(
                 "vnp_TmnCode",
@@ -177,11 +181,11 @@ abstract class PurchaseApiTest extends CourseApiTest {
         await().until(() -> eventPublications.findIncompletePublications().isEmpty());
     }
 
-    protected Order order(Long orderId) {
+    protected Order order(UUID orderId) {
         return entityManager.find(Order.class, orderId);
     }
 
-    protected Payment payment(Long orderId) {
+    protected Payment payment(UUID orderId) {
         return entityManager
                 .createQuery("select p from Payment p where p.orderId = :orderId", Payment.class)
                 .setParameter("orderId", orderId)
@@ -208,8 +212,8 @@ abstract class PurchaseApiTest extends CourseApiTest {
     // --- Responses
 
     protected static Long id(ResultActions result) throws Exception {
-        Object data = JsonPath.read(body(result.andExpect(jsonPath("$.status").value("200"))), "$.data");
-        return ((Number) (data instanceof Map<?, ?> object ? object.get("id") : data)).longValue();
+        return JsonPath.<Number>read(body(result.andExpect(jsonPath("$.status").value("200"))), "$.data.id")
+                .longValue();
     }
 
     protected static String body(ResultActions result) throws Exception {

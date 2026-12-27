@@ -46,7 +46,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional
-    public void createPayment(Long orderId, String studentEmail, long amount) {
+    public void createPayment(UUID orderId, String studentEmail, long amount) {
         LocalDateTime now = clock.now();
         boolean nothingToPay = amount == 0;
         paymentRepository.save(Payment.builder()
@@ -65,13 +65,13 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Long> findExpiredOrderIds() {
+    public List<UUID> findExpiredOrderIds() {
         return paymentRepository.findExpiredOrderIds(clock.now());
     }
 
     @Override
     @Transactional
-    public Set<Long> findPaidOrderIdsForUpdate(Collection<Long> orderIds) {
+    public Set<UUID> findPaidOrderIdsForUpdate(Collection<UUID> orderIds) {
         return paymentRepository.findByOrderIdInOrderById(orderIds).stream()
                 .filter(payment -> payment.getStatus() == EPaymentStatus.COMPLETED)
                 .map(Payment::getOrderId)
@@ -80,7 +80,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional
-    public void cancelPendingPayments(Collection<Long> orderIds) {
+    public void cancelPendingPayments(Collection<UUID> orderIds) {
         paymentRepository.findByOrderIdInOrderById(orderIds).stream()
                 .filter(payment -> payment.getStatus() == EPaymentStatus.PENDING)
                 .forEach(payment -> payment.setStatus(EPaymentStatus.FAILED));
@@ -88,7 +88,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional
-    public void recordRefund(Long orderId, long amount) {
+    public void recordRefund(UUID orderId, long amount) {
         paymentRepository
                 .findByOrderIdInOrderById(List.of(orderId))
                 .forEach(payment -> payment.setRefundAmount(amount));
@@ -104,7 +104,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional
-    public void markRefunded(Long paymentId) {
+    public void markRefunded(UUID paymentId) {
         Payment payment = paymentRepository
                 .findByIdForUpdate(paymentId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.PAYMENT_NOT_FOUND, paymentId));

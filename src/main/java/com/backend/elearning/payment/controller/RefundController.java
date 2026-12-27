@@ -5,6 +5,7 @@ import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.payment.model.RefundVM;
 import com.backend.elearning.payment.service.PaymentService;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,7 +31,7 @@ public class RefundController {
     }
 
     @PutMapping("/{paymentId}/refunded")
-    public ResponseEntity<ApiResponse<Void>> markRefunded(@PathVariable("paymentId") Long paymentId) {
+    public ResponseEntity<ApiResponse<Void>> markRefunded(@PathVariable("paymentId") UUID paymentId) {
         paymentService.markRefunded(paymentId);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }

@@ -12,6 +12,7 @@ import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.payment.model.EPaymentStatus;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
@@ -27,7 +28,7 @@ class CouponUseTest extends PurchaseApiTest {
     void couponStopsWhenAllUsesAreTaken() throws Exception {
         createCoupon(code, 10, 2);
         Long course = courseId;
-        Long first = placeOrderAs(newStudent("a"), code, course);
+        UUID first = placeOrderAs(newStudent("a"), code, course);
         placeOrderAs(newStudent("b"), code, course);
 
         expectUsedUp(check());
@@ -42,7 +43,7 @@ class CouponUseTest extends PurchaseApiTest {
     @Test
     void maxUsesCanBeSetBelowTheNumberOfUses() throws Exception {
         Long coupon = createCoupon(code, 10, null);
-        Long order = placeOrderAs(newStudent("a"), code, courseId);
+        UUID order = placeOrderAs(newStudent("a"), code, courseId);
         placeOrderAs(newStudent("b"), code, courseId);
 
         sendJson(put(COUPONS + "/{id}", coupon), couponJson(code, 10, 1, NOW.minusDays(1), NOW.plusDays(1)))
@@ -75,8 +76,8 @@ class CouponUseTest extends PurchaseApiTest {
         createCoupon(code, 10, 1);
         Long first = courseId;
         Long second = newCourse(300_000L);
-        Long paid = placeOrder(code, first);
-        Long unrelated = placeOrder(null, second);
+        UUID paid = placeOrder(code, first);
+        UUID unrelated = placeOrder(null, second);
         pay(paid, PAID);
 
         // Also without uses left, this is the more useful answer.
@@ -91,7 +92,7 @@ class CouponUseTest extends PurchaseApiTest {
         createCoupon(code, 10, null);
         Long first = courseId;
         Long second = newCourse(300_000L);
-        Long paid = placeOrder(code, first);
+        UUID paid = placeOrder(code, first);
         transaction.executeWithoutResult(_ -> payment(paid).setStatus(EPaymentStatus.COMPLETED));
 
         expectError(sendOrder(code, second), "400", ErrorCode.COUPON_ALREADY_USED);
@@ -105,7 +106,7 @@ class CouponUseTest extends PurchaseApiTest {
         createCoupon(code, 10, null);
         Long first = courseId;
         Long second = newCourse(300_000L);
-        Long order = placeOrder(code, first);
+        UUID order = placeOrder(code, first);
         pay(placeOrder(null, first), PAID);
         pay(order, PAID);
         assertThat(payment(order).getRefundAmount()).isEqualTo(180_000L);
@@ -126,9 +127,9 @@ class CouponUseTest extends PurchaseApiTest {
     @Test
     void orderForTheSameCourseTakesOverTheUse() throws Exception {
         createCoupon(code, 10, 1);
-        Long old = placeOrder(code, courseId);
+        UUID old = placeOrder(code, courseId);
 
-        Long replacement = placeOrder(code, courseId);
+        UUID replacement = placeOrder(code, courseId);
 
         assertReplaced(old, replacement);
         assertUses(1);
@@ -139,10 +140,10 @@ class CouponUseTest extends PurchaseApiTest {
         createCoupon(code, 10, 1);
         Long first = courseId;
         Long second = newCourse(300_000L);
-        Long old = placeOrder(code, first);
-        Long withoutCoupon = placeOrder(null, newCourse(100_000L));
+        UUID old = placeOrder(code, first);
+        UUID withoutCoupon = placeOrder(null, newCourse(100_000L));
 
-        Long replacement = placeOrder(code, second);
+        UUID replacement = placeOrder(code, second);
 
         assertReplaced(old, replacement);
         assertUnpaid(withoutCoupon);
@@ -169,8 +170,8 @@ class CouponUseTest extends PurchaseApiTest {
         createCoupon(code, 10, 1);
         Long first = courseId;
         Long second = newCourse(300_000L);
-        Long old = placeOrder(code, first);
-        Long replacement = placeOrder(code, second);
+        UUID old = placeOrder(code, first);
+        UUID replacement = placeOrder(code, second);
 
         pay(old, PAID);
         pay(replacement, PAID);
@@ -187,19 +188,19 @@ class CouponUseTest extends PurchaseApiTest {
     void couponIsNotUsedWhenTheOrderAlreadyCostsNothing() throws Exception {
         createCoupon(code, 10, 1);
         Long paidCourse = courseId;
-        Long held = placeOrder(code, paidCourse);
+        UUID held = placeOrder(code, paidCourse);
         Long free = newCourse(1L);
         updateCourse(course -> {
             course.setFree(true);
             course.setPrice(null);
         });
 
-        Long order = placeOrder(code, free);
+        UUID order = placeOrder(code, free);
         waitUntilEventsAreHandled();
 
         assertThat(order(order).getStatus()).isEqualTo(EOrderStatus.SUCCESS);
         String response = body(mockMvc.perform(get("/api/v1/orders/user").with(as(student, "STUDENT"))));
-        assertThat(JsonPath.<List<String>>read(response, "$.data[?(@.id == %d)].coupon".formatted(order)))
+        assertThat(JsonPath.<List<String>>read(response, "$.data[?(@.id == '%s')].coupon".formatted(order)))
                 .containsExactly("No coupon");
         assertUnpaid(held);
         assertUses(1);
@@ -218,7 +219,7 @@ class CouponUseTest extends PurchaseApiTest {
     void orderRefusedForItsCouponChangesNothing() throws Exception {
         createCoupon(code, 10, 1);
         placeOrderAs(newStudent("a"), code, courseId);
-        Long unpaid = placeOrder(null, courseId);
+        UUID unpaid = placeOrder(null, courseId);
         mockMvc.perform(post("/api/v1/carts/add-to-cart/course/{id}", courseId).with(as(student, "STUDENT")));
 
         expectUsedUp(sendOrder(code, courseId));
@@ -254,14 +255,14 @@ class CouponUseTest extends PurchaseApiTest {
                 .containsExactly(uses);
     }
 
-    private void assertReplaced(Long old, Long replacement) {
+    private void assertReplaced(UUID old, UUID replacement) {
         assertThat(order(old).getStatus()).isEqualTo(EOrderStatus.FAILURE);
         assertThat(order(old).getReasonFailed()).isEqualTo("Replaced by order " + replacement);
         assertThat(payment(old).getStatus()).isEqualTo(EPaymentStatus.FAILED);
         assertUnpaid(replacement);
     }
 
-    private void assertUnpaid(Long order) {
+    private void assertUnpaid(UUID order) {
         assertThat(order(order).getStatus()).isEqualTo(EOrderStatus.PENDING);
         assertThat(payment(order).getStatus()).isEqualTo(EPaymentStatus.PENDING);
     }

@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,23 +17,23 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface PaymentRepository extends JpaRepository<Payment, Long> {
+public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
-    Optional<Payment> findByOrderIdAndStudentEmail(Long orderId, String studentEmail);
+    Optional<Payment> findByOrderIdAndStudentEmail(UUID orderId, String studentEmail);
 
     @Query("select p.orderId from Payment p where p.status = 'PENDING' and p.expiresAt <= :now order by p.id")
-    List<Long> findExpiredOrderIds(@Param("now") LocalDateTime now);
+    List<UUID> findExpiredOrderIds(@Param("now") LocalDateTime now);
 
     // Locked because VNPay's IPN and the student's callback can confirm the same payment at once.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Payment> findByTxnRef(String txnRef);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    List<Payment> findByOrderIdInOrderById(Collection<Long> orderIds);
+    List<Payment> findByOrderIdInOrderById(Collection<UUID> orderIds);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Payment p where p.id = :id")
-    Optional<Payment> findByIdForUpdate(@Param("id") Long id);
+    Optional<Payment> findByIdForUpdate(@Param("id") UUID id);
 
     Page<Payment> findByRefundAmountNotNullAndRefundedAtNullOrderByPayDateAscIdAsc(Pageable pageable);
 

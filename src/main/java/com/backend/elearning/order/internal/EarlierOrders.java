@@ -7,6 +7,7 @@ import com.backend.elearning.payment.service.PaymentService;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -22,14 +23,14 @@ public class EarlierOrders {
 
     /** Returns the details whose order is paid, even if that payment is not fully handled yet. */
     public List<OrderDetail> findPaid(List<OrderDetail> details) {
-        Set<Long> paidOrderIds = paymentService.findPaidOrderIdsForUpdate(
+        Set<UUID> paidOrderIds = paymentService.findPaidOrderIdsForUpdate(
                 details.stream().map(detail -> detail.getOrder().getId()).collect(Collectors.toSet()));
         return details.stream()
                 .filter(detail -> paidOrderIds.contains(detail.getOrder().getId()))
                 .toList();
     }
 
-    public void cancelUnpaid(Collection<Order> orders, Long replacedBy) {
+    public void cancelUnpaid(Collection<Order> orders, UUID replacedBy) {
         List<Order> unpaidOrders = orders.stream()
                 .filter(order -> order.getStatus() == EOrderStatus.PENDING)
                 .distinct()

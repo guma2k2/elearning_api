@@ -11,25 +11,26 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public interface PaymentService {
     /** An amount of 0 is completed at once. Anything else has to be paid within 15 minutes. */
-    void createPayment(Long orderId, String studentEmail, long amount);
+    void createPayment(UUID orderId, String studentEmail, long amount);
 
     /** Returns the orders that can no longer be paid, but whose payment is still open. */
-    List<Long> findExpiredOrderIds();
+    List<UUID> findExpiredOrderIds();
 
     /** Until the current transaction ends, none of these payments can be confirmed. */
-    Set<Long> findPaidOrderIdsForUpdate(Collection<Long> orderIds);
+    Set<UUID> findPaidOrderIdsForUpdate(Collection<UUID> orderIds);
 
-    void cancelPendingPayments(Collection<Long> orderIds);
+    void cancelPendingPayments(Collection<UUID> orderIds);
 
     /** Marks this part of the payment as money that an admin has to pay back. */
-    void recordRefund(Long orderId, long amount);
+    void recordRefund(UUID orderId, long amount);
 
     PageResponse<RefundVM> getWaitingRefunds(int pageNum, int pageSize);
 
-    void markRefunded(Long paymentId);
+    void markRefunded(UUID paymentId);
 
     PaymentVM.VNPayResponse createVNPayPayment(PaymentRequestVM request, HttpServletRequest httpServletRequest);
 

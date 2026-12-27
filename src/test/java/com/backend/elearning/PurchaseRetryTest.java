@@ -42,7 +42,7 @@ class PurchaseRetryTest extends CourseApiTest {
     @Autowired
     private Staleness staleness;
 
-    private Long orderId;
+    private UUID orderId;
     private Long studentId;
 
     @BeforeEach

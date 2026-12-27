@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -64,7 +65,7 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @Test
     void normalPurchaseHasNothingToRefund() throws Exception {
-        Long order = placeOrder(null, courseA, courseB);
+        UUID order = placeOrder(null, courseA, courseB);
 
         pay(order, PAID);
 
@@ -76,8 +77,8 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @Test
     void latePaymentOfACancelledOrderGetsTheCourse() throws Exception {
-        Long oldOrder = placeOrder(null, courseA);
-        Long newOrder = placeOrder(null, courseA);
+        UUID oldOrder = placeOrder(null, courseA);
+        UUID newOrder = placeOrder(null, courseA);
 
         pay(oldOrder, PAID);
 
@@ -91,8 +92,8 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @Test
     void secondPaymentForTheSameCourseIsRefundedCompletely() throws Exception {
-        Long oldOrder = placeOrder(null, courseA);
-        Long newOrder = placeOrder(null, courseA);
+        UUID oldOrder = placeOrder(null, courseA);
+        UUID newOrder = placeOrder(null, courseA);
         pay(newOrder, PAID);
 
         pay(oldOrder, PAID);
@@ -106,7 +107,7 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @Test
     void onlyTheOwnedCourseOfAMixedOrderIsRefunded() throws Exception {
-        Long mixedOrder = placeOrder(null, courseA, courseB);
+        UUID mixedOrder = placeOrder(null, courseA, courseB);
         pay(placeOrder(null, courseA), PAID);
 
         pay(mixedOrder, PAID);
@@ -120,7 +121,7 @@ class ExtraPaymentTest extends CourseApiTest {
     void refundOfAMixedOrderIncludesTheCoupon_evenIfItChangesLater() throws Exception {
         String code = "TEN-" + courseA;
         saveCoupon(code, 10);
-        Long mixedOrder = placeOrder(code, courseA, courseB);
+        UUID mixedOrder = placeOrder(code, courseA, courseB);
         pay(placeOrder(null, courseA), PAID);
         transaction.executeWithoutResult(_ -> entityManager
                 .createQuery("update Coupon c set c.discountPercent = 50 where c.code = :code")
@@ -135,7 +136,7 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @Test
     void failedPaymentHasNothingToRefund() throws Exception {
-        Long oldOrder = placeOrder(null, courseA);
+        UUID oldOrder = placeOrder(null, courseA);
         pay(placeOrder(null, courseA), PAID);
 
         pay(oldOrder, CANCELLED);
@@ -146,7 +147,7 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @Test
     void paymentEventDeliveredAgainRefundsNothing() throws Exception {
-        Long order = placeOrder(null, courseA);
+        UUID order = placeOrder(null, courseA);
         pay(order, PAID);
 
         transaction.executeWithoutResult(_ -> eventPublisher.publishEvent(new PaymentCompletedEvent(order, PRICE_A)));
@@ -158,8 +159,8 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @RepeatedTest(3)
     void onlyOneOfTwoPaymentsAtOnceIsRefunded() throws Exception {
-        Long oldOrder = placeOrder(null, courseA);
-        Long newOrder = placeOrder(null, courseA);
+        UUID oldOrder = placeOrder(null, courseA);
+        UUID newOrder = placeOrder(null, courseA);
 
         atOnce(() -> notifyPayment(oldOrder, PAID), () -> notifyPayment(newOrder, PAID));
         waitUntilEventsAreHandled();
@@ -173,7 +174,7 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @RepeatedTest(3)
     void orderSentWhileAPaymentArrivesNeverStaysPayable() throws Exception {
-        Long oldOrder = placeOrder(null, courseA);
+        UUID oldOrder = placeOrder(null, courseA);
 
         List<String> responses = atOnce(() -> notifyPayment(oldOrder, PAID), () -> sendOrder(null, courseA));
         waitUntilEventsAreHandled();
@@ -190,7 +191,7 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @RepeatedTest(3)
     void joiningAFreeCourseWhileAPaymentArrivesEnrollsOnce() throws Exception {
-        Long order = placeOrder(null, courseB);
+        UUID order = placeOrder(null, courseB);
         updateCourse(course -> course.setFree(true));
 
         List<String> responses = atOnce(() -> notifyPayment(order, PAID), this::joinFreeCourse);
@@ -202,7 +203,7 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @Test
     void notificationAndReturnToTheWebsiteAtOnceCountAsOnePayment() throws Exception {
-        Long order = placeOrder(null, courseA);
+        UUID order = placeOrder(null, courseA);
 
         List<String> responses =
                 atOnce(() -> notifyPayment(order, PAID), () -> send(paymentResult(CALLBACK, order, PAID)));
@@ -213,8 +214,8 @@ class ExtraPaymentTest extends CourseApiTest {
         assertThat(payment(order).getRefundAmount()).isNull();
     }
 
-    private Long placeOrder(String coupon, Long... courseIds) throws Exception {
-        return JsonPath.<Integer>read(sendOrder(coupon, courseIds), "$.data").longValue();
+    private UUID placeOrder(String coupon, Long... courseIds) throws Exception {
+        return UUID.fromString(JsonPath.read(sendOrder(coupon, courseIds), "$.data"));
     }
 
     private String sendOrder(String coupon, Long... courseIds) throws Exception {
@@ -237,20 +238,20 @@ class ExtraPaymentTest extends CourseApiTest {
                 .getContentAsString();
     }
 
-    private String pay(Long orderId, String resultCode) throws Exception {
+    private String pay(UUID orderId, String resultCode) throws Exception {
         String response = notifyPayment(orderId, resultCode);
         waitUntilEventsAreHandled();
         return JsonPath.read(response, "$.RspCode");
     }
 
-    private String notifyPayment(Long orderId, String resultCode) throws Exception {
+    private String notifyPayment(UUID orderId, String resultCode) throws Exception {
         return mockMvc.perform(paymentResult(IPN, orderId, resultCode))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
     }
 
-    private MockHttpServletRequestBuilder paymentResult(String url, Long orderId, String resultCode) {
+    private MockHttpServletRequestBuilder paymentResult(String url, UUID orderId, String resultCode) {
         Payment payment = payment(orderId);
         Map<String, String> params = new HashMap<>(Map.of(
                 "vnp_TmnCode",
@@ -292,11 +293,11 @@ class ExtraPaymentTest extends CourseApiTest {
                 .build()));
     }
 
-    private Order order(Long orderId) {
+    private Order order(UUID orderId) {
         return entityManager.find(Order.class, orderId);
     }
 
-    private Payment payment(Long orderId) {
+    private Payment payment(UUID orderId) {
         return entityManager
                 .createQuery("select p from Payment p where p.orderId = :orderId", Payment.class)
                 .setParameter("orderId", orderId)

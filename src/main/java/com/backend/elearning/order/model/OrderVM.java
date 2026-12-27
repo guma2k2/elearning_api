@@ -2,9 +2,10 @@ package com.backend.elearning.order.model;
 
 import com.backend.elearning.common.util.DateTimeUtils;
 import java.util.List;
+import java.util.UUID;
 
 public record OrderVM(
-        Long id,
+        UUID id,
         String student,
         String coupon,
         String createdAt,

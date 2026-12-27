@@ -29,6 +29,7 @@ import com.backend.elearning.payment.service.PaymentService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 @ExtendWith(MockitoExtension.class)
 public class OrderServiceTest {
+
+    private static final UUID ORDER_ID = UUID.randomUUID();
 
     @Mock
     private CoursePromotions coursePromotions;
@@ -111,7 +114,7 @@ public class OrderServiceTest {
         student.setEmail("student@example.com");
 
         Order order = new Order();
-        order.setId(1L);
+        order.setId(ORDER_ID);
         OrderDetail orderDetail = new OrderDetail();
         orderDetail.setId(1L);
 
@@ -122,13 +125,13 @@ public class OrderServiceTest {
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
 
         // When
-        Long orderId = orderService.createOrder(orderPostDto);
+        UUID orderId = orderService.createOrder(orderPostDto);
 
         // Then
         assertNotNull(orderId);
         verify(orderRepository, times(1)).saveAndFlush(any(Order.class));
         verify(orderDetailRepository, times(1)).saveAll(anyList());
-        verify(paymentService).createPayment(1L, "student@example.com", 180L);
+        verify(paymentService).createPayment(ORDER_ID, "student@example.com", 180L);
     }
 
     @Test
@@ -140,7 +143,7 @@ public class OrderServiceTest {
         student.setEmail("student@example.com");
 
         Order order = new Order();
-        order.setId(1L);
+        order.setId(ORDER_ID);
 
         when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
@@ -148,13 +151,13 @@ public class OrderServiceTest {
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
 
         // When
-        Long orderId = orderService.createOrder(orderPostDto);
+        UUID orderId = orderService.createOrder(orderPostDto);
 
         // Then
         assertNotNull(orderId);
         verify(orderRepository, times(1)).saveAndFlush(any(Order.class));
         verify(orderDetailRepository, times(1)).saveAll(anyList());
-        verify(paymentService).createPayment(1L, "student@example.com", 200L);
+        verify(paymentService).createPayment(ORDER_ID, "student@example.com", 200L);
     }
 
     @Test
@@ -192,7 +195,7 @@ public class OrderServiceTest {
         student.setEmail("student@example.com");
 
         Order order = new Order();
-        order.setId(1L);
+        order.setId(ORDER_ID);
 
         Cart cart = new Cart();
         when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
@@ -201,7 +204,7 @@ public class OrderServiceTest {
         when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(List.of(cart));
 
         // When
-        Long orderId = orderService.createOrder(orderPostDto);
+        UUID orderId = orderService.createOrder(orderPostDto);
 
         // Then
         verify(cartRepository, times(1)).delete(cart);

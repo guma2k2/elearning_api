@@ -100,7 +100,7 @@ class PaymentToEnrollmentTest {
     private Long studentId;
     private Long javaCourseId;
     private Long springCourseId;
-    private Long orderId;
+    private UUID orderId;
 
     @BeforeEach
     void placeOrder() {

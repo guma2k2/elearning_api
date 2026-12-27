@@ -10,6 +10,7 @@ import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.payment.model.EPaymentStatus;
 import java.time.LocalDateTime;
 import java.util.TimeZone;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -29,7 +30,7 @@ class OrderExpiryTest extends PurchaseApiTest {
 
     @Test
     void expiredOrderGetsNoPaymentLinkBeforeAndAfterTheJob() throws Exception {
-        Long order = placeOrder(null, courseId);
+        UUID order = placeOrder(null, courseId);
         setTime(EXPIRY);
 
         expectError(requestPaymentLink(order), "400", ErrorCode.ORDER_EXPIRED);
@@ -41,7 +42,7 @@ class OrderExpiryTest extends PurchaseApiTest {
 
     @Test
     void orderCanBePaidUntilJustBeforeItExpires() throws Exception {
-        Long order = placeOrder(null, courseId);
+        UUID order = placeOrder(null, courseId);
         setTime(EXPIRY.minusNanos(1000));
 
         orderExpiry.closeExpiredOrders();
@@ -56,7 +57,7 @@ class OrderExpiryTest extends PurchaseApiTest {
         TimeZone original = TimeZone.getDefault();
         try {
             TimeZone.setDefault(TimeZone.getTimeZone(serverZone));
-            Long order = placeOrder(null, courseId);
+            UUID order = placeOrder(null, courseId);
             setTime(NOW.plusMinutes(10));
 
             assertThat(body(requestPaymentLink(order)))
@@ -71,7 +72,7 @@ class OrderExpiryTest extends PurchaseApiTest {
     void priceIsKeptUntilTheOrderExpires() throws Exception {
         createCoupon(code, 10, null);
         sendJson(put(COUPONS + "/{id}", couponId()), couponJson(code, 10, null, NOW.minusDays(1), NOW.plusMinutes(1)));
-        Long order = placeOrder(code, courseId);
+        UUID order = placeOrder(code, courseId);
         setTime(NOW.plusMinutes(14));
 
         assertThat(body(requestPaymentLink(order))).contains("vnp_Amount=18000000&");
@@ -92,7 +93,7 @@ class OrderExpiryTest extends PurchaseApiTest {
     @Test
     void moneyThatArrivesAfterTheExpiryStillBuysTheCourse() throws Exception {
         createCoupon(code, 10, 1);
-        Long order = placeOrder(code, courseId);
+        UUID order = placeOrder(code, courseId);
         setTime(EXPIRY.plusMinutes(5));
         orderExpiry.closeExpiredOrders();
         assertExpired(order);
@@ -108,7 +109,7 @@ class OrderExpiryTest extends PurchaseApiTest {
 
     @RepeatedTest(5)
     void moneyThatArrivesDuringTheExpiryBuysTheCourse() throws Exception {
-        Long order = placeOrder(null, courseId);
+        UUID order = placeOrder(null, courseId);
         setTime(EXPIRY);
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -126,7 +127,7 @@ class OrderExpiryTest extends PurchaseApiTest {
 
     @Test
     void orderThatAnAdminCompletedByHandKeepsItsStatus() throws Exception {
-        Long order = placeOrder(null, courseId);
+        UUID order = placeOrder(null, courseId);
         sendJson(put("/api/v1/admin/orders/{id}/status", order), "{\"status\": \"SUCCESS\"}");
         setTime(EXPIRY);
 
@@ -136,7 +137,7 @@ class OrderExpiryTest extends PurchaseApiTest {
         assertThat(payment(order).getStatus()).isEqualTo(EPaymentStatus.FAILED);
     }
 
-    private void assertExpired(Long order) {
+    private void assertExpired(UUID order) {
         assertThat(order(order).getStatus()).isEqualTo(EOrderStatus.FAILURE);
         assertThat(order(order).getReasonFailed()).isEqualTo("Expired");
         assertThat(payment(order).getStatus()).isEqualTo(EPaymentStatus.FAILED);

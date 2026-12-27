@@ -17,6 +17,7 @@ import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.service.PaymentService;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -27,6 +28,8 @@ import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentCompletedEventListenerTest {
+
+    private static final UUID ORDER_ID = UUID.randomUUID();
 
     @Mock
     private OrderRepository orderRepository;
@@ -55,17 +58,17 @@ class PaymentCompletedEventListenerTest {
     @Test
     void readsTheOrderOnlyAfterLockingTheStudent() {
         Order completedOrder =
-                Order.builder().id(1L).status(EOrderStatus.SUCCESS).build();
-        when(orderRepository.findStudentId(1L)).thenReturn(Optional.of(7L));
+                Order.builder().id(ORDER_ID).status(EOrderStatus.SUCCESS).build();
+        when(orderRepository.findStudentId(ORDER_ID)).thenReturn(Optional.of(7L));
         when(studentService.findEntityByIdForUpdate(7L)).thenReturn(Optional.of(new Student()));
-        when(orderRepository.findById(1L)).thenReturn(Optional.of(completedOrder));
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(completedOrder));
 
-        listener.on(new PaymentCompletedEvent(1L, 200L));
+        listener.on(new PaymentCompletedEvent(ORDER_ID, 200L));
 
         InOrder steps = inOrder(studentService, orderRepository);
         steps.verify(studentService).findEntityByIdForUpdate(7L);
-        steps.verify(orderRepository).findById(1L);
+        steps.verify(orderRepository).findById(ORDER_ID);
         verify(paymentService, never()).recordRefund(any(), anyLong());
-        verify(eventPublisher).publishEvent(new OrderCompletedEvent(1L, 7L, List.of()));
+        verify(eventPublisher).publishEvent(new OrderCompletedEvent(ORDER_ID, 7L, List.of()));
     }
 }

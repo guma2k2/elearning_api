@@ -17,6 +17,7 @@ import com.backend.elearning.payment.model.PaymentConfirmation;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +31,7 @@ class PaymentServiceTest {
     private static final String SECRET = "test-secret";
     private static final String TMN_CODE = "TESTTMN";
     private static final String TXN_REF = "txn1";
+    private static final UUID ORDER_ID = UUID.randomUUID();
     private static final String STUDENT_EMAIL = "student@example.com";
 
     @Mock
@@ -48,8 +50,8 @@ class PaymentServiceTest {
     void setUp() {
         paymentService = new PaymentServiceImpl(vnPayConfig, paymentRepository, eventPublisher, new VietnamClock());
         payment = Payment.builder()
-                .id(1L)
-                .orderId(42L)
+                .id(UUID.randomUUID())
+                .orderId(ORDER_ID)
                 .studentEmail(STUDENT_EMAIL)
                 .amount(200_000L)
                 .txnRef(TXN_REF)
@@ -68,7 +70,7 @@ class PaymentServiceTest {
         assertThat(result).isEqualTo(PaymentConfirmation.COMPLETED);
         assertThat(payment.getStatus()).isEqualTo(EPaymentStatus.COMPLETED);
         assertThat(payment.getPayDate()).isNotNull();
-        verify(eventPublisher).publishEvent(new PaymentCompletedEvent(42L, 200_000L));
+        verify(eventPublisher).publishEvent(new PaymentCompletedEvent(ORDER_ID, 200_000L));
     }
 
     @Test
@@ -122,7 +124,7 @@ class PaymentServiceTest {
                 .isEqualTo(PaymentConfirmation.FAILED);
         assertThat(payment.getStatus()).isEqualTo(EPaymentStatus.FAILED);
         assertThat(payment.getPayDate()).isNull();
-        verify(eventPublisher).publishEvent(new PaymentFailedEvent(42L));
+        verify(eventPublisher).publishEvent(new PaymentFailedEvent(ORDER_ID));
         verify(eventPublisher, never()).publishEvent(any(PaymentCompletedEvent.class));
     }
 
@@ -131,7 +133,7 @@ class PaymentServiceTest {
         params.put("vnp_TmnCode", TMN_CODE);
         params.put("vnp_TxnRef", TXN_REF);
         params.put("vnp_Amount", amount);
-        params.put("vnp_OrderInfo", "42");
+        params.put("vnp_OrderInfo", ORDER_ID.toString().replace("-", ""));
         params.put("vnp_PayDate", "20261223101500");
         params.put("vnp_ResponseCode", resultCode);
         params.put("vnp_TransactionStatus", resultCode);

@@ -15,6 +15,7 @@ import com.backend.elearning.payment.model.EPaymentStatus;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -38,7 +39,7 @@ class OrderPriceTest extends PurchaseApiTest {
         createRunningPromotion(30, course1);
         createCoupon(code, 10, null);
 
-        Long order = placeOrder(code, course1, course2);
+        UUID order = placeOrder(code, course1, course2);
 
         assertPrices(order, List.of(200_000, 300_000), List.of(126_000, 270_000), 396_000);
         assertThat(payment(order).getAmount()).isEqualTo(396_000L);
@@ -58,7 +59,7 @@ class OrderPriceTest extends PurchaseApiTest {
     void laterChangesDoNotAffectTheOrder() throws Exception {
         Long promotion = createRunningPromotion(30, courseId);
         Long coupon = createCoupon(code, 10, null);
-        Long order = placeOrder(code, courseId);
+        UUID order = placeOrder(code, courseId);
 
         sendJson(put(COUPONS + "/{id}", coupon), couponJson(code, 90, null, NOW.minusDays(1), NOW.plusDays(1)));
         sendJson(put(PROMOTIONS + "/{id}", promotion), promotionJson("Sale", 80, NOW.minusDays(1), NOW.plusDays(1)));
@@ -71,7 +72,7 @@ class OrderPriceTest extends PurchaseApiTest {
     @Test
     void everyOrderListShowsTheSamePrices() throws Exception {
         createCoupon(code, 10, null);
-        Long order = placeOrder(code, courseId);
+        UUID order = placeOrder(code, courseId);
 
         for (String response : List.of(
                 body(mockMvc.perform(get(MY_ORDERS + "/status/PENDING").with(as(student, "STUDENT")))),
@@ -80,7 +81,7 @@ class OrderPriceTest extends PurchaseApiTest {
                                 .with(ADMIN)))
                         .replace("\"content\":", "\"list\":"))) {
             Map<String, Object> found = JsonPath.<List<Map<String, Object>>>read(
-                            response, "$.data..[?(@.total_price && @.id == %d)]".formatted(order))
+                            response, "$.data..[?(@.total_price && @.id == '%s')]".formatted(order))
                     .getFirst();
             assertThat(found).containsEntry("total_price", 180_000);
             assertThat(JsonPath.<Integer>read(found, "$.order_details[0].final_price"))
@@ -118,7 +119,7 @@ class OrderPriceTest extends PurchaseApiTest {
     void completeCouponEnrollsWithoutPaying() throws Exception {
         createCoupon(code, 100, null);
 
-        Long order = placeOrder(code, courseId);
+        UUID order = placeOrder(code, courseId);
         waitUntilEventsAreHandled();
 
         assertCompletedWithoutPaying(order);
@@ -135,7 +136,7 @@ class OrderPriceTest extends PurchaseApiTest {
         });
         createRunningPromotion(100, onPromotion);
 
-        Long order = placeOrder(null, onPromotion, free);
+        UUID order = placeOrder(null, onPromotion, free);
         waitUntilEventsAreHandled();
 
         assertCompletedWithoutPaying(order);
@@ -147,7 +148,7 @@ class OrderPriceTest extends PurchaseApiTest {
     void failedEnrollmentOfAZeroOrderIsRetried() throws Exception {
         createCoupon(code, 100, null);
         execute("alter table learning_course add constraint no_new_rows check (id < 0) not valid");
-        Long order;
+        UUID order;
         try {
             order = placeOrder(code, courseId);
             await().until(() -> failedEvents() == 1);
@@ -170,7 +171,7 @@ class OrderPriceTest extends PurchaseApiTest {
         Long other = newCourse(300_000L);
         createRunningPromotion(30, owned);
         createCoupon(code, 10, null);
-        Long mixedOrder = placeOrder(code, owned, other);
+        UUID mixedOrder = placeOrder(code, owned, other);
         pay(placeOrder(null, owned), PAID);
 
         pay(mixedOrder, PAID);
@@ -188,7 +189,7 @@ class OrderPriceTest extends PurchaseApiTest {
         Long course = courseId;
         createRunningPromotion(30, course);
         createCoupon(code, 10, null);
-        Long paid = placeOrder(code, course);
+        UUID paid = placeOrder(code, course);
         String second = enrolledStudentWithoutTheCourse();
         placeOrderAs(second, null, course);
         pay(paid, PAID);
@@ -218,7 +219,7 @@ class OrderPriceTest extends PurchaseApiTest {
         return enrolledStudent;
     }
 
-    private void assertCompletedWithoutPaying(Long order) throws Exception {
+    private void assertCompletedWithoutPaying(UUID order) throws Exception {
         assertThat(order(order).getStatus()).isEqualTo(EOrderStatus.SUCCESS);
         assertThat(payment(order).getStatus()).isEqualTo(EPaymentStatus.COMPLETED);
         assertThat(payment(order).getAmount()).isZero();
@@ -228,10 +229,10 @@ class OrderPriceTest extends PurchaseApiTest {
         expectError(requestPaymentLink(order), "400", ErrorCode.PAYMENT_ALREADY_PROCESSED);
     }
 
-    private void assertPrices(Long order, List<Integer> prices, List<Integer> finalPrices, int total) throws Exception {
+    private void assertPrices(UUID order, List<Integer> prices, List<Integer> finalPrices, int total) throws Exception {
         String response = body(mockMvc.perform(get(MY_ORDERS).with(as(student, "STUDENT")))
                 .andExpect(jsonPath("$.status").value("200")));
-        String path = "$.data[?(@.id == %d)]".formatted(order);
+        String path = "$.data[?(@.id == '%s')]".formatted(order);
         assertThat(JsonPath.<List<Integer>>read(response, path + ".order_details[*].price"))
                 .containsExactlyInAnyOrderElementsOf(prices);
         assertThat(JsonPath.<List<Integer>>read(response, path + ".order_details[*].final_price"))

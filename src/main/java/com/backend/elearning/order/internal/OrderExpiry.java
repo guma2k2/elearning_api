@@ -7,6 +7,7 @@ import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.payment.service.PaymentService;
 import java.util.List;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -31,7 +32,7 @@ public class OrderExpiry {
 
     @Scheduled(fixedDelayString = "${order-expiry.interval}", initialDelayString = "${order-expiry.interval}")
     public void closeExpiredOrders() {
-        for (Long orderId : paymentService.findExpiredOrderIds()) {
+        for (UUID orderId : paymentService.findExpiredOrderIds()) {
             try {
                 transaction.executeWithoutResult(_ -> close(orderId));
             } catch (RuntimeException exception) {
@@ -41,7 +42,7 @@ public class OrderExpiry {
         }
     }
 
-    private void close(Long orderId) {
+    private void close(UUID orderId) {
         Long studentId = orderRepository
                 .findStudentId(orderId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.ORDER_NOT_FOUND, orderId));

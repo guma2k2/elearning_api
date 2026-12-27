@@ -6,6 +6,7 @@ import com.backend.elearning.order.model.OrderDetail;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -44,7 +45,7 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
         join fetch  od.course
         where o.id = :orderId
     """)
-    List<OrderDetail> findByOrderId(@Param("orderId") Long orderId);
+    List<OrderDetail> findByOrderId(@Param("orderId") UUID orderId);
 
     @Query("""
         select od

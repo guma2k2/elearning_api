@@ -22,6 +22,7 @@ import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.order.service.OrderService;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
@@ -39,6 +40,8 @@ import tools.jackson.databind.ObjectMapper;
         controllers = OrderController.class,
         excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class OrderControllerTest {
+
+    private static final UUID ORDER_ID = UUID.fromString("01a2b656-d650-7c44-9d0a-3f6b2e81c7d5");
 
     @MockitoBean
     private JWTUtil jwtUtil;
@@ -66,28 +69,27 @@ public class OrderControllerTest {
         // Given
         OrderPostDto orderPostDto =
                 new OrderPostDto("COUPON123", Arrays.asList(new OrderDetailPostDto(1L), new OrderDetailPostDto(2L)));
-        Long orderId = 1L;
 
-        when(orderService.createOrder(orderPostDto)).thenReturn(orderId);
+        when(orderService.createOrder(orderPostDto)).thenReturn(ORDER_ID);
 
         // When & Then
         mockMvc.perform(post("/api/v1/orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(orderPostDto)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data").value(orderId));
+                .andExpect(jsonPath("$.data").value(ORDER_ID.toString()));
     }
 
     @Test
     void updateOrderStatus_ShouldReturnNoContent_WhenStatusUpdated() throws Exception {
         OrderStatusPostVM request = new OrderStatusPostVM(EOrderStatus.FAILURE, "Payment rejected");
 
-        mockMvc.perform(put("/api/v1/admin/orders/{orderId}/status", 1L)
+        mockMvc.perform(put("/api/v1/admin/orders/{orderId}/status", ORDER_ID)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("204"));
-        verify(orderService).updateOrderStatus(1L, request);
+        verify(orderService).updateOrderStatus(ORDER_ID, request);
     }
 
     @Test
@@ -95,20 +97,20 @@ public class OrderControllerTest {
         CourseGetVM course =
                 new CourseGetVM(1L, "Course Title", "Course Headline", "Course Description", "Beginner", "imageUrl");
         OrderVM order = new OrderVM(
-                1L,
+                ORDER_ID,
                 "student@example.com",
                 "COUPON123",
                 "2024-08-29 10:00:00",
                 "PENDING",
                 List.of(new OrderDetailVM(1L, course, 100L, 90L)),
                 100L);
-        when(orderService.getPageableOrders(0, 10, 1L, EOrderStatus.PENDING, null))
+        when(orderService.getPageableOrders(0, 10, ORDER_ID, EOrderStatus.PENDING, null))
                 .thenReturn(new PageResponse<>(0, 10, 1, 1L, List.of(order)));
 
         mockMvc.perform(get("/api/v1/admin/orders/paging")
                         .param("pageNum", "0")
                         .param("pageSize", "10")
-                        .param("orderId", "1")
+                        .param("orderId", ORDER_ID.toString())
                         .param("status", "PENDING"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("200"))

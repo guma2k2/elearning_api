@@ -14,6 +14,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -33,8 +34,8 @@ class RepeatedOrderTest extends CourseApiTest {
 
     @Test
     void newOrderReplacesTheUnpaidOneForTheSameCourse() throws Exception {
-        Long oldOrder = placeOrder(otherStudent, courseId);
-        Long newOrder = placeOrder(otherStudent, courseId);
+        UUID oldOrder = placeOrder(otherStudent, courseId);
+        UUID newOrder = placeOrder(otherStudent, courseId);
 
         assertThat(order(oldOrder).getStatus()).isEqualTo(EOrderStatus.FAILURE);
         assertThat(order(oldOrder).getReasonFailed()).contains(newOrder.toString());
@@ -52,9 +53,9 @@ class RepeatedOrderTest extends CourseApiTest {
         Long courseB = courseId;
         createCourse();
         Long courseC = courseId;
-        Long sharedOrder = placeOrder(student, courseA, courseB);
-        Long unrelatedOrder = placeOrder(student, courseC);
-        Long anotherStudentsOrder = placeOrder(otherStudent, courseA);
+        UUID sharedOrder = placeOrder(student, courseA, courseB);
+        UUID unrelatedOrder = placeOrder(student, courseC);
+        UUID anotherStudentsOrder = placeOrder(otherStudent, courseA);
 
         placeOrder(student, courseA);
 
@@ -75,7 +76,7 @@ class RepeatedOrderTest extends CourseApiTest {
         String student = enrolledStudent;
         Long ownedCourse = courseId;
         createCourse();
-        Long unpaidOrder = placeOrder(student, courseId);
+        UUID unpaidOrder = placeOrder(student, courseId);
 
         expectError(sendOrder(student, null, courseId, ownedCourse), "400", ErrorCode.COURSE_ALREADY_ENROLLED);
         expectError(sendOrder(student, "\"missing\"", courseId), "400", ErrorCode.COUPON_NOT_FOUND);
@@ -87,7 +88,7 @@ class RepeatedOrderTest extends CourseApiTest {
 
     @Test
     void paidCourseIsRefusedBeforeTheEnrollmentIsSaved() throws Exception {
-        Long paidOrder = placeOrder(otherStudent, courseId);
+        UUID paidOrder = placeOrder(otherStudent, courseId);
         transaction.executeWithoutResult(_ -> completePayment(paidOrder));
 
         expectError(sendOrder(otherStudent, null, courseId), "400", ErrorCode.COURSE_ALREADY_ENROLLED);
@@ -98,7 +99,7 @@ class RepeatedOrderTest extends CourseApiTest {
 
     @Test
     void orderSentWhileThePaymentIsSavedWaitsAndIsRefused() throws Exception {
-        Long paidOrder = placeOrder(otherStudent, courseId);
+        UUID paidOrder = placeOrder(otherStudent, courseId);
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             Future<ResultActions> response = transaction.execute(_ -> {
@@ -116,11 +117,11 @@ class RepeatedOrderTest extends CourseApiTest {
     @Test
     void onlyOneOfSeveralOrdersSentAtOnceStaysUnpaid() throws Exception {
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<Future<Long>> sent = new ArrayList<>();
+            List<Future<UUID>> sent = new ArrayList<>();
             for (int i = 0; i < PARALLEL_ORDERS; i++) {
                 sent.add(executor.submit(() -> placeOrder(otherStudent, courseId)));
             }
-            for (Future<Long> orderId : sent) {
+            for (Future<UUID> orderId : sent) {
                 orderId.get();
             }
         }
@@ -136,13 +137,13 @@ class RepeatedOrderTest extends CourseApiTest {
                 .hasSize(1);
     }
 
-    private Long placeOrder(String student, Long... courseIds) throws Exception {
+    private UUID placeOrder(String student, Long... courseIds) throws Exception {
         String response = sendOrder(student, null, courseIds)
                 .andExpect(jsonPath("$.status").value("200"))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        return JsonPath.<Integer>read(response, "$.data").longValue();
+        return UUID.fromString(JsonPath.read(response, "$.data"));
     }
 
     private ResultActions sendOrder(String student, String couponJson, Long... courseIds) throws Exception {
@@ -154,27 +155,27 @@ class RepeatedOrderTest extends CourseApiTest {
                 .with(as(student, "STUDENT")));
     }
 
-    private ResultActions startPayment(String student, Long orderId) throws Exception {
+    private ResultActions startPayment(String student, UUID orderId) throws Exception {
         return mockMvc.perform(post(VN_PAY)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"order_id\": %d}".formatted(orderId))
+                .content("{\"order_id\": \"%s\"}".formatted(orderId))
                 .with(as(student, "STUDENT")));
     }
 
-    private void completePayment(Long orderId) {
+    private void completePayment(UUID orderId) {
         payment(orderId).setStatus(EPaymentStatus.COMPLETED);
     }
 
-    private void assertUnpaid(Long orderId) {
+    private void assertUnpaid(UUID orderId) {
         assertThat(order(orderId).getStatus()).isEqualTo(EOrderStatus.PENDING);
         assertThat(payment(orderId).getStatus()).isEqualTo(EPaymentStatus.PENDING);
     }
 
-    private Order order(Long orderId) {
+    private Order order(UUID orderId) {
         return entityManager.find(Order.class, orderId);
     }
 
-    private Payment payment(Long orderId) {
+    private Payment payment(UUID orderId) {
         return entityManager
                 .createQuery("select p from Payment p where p.orderId = :orderId", Payment.class)
                 .setParameter("orderId", orderId)

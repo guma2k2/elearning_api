@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -74,7 +75,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public Long createOrder(OrderPostDto orderPostDto) {
+    public UUID createOrder(OrderPostDto orderPostDto) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         log.info("received orderPostDto: {}", orderPostDto);
         log.info("received email from token: {}", email);
@@ -152,9 +153,11 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public void updateOrderStatus(Long orderId, OrderStatusPostVM orderStatusPostVM) {
+    public void updateOrderStatus(UUID orderId, OrderStatusPostVM orderStatusPostVM) {
         log.info("received orderStatusPostVM: {}", orderStatusPostVM);
-        Order order = orderRepository.findById(orderId).orElseThrow();
+        Order order = orderRepository
+                .findById(orderId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.ORDER_NOT_FOUND, orderId));
         if (orderStatusPostVM.status().equals(EOrderStatus.FAILURE) && orderStatusPostVM.reason() != null) {
             order.setReasonFailed(orderStatusPostVM.reason());
         }
@@ -164,7 +167,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public PageResponse<OrderVM> getPageableOrders(
-            int pageNum, int pageSize, Long keyword, EOrderStatus status, String date) {
+            int pageNum, int pageSize, UUID keyword, EOrderStatus status, String date) {
 
         Pageable pageable = PageRequest.of(pageNum, pageSize);
         Page<Order> orderPage = null;

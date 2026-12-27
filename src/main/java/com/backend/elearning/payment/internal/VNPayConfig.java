@@ -52,7 +52,8 @@ public class VNPayConfig {
         vnpParamsMap.put("vnp_CurrCode", "VND");
         vnpParamsMap.put(VNPayParam.TXN_REF, payment.getTxnRef());
         vnpParamsMap.put(VNPayParam.AMOUNT, String.valueOf(payment.getAmount() * PaymentConstant.AMOUNT_MULTIPLIER));
-        vnpParamsMap.put(VNPayParam.ORDER_INFO, payment.getOrderId().toString());
+        // VNPay allows no special characters here.
+        vnpParamsMap.put(VNPayParam.ORDER_INFO, payment.getOrderId().toString().replace("-", ""));
         vnpParamsMap.put("vnp_OrderType", this.orderType);
         vnpParamsMap.put("vnp_Locale", "vn");
         vnpParamsMap.put("vnp_ReturnUrl", this.vnp_ReturnUrl);

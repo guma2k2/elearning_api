@@ -1,10 +1,11 @@
 package com.backend.elearning.payment.model;
 
 import com.backend.elearning.common.util.DateTimeUtils;
+import java.util.UUID;
 
 public record RefundVM(
-        Long paymentId,
-        Long orderId,
+        UUID paymentId,
+        UUID orderId,
         String studentEmail,
         long amount,
         Long refundAmount,

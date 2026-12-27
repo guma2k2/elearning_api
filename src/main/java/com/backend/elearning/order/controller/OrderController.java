@@ -12,6 +12,7 @@ import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.order.service.OrderService;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,14 +37,14 @@ public class OrderController {
     }
 
     @PostMapping("/orders")
-    public ResponseEntity<ApiResponse<Long>> createOrder(@Valid @RequestBody OrderPostDto orderPostDto) {
-        Long orderId = orderService.createOrder(orderPostDto);
+    public ResponseEntity<ApiResponse<UUID>> createOrder(@Valid @RequestBody OrderPostDto orderPostDto) {
+        UUID orderId = orderService.createOrder(orderPostDto);
         return ResponseEntity.ok(ApiResponse.success(orderId));
     }
 
     @PutMapping("/admin/orders/{orderId}/status")
     public ResponseEntity<ApiResponse<Void>> updateOrderStatus(
-            @PathVariable("orderId") Long orderId, @RequestBody OrderStatusPostVM status) {
+            @PathVariable("orderId") UUID orderId, @RequestBody OrderStatusPostVM status) {
         orderService.updateOrderStatus(orderId, status);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }
@@ -52,7 +53,7 @@ public class OrderController {
     public ResponseEntity<ApiResponse<PageResponse<OrderVM>>> getPageableCategory(
             @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
             @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
-            @RequestParam(value = "orderId", required = false) Long orderId,
+            @RequestParam(value = "orderId", required = false) UUID orderId,
             @RequestParam(value = "status", required = false) EOrderStatus status,
             @RequestParam(value = "date", required = false) String date) {
         PageResponse<OrderVM> PageResponse = orderService.getPageableOrders(pageNum, pageSize, orderId, status, date);

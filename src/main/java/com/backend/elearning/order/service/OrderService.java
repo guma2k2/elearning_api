@@ -6,17 +6,18 @@ import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.model.OrderStatusPostVM;
 import com.backend.elearning.order.model.OrderVM;
 import java.util.List;
+import java.util.UUID;
 
 public interface OrderService {
-    Long createOrder(OrderPostDto orderPostDto);
+    UUID createOrder(OrderPostDto orderPostDto);
 
     List<OrderVM> findAllByUserId();
 
     List<OrderVM> findAllByUserIdAndStatus(EOrderStatus status);
 
-    void updateOrderStatus(Long orderId, OrderStatusPostVM orderStatusPostVM);
+    void updateOrderStatus(UUID orderId, OrderStatusPostVM orderStatusPostVM);
 
-    PageResponse<OrderVM> getPageableOrders(int pageNum, int pageSize, Long orderId, EOrderStatus status, String date);
+    PageResponse<OrderVM> getPageableOrders(int pageNum, int pageSize, UUID orderId, EOrderStatus status, String date);
 
     long findTotalOrders();
 }

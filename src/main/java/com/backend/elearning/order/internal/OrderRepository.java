@@ -5,6 +5,7 @@ import com.backend.elearning.order.model.Order;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,7 +15,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface OrderRepository extends JpaRepository<Order, Long> {
+public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     boolean existsByCouponId(Long couponId);
 
@@ -39,7 +40,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByStudentIdAndCouponId(Long studentId, Long couponId);
 
     @Query("select o.student.id from Order o where o.id = :orderId")
-    Optional<Long> findStudentId(@Param("orderId") Long orderId);
+    Optional<Long> findStudentId(@Param("orderId") UUID orderId);
 
     @Query("""
         update Order o
@@ -47,7 +48,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
         where o.id = :orderId
     """)
     @Modifying
-    void updateOrderStatus(@Param("orderId") Long orderId, @Param("status") EOrderStatus status);
+    void updateOrderStatus(@Param("orderId") UUID orderId, @Param("status") EOrderStatus status);
 
     @Query("""
             select o
@@ -78,7 +79,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             left join fetch o.orderDetails
             where o.id = :id
         """)
-    Optional<Order> findByIdCustom(@Param("id") Long orderId);
+    Optional<Order> findByIdCustom(@Param("id") UUID orderId);
 
     @Query("""
             select o
@@ -98,7 +99,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             where o.id = :orderId
             and (:date IS NULL or DATE(o.createdAt) = DATE(:date))
         """)
-    Page<Order> findAllCustomWithId(Pageable pageable, @Param("orderId") Long orderId, @Param("date") String date);
+    Page<Order> findAllCustomWithId(Pageable pageable, @Param("orderId") UUID orderId, @Param("date") String date);
 
     @Query("""
             select o
@@ -124,7 +125,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Page<Order> findAllCustomWithStatusAndId(
             Pageable pageable,
             @Param("status") EOrderStatus status,
-            @Param("orderId") Long orderId,
+            @Param("orderId") UUID orderId,
             @Param("date") String date);
 
     @Query("""
