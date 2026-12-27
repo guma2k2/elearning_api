@@ -99,7 +99,7 @@ public class CartServiceTest {
 
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
-        when(studentService.findEntityByEmail(email)).thenReturn(Optional.of(student));
+        when(studentService.findEntityByEmailForUpdate(email)).thenReturn(Optional.of(student));
         when(courseService.getCourseOnSale(courseId)).thenReturn(course);
         when(cartRepository.findByEmailAndCourseId(courseId, email)).thenReturn(Optional.empty());
         when(cartRepository.saveAndFlush(Mockito.any(Cart.class))).thenReturn(cart);
@@ -144,7 +144,7 @@ public class CartServiceTest {
 
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
-        when(studentService.findEntityByEmail(email)).thenReturn(Optional.of(student));
+        when(studentService.findEntityByEmailForUpdate(email)).thenReturn(Optional.of(student));
         when(courseService.getCourseOnSale(courseId)).thenReturn(course);
         when(cartRepository.findByEmailAndCourseId(courseId, email)).thenReturn(Optional.of(existingCart));
         when(courseService.getCourseListGetVMById(courseId)).thenReturn(courseListGetVM);
@@ -169,7 +169,7 @@ public class CartServiceTest {
 
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
-        when(studentService.findEntityByEmail(email)).thenReturn(Optional.empty());
+        when(studentService.findEntityByEmailForUpdate(email)).thenReturn(Optional.empty());
 
         // When and then
         assertThrows(ApplicationException.class, () -> cartService.addCourseToCart(courseId));

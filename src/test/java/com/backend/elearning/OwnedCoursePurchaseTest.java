@@ -74,7 +74,7 @@ class OwnedCoursePurchaseTest extends CourseApiTest {
         assertThat(carts(email)).hasSize(1);
 
         order(student, courseId).andExpect(jsonPath("$.status").value("200"));
-        assertThat(carts(email)).isEmpty();
+        assertThat(carts(email)).hasSize(1);
     }
 
     @Test
@@ -180,7 +180,8 @@ class OwnedCoursePurchaseTest extends CourseApiTest {
     }
 
     private long payments(String student) {
-        return count("select count(p) from Payment p where p.studentEmail = :email", student);
+        return count(
+                "select count(p) from Payment p join Student s on s.id = p.studentId where s.email = :email", student);
     }
 
     private long count(String query, String student) {

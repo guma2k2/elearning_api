@@ -2,7 +2,6 @@ package com.backend.elearning.course.service;
 
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.model.CourseAssignPromotion;
 import com.backend.elearning.course.model.CourseLearningVm;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.model.CoursePostVM;
@@ -15,6 +14,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public interface CourseService {
     PageResponse<StaffCourseVM> getPageableCourses(
@@ -58,7 +58,8 @@ public interface CourseService {
     /** Cancels a submission or stops selling the course. */
     void unpublish(Long courseId);
 
-    List<CourseAssignPromotion> getByPromotionId(Long promotionId);
+    /** Call this after the prices in the cached lists have changed. */
+    void clearCachedLists();
 
     List<CourseListGetVM> getCoursesByCategory(String categoryName, int pageNum, int pageSize);
 
@@ -66,6 +67,9 @@ public interface CourseService {
 
     /** Refuses a course that is not published, with the same error as for an unknown id. */
     Course getCourseOnSale(Long id);
+
+    /** Returns the given courses that are published. */
+    Set<Long> findCourseIdsOnSale(Collection<Long> ids);
 
     Optional<Course> findEntityById(Long id);
 

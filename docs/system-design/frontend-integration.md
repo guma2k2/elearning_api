@@ -15,7 +15,7 @@ API contract for client applications: path, access, validation, request and resp
 9. [Coupons](#9-coupons)
 10. [Promotions](#10-promotions)
 11. [Orders](#11-orders)
-12. [Payments (VNPay)](#12-payments-vnpay)
+12. [Payments](#12-payments)
 13. [Learning progress](#13-learning-progress)
 14. [Notes](#14-notes)
 15. [Reviews](#15-reviews)
@@ -116,6 +116,8 @@ They return this object in `data`, called **Page of X** below:
 
 The request and response timestamp formats differ, so convert before sending a value back.
 
+Coupon and promotion times are Vietnam time (UTC+7), whatever the time zone of the server or the browser.
+
 ### Validation rules that apply everywhere
 
 - **Required** below means the request fails or produces unusable data without the field.
@@ -148,6 +150,9 @@ The request and response timestamp formats differ, so convert before sending a v
 | Course level | `Beginner`, `Intermediate`, `Expert`, `AllLevel` |
 | Course status, review status | `PUBLISHED`, `UNPUBLISHED`, `UNDER_REVIEW` |
 | Order status | `PENDING`, `SUCCESS`, `FAILURE` |
+| Failure code of an order | `PAYMENT_FAILED`, `EXPIRED`, `REPLACED`, `CANCELLED_BY_ADMIN`, `UNDER_REVIEW` |
+| Availability of a cart item | `AVAILABLE`, `OWNED`, `NOT_ON_SALE` |
+| Payment method | `VNPAY`, `SEPAY` |
 | Curriculum type | `lecture`, `quiz` |
 | Media type | `IMAGE`, `VIDEO`, `FILE` |
 
@@ -225,7 +230,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "rating_count": 0,
   "image": "https://example.com/image.png",
   "price": 200000,
-  "discounted_price": 200000,
+  "discounted_price": 180000,
   "free": false,
   "created_by": "In Structor"
 }
@@ -236,7 +241,8 @@ Instructors/admins and students are stored separately, so the same `id` can exis
 - `headline` and `image` can be `null`.
 - `price` is in VND.
 - `average_rating` (1 decimal) and `rating_count` count only `PUBLISHED` reviews. Both are `0` for a course without any. Lists can be up to 5 minutes behind.
-- `discounted_price` is not calculated yet. See [Known issues](#21-known-issues).
+- `price` is the original price. `discounted_price` is the price after the running promotion, here 10%. Without a promotion both are equal. For a free course `discounted_price` is always `0`. Coupons change neither of them.
+- Search, category and best-seller lists can show the old `discounted_price` for up to 5 minutes when a promotion starts or ends by itself. Course details, the cart and orders are always up to date.
 
 ### CourseBrief
 
@@ -1703,11 +1709,11 @@ Cancels the submission, or stops selling the course. No body. **Access:** the ow
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `course_not_found`, `course_under_review`, `course_has_sections`, `course_has_students`, `course_already_purchased` (in an order, paid or not), `course_has_carts`. A course in a promotion returns `internal_error`.
+**Errors:** `course_not_found`, `course_under_review`, `course_has_sections`, `course_has_students`, `course_already_purchased` (in an order, paid or not), `course_has_carts`. A course in a promotion returns `course_in_promotion`: remove it from the promotion first.
 
 ### GET `/api/v1/admin/courses/promotions/{promotionId}`
 
-Courses that are not in another promotion running now. **Access:** Admin
+The courses of this promotion, and those that can be added to it. **Access:** Admin
 
 **Response:** list of courses
 
@@ -1715,11 +1721,17 @@ Courses that are not in another promotion running now. **Access:** Admin
 {
   "status": "200",
   "message": "success",
-  "data": [{"id": 1, "title": "Spring Boot", "assigned": false}]
+  "data": [
+    {"id": 1, "title": "Spring Boot", "assigned": true},
+    {"id": 2, "title": "Java Basics", "assigned": false}
+  ]
 }
 ```
 
-`assigned` is always `false`, also for courses already in this promotion.
+- `assigned` is `true` for a course in this promotion.
+- `assigned` is `false` for a course that can be added. Courses in another promotion that overlaps this one in time are left out.
+
+**Errors:** `promotion_not_found`
 
 ---
 
@@ -2176,11 +2188,20 @@ Deletes one answer for good. The remaining answers must still fit the `type`, so
     "free": false,
     "created_by": "In Structor"
   },
-  "buy_later": false
+  "buy_later": false,
+  "availability": "AVAILABLE"
 }
 ```
 
 `course` is a [CourseCard](#coursecard).
+
+| `availability` | Meaning |
+|---|---|
+| `AVAILABLE` | Can be bought |
+| `OWNED` | The student already has this course |
+| `NOT_ON_SALE` | The course is no longer on sale |
+
+Send only `AVAILABLE` courses to `POST /orders`. The other items stay in the cart until the student removes them.
 
 ### GET `/api/v1/carts`
 
@@ -2209,7 +2230,8 @@ Deletes one answer for good. The remaining answers must still fit the `type`, so
         "free": false,
         "created_by": "In Structor"
       },
-      "buy_later": false
+      "buy_later": false,
+      "availability": "AVAILABLE"
     }
   ]
 }
@@ -2243,7 +2265,8 @@ No body.
       "free": false,
       "created_by": "In Structor"
     },
-    "buy_later": false
+    "buy_later": false,
+    "availability": "AVAILABLE"
   }
 }
 ```
@@ -2288,6 +2311,26 @@ Switches `buy_later` between `true` and `false`. No body.
 }
 ```
 
+**AdminCoupon** has two more fields, which only the admin APIs return:
+
+```json
+{
+  "id": 1,
+  "code": "SAVE20",
+  "discount_percent": 20,
+  "start_time": "01/01/2026 00:00:00",
+  "end_time": "31/12/2027 23:59:59",
+  "max_uses": 100,
+  "used_count": 12
+}
+```
+
+- `code` ignores case and spaces around it. The server stores and returns it in upper case.
+- A coupon works from `start_time` until just before `end_time`.
+- `max_uses` is how many orders of all students together can use the coupon. `null` means no limit.
+- `used_count` counts orders with status `SUCCESS` or `PENDING`. It can be higher than `max_uses`, after the limit was lowered or a late payment arrived.
+- Each student can use a coupon once.
+
 ### GET `/api/v1/coupons/code/{code}`
 
 Checks a coupon before ordering. **Access:** Public
@@ -2308,13 +2351,15 @@ Checks a coupon before ordering. **Access:** Public
 }
 ```
 
-**Errors:** `coupon_not_found`, `coupon_expired` (expired or not started yet)
+**Errors:** `coupon_not_found`, `coupon_expired` (expired or not started yet), `coupon_used_up` (no uses left)
+
+This is only a preview. It does not know the student, so `POST /orders` can still refuse the coupon.
 
 ### GET `/api/v1/admin/coupons/paging`
 
 **Access:** Admin. **Query:** `pageNum`, `pageSize`.
 
-**Response:** Page of Coupon
+**Response:** Page of AdminCoupon, newest first
 
 ```json
 {
@@ -2331,7 +2376,9 @@ Checks a coupon before ordering. **Access:** Public
         "code": "SAVE20",
         "discount_percent": 20,
         "start_time": "01/01/2026 00:00:00",
-        "end_time": "31/12/2027 23:59:59"
+        "end_time": "31/12/2027 23:59:59",
+        "max_uses": 100,
+        "used_count": 12
       }
     ]
   }
@@ -2344,21 +2391,23 @@ Checks a coupon before ordering. **Access:** Public
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `code` | string | Yes | Not empty (client-side), unique |
-| `discount_percent` | integer | Yes | 1 to 100 (client-side) |
+| `code` | string | Yes | 1 to 50 unaccented letters, digits, `-` or `_`. Unique, ignoring case |
+| `discount_percent` | integer | Yes | Whole number from 1 to 100 |
+| `max_uses` | integer | No | At least 1. Omit it or send `null` for no limit |
 | `start_time` | string | Yes | `yyyy-MM-dd HH:mm:ss` |
-| `end_time` | string | Yes | `yyyy-MM-dd HH:mm:ss`, not before `start_time` |
+| `end_time` | string | Yes | `yyyy-MM-dd HH:mm:ss`, after `start_time` |
 
 ```json
 {
   "code": "SAVE20",
   "discount_percent": 20,
+  "max_uses": 100,
   "start_time": "2026-01-01 00:00:00",
   "end_time": "2027-12-31 23:59:59"
 }
 ```
 
-**Response:** Coupon
+**Response:** AdminCoupon
 
 ```json
 {
@@ -2369,18 +2418,20 @@ Checks a coupon before ordering. **Access:** Public
     "code": "SAVE20",
     "discount_percent": 20,
     "start_time": "01/01/2026 00:00:00",
-    "end_time": "31/12/2027 23:59:59"
+    "end_time": "31/12/2027 23:59:59",
+    "max_uses": 100,
+    "used_count": 0
   }
 }
 ```
 
-**Errors:** `coupon_code_duplicated`, `coupon_invalid_date_range`. A wrong date format returns `internal_error`.
+**Errors:** `bad_request`, `coupon_code_duplicated`, `coupon_invalid_date_range`
 
 ### PUT `/api/v1/admin/coupons/{couponId}`
 
-**Access:** Admin. **Request:** same as create. The date range is not checked on update, so check it in the UI.
+**Access:** Admin. **Request:** same as create. `max_uses` can be set below `used_count`: then nobody else can use the coupon, and existing orders do not change.
 
-**Response:** Coupon.
+**Response:** AdminCoupon
 
 ```json
 {
@@ -2391,12 +2442,14 @@ Checks a coupon before ordering. **Access:** Public
     "code": "SAVE20",
     "discount_percent": 20,
     "start_time": "01/01/2026 00:00:00",
-    "end_time": "31/12/2027 23:59:59"
+    "end_time": "31/12/2027 23:59:59",
+    "max_uses": 100,
+    "used_count": 12
   }
 }
 ```
 
-**Errors:** `coupon_not_found`, `coupon_code_duplicated`
+**Errors:** `bad_request`, `coupon_not_found`, `coupon_code_duplicated`, `coupon_invalid_date_range`
 
 ### DELETE `/api/v1/admin/coupons/{id}`
 
@@ -2408,7 +2461,7 @@ Checks a coupon before ordering. **Access:** Public
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `coupon_not_found`, `coupon_has_orders`
+**Errors:** `coupon_not_found`, `coupon_has_orders`. To stop a coupon that has orders, change its `end_time`.
 
 ---
 
@@ -2428,13 +2481,15 @@ Checks a coupon before ordering. **Access:** Public
 }
 ```
 
-Promotions do not change course or order prices yet. See [Known issues](#21-known-issues).
+- A promotion lowers the price of its courses from `start_time` until just before `end_time`. See `discounted_price` in [CourseCard](#coursecard).
+- A course cannot be in two promotions that overlap in time. A promotion may start exactly when another one ends.
+- After an admin changes a promotion or its courses, the prices in all lists are right at once.
 
 ### GET `/api/v1/admin/promotions/paging`
 
 **Query:** `pageNum`, `pageSize`.
 
-**Response:** Page of Promotion
+**Response:** Page of Promotion, newest first
 
 ```json
 {
@@ -2462,10 +2517,10 @@ Promotions do not change course or order prices yet. See [Known issues](#21-know
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `name` | string | Yes | Not empty (client-side) |
-| `discount_percent` | integer | Yes | 1 to 100 (client-side) |
+| `name` | string | Yes | Not blank, at most 255 characters |
+| `discount_percent` | integer | Yes | Whole number from 1 to 100 |
 | `start_time` | string | Yes | `yyyy-MM-dd HH:mm:ss` |
-| `end_time` | string | Yes | `yyyy-MM-dd HH:mm:ss`, not before `start_time` |
+| `end_time` | string | Yes | `yyyy-MM-dd HH:mm:ss`, after `start_time` |
 
 ```json
 {
@@ -2492,7 +2547,7 @@ Promotions do not change course or order prices yet. See [Known issues](#21-know
 }
 ```
 
-**Errors:** `promotion_invalid_date_range`. A wrong date format returns `internal_error`.
+**Errors:** `bad_request`, `promotion_invalid_date_range`
 
 ### PUT `/api/v1/admin/promotions/{promotionId}`
 
@@ -2514,11 +2569,17 @@ Promotions do not change course or order prices yet. See [Known issues](#21-know
 }
 ```
 
-**Errors:** `promotion_not_found`, `promotion_invalid_date_range`
+**Errors:** `bad_request`, `promotion_not_found`, `promotion_invalid_date_range`, `promotion_conflict` (one of its courses is in another promotion that overlaps the new dates)
 
 ### DELETE `/api/v1/admin/promotions/{promotionId}`
 
-**Not usable now:** always returns `internal_error`. See [Known issues](#21-known-issues).
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `promotion_not_found`, `promotion_has_courses` (remove its courses first)
 
 ### POST `/api/v1/admin/add/course/{courseId}/to/promotion/{promotionId}`
 
@@ -2550,11 +2611,12 @@ No body.
 
 ```json
 {
-  "id": 1,
+  "id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
   "student": "student@example.com",
   "coupon": "SAVE20",
   "created_at": "23/12/2026 22:21:37",
   "status": "PENDING",
+  "failure_code": null,
   "order_details": [
     {
       "id": 1,
@@ -2566,7 +2628,8 @@ No body.
         "level": "Beginner",
         "image": "https://example.com/image.png"
       },
-      "price": 200000
+      "price": 200000,
+      "final_price": 160000
     }
   ],
   "total_price": 160000
@@ -2574,8 +2637,20 @@ No body.
 ```
 
 - `course` is a [CourseBrief](#coursebrief).
+- `id` is a UUID string, like every order and payment id. A malformed id returns `bad_request`.
+- `failure_code` is set only when `status` is `FAILURE`:
+
+| `failure_code` | Meaning | Tell the student to |
+|---|---|---|
+| `PAYMENT_FAILED` | The payment failed or was cancelled | Order again |
+| `EXPIRED` | Not paid within 15 minutes | Order again |
+| `REPLACED` | Replaced by a newer order, or the course was bought with another order | Use the other order |
+| `CANCELLED_BY_ADMIN` | An admin cancelled it | Contact an admin |
+| `UNDER_REVIEW` | An admin is checking the payment | Wait, and **not pay again** |
+
 - `coupon` is the text `"No coupon"` when none was used.
-- `total_price` is after the coupon discount.
+- `price` is the original price of the course. `final_price` is what the student pays for it, after the promotion and then the coupon.
+- `total_price` is the sum of `final_price`. All these prices are saved with the order, so later changes to a coupon, promotion or course do not affect them.
 
 ### POST `/api/v1/orders`
 
@@ -2583,23 +2658,35 @@ No body.
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `coupon_code` | string | No | Valid, active coupon. Omit it or send `null` when unused: `""` fails |
-| `order_details` | object[] | Yes | At least one item (client-side) |
+| `coupon_code` | string | No | Running coupon with uses left, that the student has not used yet. Ignores case. Omit it or send `null` when unused: `""` fails |
+| `order_details` | object[] | Yes | At least one item |
 | `order_details[].course_id` | integer | Yes | Course on sale |
 
 ```json
 { "coupon_code": "SAVE20", "order_details": [{ "course_id": 1 }] }
 ```
 
-**Response:** the new order id. The server sets the prices.
+**Prices:** the server calculates them for each course and rounds every discount down to a whole VND. To show the same total before ordering:
 
-```json
-{ "status": "200", "message": "success", "data": 1 }
+```
+final_price = discounted_price - floor(discounted_price * coupon_percent / 100)
 ```
 
-**Errors:** `coupon_not_found`, `coupon_expired`, `course_already_enrolled`, `course_not_found` (unknown, or not on sale; `message` has the id). The cart does not show which courses are no longer on sale.
+**Response:** the new order id
 
-Creating an order removes **all** cart items that are not "buy later", also those not in the order.
+```json
+{ "status": "200", "message": "success", "data": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5" }
+```
+
+**Errors:** `bad_request`, `coupon_not_found`, `coupon_expired`, `coupon_used_up`, `coupon_already_used` (the student paid for an order with it before), `course_already_enrolled`, `course_not_found` (unknown, or not on sale; `message` has the id).
+
+After a successful order:
+
+- **Cart:** it does not change yet. When the order becomes `SUCCESS`, its courses are removed, also "buy later" ones.
+- **Older unpaid orders:** those with one of the same courses, or with the same coupon, are cancelled (`FAILURE`). Only the new one can be paid.
+- **Time to pay:** 15 minutes. Then the order becomes `FAILURE` within about a minute, and its coupon can be used again.
+- **Total of 0:** the order needs no payment. It becomes `SUCCESS` and the student is enrolled in the background. Get the order from `GET /orders/user` and skip the payment when its `total_price` is `0`. Do not decide this from a total calculated on the website, because a promotion may just have started or ended.
+- **Coupon that saves nothing:** when the promotion prices already add up to `0`, the order shows `"No coupon"` and the student can still use the coupon later.
 
 ### GET `/api/v1/orders/user`
 
@@ -2613,11 +2700,12 @@ Orders of the logged-in student, newest first. **Access:** Student.
   "message": "success",
   "data": [
     {
-      "id": 1,
+      "id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
       "student": "student@example.com",
       "coupon": "SAVE20",
       "created_at": "23/12/2026 22:21:37",
       "status": "PENDING",
+      "failure_code": null,
       "order_details": [
         {
           "id": 1,
@@ -2629,7 +2717,8 @@ Orders of the logged-in student, newest first. **Access:** Student.
             "level": "Beginner",
             "image": "https://example.com/image.png"
           },
-          "price": 200000
+          "price": 200000,
+          "final_price": 160000
         }
       ],
       "total_price": 160000
@@ -2650,11 +2739,12 @@ Orders of the logged-in student, newest first. **Access:** Student.
   "message": "success",
   "data": [
     {
-      "id": 1,
+      "id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
       "student": "student@example.com",
       "coupon": "SAVE20",
       "created_at": "23/12/2026 22:21:37",
       "status": "PENDING",
+      "failure_code": null,
       "order_details": [
         {
           "id": 1,
@@ -2666,7 +2756,8 @@ Orders of the logged-in student, newest first. **Access:** Student.
             "level": "Beginner",
             "image": "https://example.com/image.png"
           },
-          "price": 200000
+          "price": 200000,
+          "final_price": 160000
         }
       ],
       "total_price": 160000
@@ -2674,6 +2765,18 @@ Orders of the logged-in student, newest first. **Access:** Student.
   ]
 }
 ```
+
+### GET `/api/v1/orders/{orderId}/status`
+
+For polling while the student pays, for example every 3 seconds. Stop when `status` is no longer `PENDING`. **Access:** Student.
+
+**Response**
+
+```json
+{ "status": "200", "message": "success", "data": { "status": "FAILURE", "failure_code": "UNDER_REVIEW" } }
+```
+
+**Errors:** `order_not_found` (unknown, or another student's order), `bad_request` (malformed id)
 
 ### GET `/api/v1/orders/beseller-courses`
 
@@ -2714,10 +2817,10 @@ Best-selling courses on sale. A course that was taken down can stay in the list 
 |---|---|---|---|
 | `pageNum`, `pageSize` | integer | No | |
 | `date` | string | No | Order date, `yyyy-MM-dd` |
-| `status` | enum | No | Only works together with `date` |
-| `orderId` | integer | No | Only works together with `date` |
+| `status` | enum | No | |
+| `orderId` | string (UUID) | No | |
 
-**Response:** Page of Order
+**Response:** Page of Order. Only this list also has `reason_failed`, which can be an internal note of an admin.
 
 ```json
 {
@@ -2730,11 +2833,13 @@ Best-selling courses on sale. A course that was taken down can stay in the list 
     "total_elements": 1,
     "content": [
       {
-        "id": 1,
+        "id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
         "student": "student@example.com",
         "coupon": "SAVE20",
         "created_at": "23/12/2026 22:21:37",
         "status": "PENDING",
+        "failure_code": null,
+        "reason_failed": null,
         "order_details": [
           {
             "id": 1,
@@ -2746,7 +2851,8 @@ Best-selling courses on sale. A course that was taken down can stay in the list 
               "level": "Beginner",
               "image": "https://example.com/image.png"
             },
-            "price": 200000
+            "price": 200000,
+            "final_price": 160000
           }
         ],
         "total_price": 160000
@@ -2756,16 +2862,16 @@ Best-selling courses on sale. A course that was taken down can stay in the list 
 }
 ```
 
-`status` or `orderId` without `date` returns `internal_error`. See [Known issues](#21-known-issues).
-
 ### PUT `/api/v1/admin/orders/{orderId}/status`
+
+Cancels a `PENDING` order. No other change is possible: only a payment makes an order `SUCCESS`.
 
 **Access:** Admin
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `status` | enum | Yes | Order status |
-| `reason` | string | No | Only stored when `status` is `FAILURE` |
+| `status` | enum | Yes | `FAILURE` |
+| `reason` | string | Yes | 1 to 255 characters. Students do not see it |
 
 ```json
 { "status": "FAILURE", "reason": "Cancelled by customer" }
@@ -2777,23 +2883,30 @@ Best-selling courses on sale. A course that was taken down can stay in the list 
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `invalid_enum_value`. An unknown id returns `internal_error`.
-
-Setting `SUCCESS` here does not enrol the student. Only a completed payment does.
+**Errors:** `bad_request`, `invalid_enum_value`, `order_not_found`, `invalid_order_status` (not `PENDING`, another status than `FAILURE`, or the money has already arrived)
 
 ---
 
-## 12. Payments (VNPay)
+## 12. Payments
 
-**Access** for both endpoints: Student
+Students pay through VNPay or with a bank transfer. Offer the choice **before** sending them to VNPay: cancelling there makes the order fail, and the student has to order again.
 
-**Flow**
+**Access:** Student for the first three endpoints, Admin for those under `/admin/payments`.
 
-1. `POST /orders` returns the order id.
-2. `POST /payments/vn-pay` returns `payment_url`. Send the user there; it expires after 15 minutes.
+**VNPay**
+
+1. `POST /orders` returns the order id. If the `total_price` of that order is `0`, stop here: it is already complete.
+2. `POST /payments/vn-pay` returns `payment_url`. Send the user there. The link expires together with the order, 15 minutes after the order was placed, not after the link was requested.
 3. VNPay sends the user back to the return page configured on the server, with `vnp_*` query parameters.
 4. That page passes **all** the parameters, unchanged, to `GET /payments/vn-pay-callback`.
 5. On success, the order becomes `SUCCESS` and the student is enrolled. This happens in the background, so allow a short delay before reloading.
+
+**Bank transfer**
+
+1. `POST /orders`, as above.
+2. `POST /payments/sepay` returns a QR code and the details of the transfer. Show both, with a countdown to `expires_at`. The student has to keep `content` exactly as it is.
+3. Call `GET /orders/{orderId}/status` about every 3 seconds, until `status` is no longer `PENDING`.
+4. Hide the QR code when the time is up.
 
 For free courses, use `POST /learning-course` instead of an order.
 
@@ -2801,11 +2914,11 @@ For free courses, use `POST /learning-course` instead of an order.
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `order_id` | integer | Yes | Not null. An unpaid order of the logged-in student |
+| `order_id` | string (UUID) | Yes | Not null. An unpaid order of the logged-in student |
 | `bank_code` | string | No | VNPay bank code, for example `NCB`. Omit to let the user choose |
 
 ```json
-{ "order_id": 1, "bank_code": "NCB" }
+{ "order_id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5", "bank_code": "NCB" }
 ```
 
 **Response:** the payment URL
@@ -2822,7 +2935,39 @@ For free courses, use `POST /learning-course` instead of an order.
 }
 ```
 
-**Errors:** `bad_request`, `payment_not_found`, `payment_already_processed` (paid or failed). After a failed payment, create a new order.
+**Errors:** `bad_request`, `payment_not_found`, `payment_already_processed` (paid, failed or nothing to pay), `order_expired` (not paid within 15 minutes). After a failed payment or an expired order, create a new order.
+
+If VNPay still confirms a payment after the order expired, the order becomes `SUCCESS` and the student is enrolled.
+
+### POST `/api/v1/payments/sepay`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `order_id` | string (UUID) | Yes | Not null. An unpaid order of the logged-in student |
+
+**Response:** the same for every call with this order
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "qr_url": "https://vietqr.app/img?acc=0123499999&bank=TPBank&amount=396000&des=EL7K2M9QX4TB",
+    "bank": "TPBank",
+    "account_number": "0123499999",
+    "account_name": "NGUYEN VAN A",
+    "amount": 396000,
+    "content": "EL7K2M9QX4TB",
+    "expires_at": "27/12/2026 10:30:00"
+  }
+}
+```
+
+`qr_url` is an image. Its size and look are up to `vietqr.app`, so also show the other fields as text.
+
+**Errors:** the same as for `POST /payments/vn-pay`
+
+A transfer with a wrong amount makes the order `FAILURE` with `UNDER_REVIEW`. A transfer that arrives late still completes the order.
 
 ### GET `/api/v1/payments/vn-pay-callback`
 
@@ -2838,9 +2983,112 @@ For free courses, use `POST /learning-course` instead of an order.
 }
 ```
 
-**Errors:** `payment_failed` (the user cancelled or the payment was refused), `payment_invalid` (wrong signature, amount or transaction)
+**Errors:** `payment_failed` (the user cancelled or the payment was refused), `payment_invalid` (wrong signature, amount or transaction), `payment_under_review` (tell the student to wait and not to pay again)
 
-`GET /api/v1/payments/vn-pay-ipn` is called by VNPay's servers. Clients must not use it.
+`GET /api/v1/payments/vn-pay-ipn` is called by VNPay's servers, and `POST /api/v1/payments/sepay-webhook` by SePay. Clients must not use them.
+
+### GET `/api/v1/admin/payments/reviews`
+
+Payments that an admin has to check, oldest first. **Query:** `pageNum`, `pageSize`.
+
+**Response:** Page of
+
+```json
+{
+  "payment_id": "01a2b656-d651-7f02-8b3d-91c4e07a52f6",
+  "order_id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
+  "student_email": "student@example.com",
+  "method": "SEPAY",
+  "amount": 396000,
+  "received_amount": 390000,
+  "reason": "AMOUNT_MISMATCH",
+  "txn_ref": "fb79a3acbeb04a7da1e3fe58e66e075e",
+  "bank_tran_no": "FT26361000001",
+  "result_at": "27/12/2026 10:15:30"
+}
+```
+
+- `reason`: `SUSPECTED_FRAUD`, `REVERSED` (the bank took the money, but VNPay has no successful transaction), `AMOUNT_MISMATCH` or `NO_ANSWER` (VNPay could not be asked).
+- `received_amount` is the total of the bank transfers with a wrong amount, or `null` without one.
+- `bank_tran_no` can be `null`. On VNPay's merchant portal, search for `txn_ref`.
+
+### PUT `/api/v1/admin/payments/{paymentId}/review`
+
+```json
+{ "decision": "ACCEPT" }
+```
+
+- `ACCEPT`: the full amount was received. The order becomes `SUCCESS`.
+- `CLOSE`: the money was not received, or was paid back. The order stays `FAILURE`.
+
+**Response:** No content.
+
+**Errors:** `bad_request`, `invalid_enum_value`, `payment_not_found`, `payment_not_in_review`
+
+### GET `/api/v1/admin/payments/transactions`
+
+Money that the system could not use for an order, oldest first. **Query:** `pageNum`, `pageSize`.
+
+**Response:** Page of
+
+```json
+{
+  "id": 5,
+  "provider": "SEPAY",
+  "reason": "NO_CODE",
+  "amount": 396000,
+  "content": "chuyen tien mua khoa hoc",
+  "reference_code": "FT26361000001",
+  "order_id": null,
+  "paid_at": "27/12/2026 10:21:37"
+}
+```
+
+| `reason` | Meaning | Possible decisions |
+|---|---|---|
+| `NO_CODE` | No known payment code, or several | `ASSIGN`, `CLOSE` |
+| `ALREADY_PAID` | The order was already paid. Pay this money back | `CLOSE` |
+| `PROCESSING_FAILED` | The system failed to handle it for 15 minutes | `ASSIGN`, `CLOSE` |
+
+### PUT `/api/v1/admin/payments/transactions/{transactionId}`
+
+```json
+{ "decision": "ASSIGN", "order_id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5" }
+```
+
+- `ASSIGN`: use the money for this order, as if the student had written the right code. `order_id` is required.
+- `CLOSE`: the money was paid back, or has nothing to do with courses. No order changes.
+
+**Response:** No content.
+
+**Errors:** `bad_request` (also `ASSIGN` for `ALREADY_PAID`), `invalid_enum_value`, `transaction_not_found` (unknown, or already handled), `payment_not_found`, `payment_already_processed` (the order is paid)
+
+### GET `/api/v1/admin/payments/refunds`
+
+Money that has to be paid back because the student already owned a course, oldest first. **Query:** `pageNum`, `pageSize`.
+
+**Response:** Page of
+
+```json
+{
+  "payment_id": "01a2b656-d651-7f02-8b3d-91c4e07a52f6",
+  "order_id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
+  "student_email": "student@example.com",
+  "method": "VNPAY",
+  "amount": 396000,
+  "refund_amount": 126000,
+  "pay_date": "27/12/2026 10:10:00",
+  "bank_tran_no": "VNP14514775"
+}
+```
+
+### PUT `/api/v1/admin/payments/{paymentId}/refunded`
+
+Marks the money as paid back. No body. Repeating the call is safe.
+
+**Response:** No content.
+
+**Errors:** `payment_not_found`, `payment_not_refundable`
 
 ---
 
@@ -3669,6 +3917,7 @@ Revenue over time. **Query:** `year` (required), `month` (optional, 1 to 12)
 - Without `month`: 12 items, `Th 1` to `Th 12`.
 - With `month`: one item per day, `Day 1` to `Day 31`.
 - Periods without revenue are included with `0`.
+- For an instructor, revenue is the `final_price` of their courses in `SUCCESS` orders, so after promotions and coupons.
 - `total` is the VND amount **divided by 100**. See [Known issues](#21-known-issues).
 
 **Errors:** `invalid_month`
@@ -3687,7 +3936,7 @@ Revenue per course. **Query:** `from` and `to` (both required, `yyyy-MM-dd HH:mm
 }
 ```
 
-`price` is the total revenue of the course in VND, before coupons. It is not divided by 100. A wrong date format returns `internal_error`.
+`price` is the total revenue of the course in VND: the sum of `final_price` in `SUCCESS` orders, so after promotions and coupons. It is not divided by 100. A wrong date format returns `internal_error`.
 
 ### POST `/api/v1/statistic/time/export`
 
@@ -3845,11 +4094,8 @@ Current server behaviour that affects the UI.
 | Area | Behaviour | Workaround |
 |---|---|---|
 | New course without `level` | Every course list that includes it returns `internal_error`: search, category, best sellers, profile | Set `level` with an update right after creating a course |
-| `discounted_price` | Equals `price`, or `0` for free courses. Promotions are not applied to prices or orders | Show `price` only |
 | `GET /courses/{slug}/learn` | Does not return saved progress | `percent_finished` in `GET /learning-course/student` is the only progress available |
-| `DELETE /admin/promotions/{promotionId}` | Always returns `internal_error` | None |
 | `GET /admin/reviews/paging` | Always returns `internal_error` | None |
-| `GET /admin/orders/paging` | `status` and `orderId` fail without `date` | Always send `date` with them |
 | `PUT /admin/sections/{id}` | Returns `bad_request` when the course id is above 127 | None |
 | `PUT /admin/questions/{id}` | Returns `bad_request` when the quiz id is above 127 | None |
 | `GET /statistic/time` | `total` is 100 times too small, and 100 times smaller again in the export | Multiply by 100 for display, and again before exporting |

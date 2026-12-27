@@ -1,3 +1,5 @@
 package com.backend.elearning.payment.api;
 
-public record PaymentFailedEvent(Long orderId) {}
+import java.util.UUID;
+
+public record PaymentFailedEvent(UUID orderId) {}

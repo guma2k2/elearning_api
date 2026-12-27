@@ -135,12 +135,22 @@ oauth2:
 payment:
   vnPay:
     url: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
+    # Must be in the same environment as the url above, sandbox or production.
+    queryUrl: "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction"
     tmnCode: ${PAYMENT_VNPAY_TMN_CODE}
     secretKey: ${PAYMENT_VNPAY_SECRET_KEY}
     returnUrl: "http://localhost:3000/vn-pay-callback"
     version: "2.1.0"
     command: "pay"
     orderType: "bill"
+  sePay:
+    apiKey: ${PAYMENT_SEPAY_API_KEY}
+    qrUrl: "https://vietqr.app/img"
+    bank: ${PAYMENT_SEPAY_BANK}
+    accountNumber: ${PAYMENT_SEPAY_ACCOUNT_NUMBER}
+    accountName: ${PAYMENT_SEPAY_ACCOUNT_NAME}
+    # Must be the same as the payment code structure on SePay's website.
+    codePrefix: "EL"
 
 jwt:
   secret: ${JWT_SECRET}
@@ -153,6 +163,14 @@ mfa:
 purchase-retry:
   interval: 1m
   max-attempts: 10
+
+# Closes orders that were not paid in time.
+order-expiry:
+  interval: 1m
+
+# Asks VNPay about expired payments whose result never arrived.
+payment-reconciliation:
+  interval: 1m
 
 # Deletes expired login sessions. The first run is soon after startup, so daily restarts cannot skip it.
 session-clean-up:

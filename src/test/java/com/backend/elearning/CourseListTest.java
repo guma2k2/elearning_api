@@ -46,7 +46,7 @@ class CourseListTest extends CourseApiTest {
     private static final String CARTS = "/api/v1/carts";
     private static final String MY_COURSES = "/api/v1/learning-course/student";
     private static final RequestPostProcessor ADMIN = as("admin", "ADMIN");
-    private static final int MAX_SEARCH_STATEMENTS = 6;
+    private static final int MAX_SEARCH_STATEMENTS = 7;
 
     /** Holds only the courses of the running test, because all tests share one database. */
     private String category;

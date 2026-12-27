@@ -25,6 +25,7 @@ public class PaymentCompletedEventListener {
 
     private final OrderRepository orderRepository;
     private final OrderDetailRepository orderDetailRepository;
+    private final CartRepository cartRepository;
     private final StudentService studentService;
     private final EnrollmentLookup enrollmentLookup;
     private final PaymentService paymentService;
@@ -81,22 +82,24 @@ public class PaymentCompletedEventListener {
 
         order.setStatus(EOrderStatus.SUCCESS);
         order.setReasonFailed(null);
+        order.setFailureCode(null);
+        cartRepository.deleteCourses(student.getId(), courseIds(details));
         earlierOrders.cancelUnpaid(
                 otherDetails.stream()
                         .filter(detail -> !otherPaidDetails.contains(detail))
+                        .map(OrderDetail::getOrder)
                         .toList(),
                 order.getId());
         return newDetails;
     }
 
-    // Based on the amount paid, because the coupon may have been edited since the order.
     private static long shareOf(List<OrderDetail> part, List<OrderDetail> all, long amountPaid) {
         long total = totalPrice(all);
         return total == 0 ? amountPaid : amountPaid * totalPrice(part) / total;
     }
 
     private static long totalPrice(List<OrderDetail> details) {
-        return details.stream().mapToLong(OrderDetail::getPrice).sum();
+        return details.stream().mapToLong(OrderDetail::getFinalPrice).sum();
     }
 
     private static List<Long> courseIds(List<OrderDetail> details) {

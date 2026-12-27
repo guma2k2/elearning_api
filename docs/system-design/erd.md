@@ -124,9 +124,11 @@ erDiagram
 
 ## 2. Commerce, Promotions & Payment
 
-Covers `order` (`cart`, `coupon`, `promotion`, `course_promotion`, `orders`, `order_detail`), `payment` (`payment`), and Spring Modulith's transactional outbox (`event_publication`).
+Covers `order` (`cart`, `coupon`, `promotion`, `course_promotion`, `orders`, `order_detail`), `payment` (`payment`, `payment_transaction`), and Spring Modulith's transactional outbox (`event_publication`).
 
-> `payment.order_id` is stored as a **scalar foreign key column** (no JPA object reference to `orders`) to keep `payment` (L1) decoupled from `order` (L4).
+> `payment.order_id` is stored as a **scalar column** (no JPA object reference to `orders`) to keep `payment` (L3) decoupled from `order` (L4). `student_id`, `reviewed_by` and `handled_by` are plain ids too.
+>
+> `orders` and `payment` have UUIDv7 ids, created by the server. All other tables use numbers.
 
 ```mermaid
 erDiagram
@@ -140,15 +142,16 @@ erDiagram
 
     cart {
         bigint id PK
-        bigint student_id FK
+        bigint student_id FK "UK with course_id"
         bigint course_id FK
         boolean buy_later
     }
 
     coupon {
         bigint id PK
-        int discount_percent
-        varchar code UK
+        int discount_percent "1 to 100"
+        varchar code UK "upper case"
+        int max_uses "null = no limit"
         timestamp start_time
         timestamp end_time
     }
@@ -156,7 +159,7 @@ erDiagram
     promotion {
         bigint id PK
         varchar name
-        int discount_percent "NOT NULL"
+        int discount_percent "NOT NULL, 1 to 100"
         timestamp start_time "NOT NULL"
         timestamp end_time "NOT NULL"
     }
@@ -167,28 +170,60 @@ erDiagram
     }
 
     orders {
-        bigint id PK
+        uuid id PK
         bigint student_id FK
         bigint coupon_id FK
         varchar status "EOrderStatus"
-        varchar reason_failed
+        varchar reason_failed "admins only"
+        varchar failure_code "EFailureCode, null unless FAILURE"
     }
 
     order_detail {
         bigint id PK
-        bigint order_id FK
+        uuid order_id FK
         bigint course_id FK
-        bigint price
+        bigint price "original price"
+        bigint final_price "after promotion and coupon"
     }
 
     payment {
-        bigint id PK
+        uuid id PK
         bigint amount
         varchar bank_code
         varchar bank_tran_no
         varchar card_type
         timestamp pay_date
-        bigint order_id "scalar ref to orders.id"
+        uuid order_id "scalar ref to orders.id"
+        varchar status "EPaymentStatus"
+        varchar method "EPaymentMethod, null until paid"
+        varchar payment_code UK "null until the first QR code"
+        bigint student_id "scalar ref to student.id"
+        varchar txn_ref UK
+        bigint refund_amount "null = nothing to refund"
+        timestamp refunded_at
+        timestamp expires_at "null = nothing to pay"
+        timestamp link_created_at "first VNPay link"
+        timestamp result_at "result from VNPay"
+        timestamp last_check_at
+        int check_count
+        varchar review_reason "EReviewReason"
+        timestamp reviewed_at
+        bigint reviewed_by "admin"
+    }
+
+    payment_transaction {
+        bigint id PK
+        varchar provider "EPaymentMethod, UK with provider_transaction_id"
+        varchar provider_transaction_id
+        uuid payment_id FK "null = unknown"
+        bigint amount
+        text content
+        varchar reference_code
+        timestamp paid_at
+        varchar status "ETransactionStatus"
+        varchar reason "ETransactionReason"
+        timestamp received_at
+        bigint handled_by "admin"
     }
 
     event_publication {
@@ -209,6 +244,7 @@ erDiagram
     orders ||--o{ order_detail : "contains"
     course ||--o{ order_detail : "purchased in"
     orders ||..o| payment : "paid via order_id"
+    payment |o--o{ payment_transaction : "receives"
 ```
 
 ---
@@ -333,4 +369,11 @@ erDiagram
 | `ECurriculumType` | `course` | `lecture`, `quiz` |
 | `SearchOperation` | `course` | `EQUALITY`, `NEGATION`, `GREATER_THAN`, `LESS_THAN`, `LIKE`, `STARTS_WITH`, `ENDS_WITH`, `CONTAINS` |
 | `EOrderStatus` | `order` | `PENDING`, `SUCCESS`, `FAILURE` |
+| `EFailureCode` | `order` | `PAYMENT_FAILED`, `EXPIRED`, `REPLACED`, `CANCELLED_BY_ADMIN`, `UNDER_REVIEW` |
+| `ECartAvailability` | `order` | `AVAILABLE`, `OWNED`, `NOT_ON_SALE` (calculated, not stored) |
+| `EPaymentStatus` | `payment` | `PENDING`, `COMPLETED`, `FAILED` |
+| `EPaymentMethod` | `payment` | `VNPAY`, `SEPAY` |
+| `EReviewReason` | `payment` | `SUSPECTED_FRAUD`, `REVERSED`, `AMOUNT_MISMATCH`, `NO_ANSWER` |
+| `ETransactionStatus` | `payment` | `RECEIVED`, `APPLIED`, `MISMATCHED`, `UNMATCHED`, `CLOSED` |
+| `ETransactionReason` | `payment` | `NO_CODE`, `ALREADY_PAID`, `PROCESSING_FAILED` (calculated, not stored) |
 | `ReviewStatus` | `review` | `PUBLISHED`, `UNPUBLISHED`, `UNDER_REVIEW` |

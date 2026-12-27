@@ -2,6 +2,7 @@ package com.backend.elearning.common.security;
 
 import static com.backend.elearning.common.constant.Constants.AUTH.AUTHORIZATION_HEADER;
 import static com.backend.elearning.common.constant.Constants.AUTH.BEARER_TOKEN;
+import static com.backend.elearning.common.constant.Constants.AUTH.SEPAY_WEBHOOK_PATH;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
@@ -40,6 +41,12 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
         this.userDetailsService = userDetailsService;
         this.tokenSessions = tokenSessions;
         this.handlerExceptionResolver = handlerExceptionResolver;
+    }
+
+    /** The webhook checks its own key, and answers with HTTP 401 instead of an ApiResponse. */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return SEPAY_WEBHOOK_PATH.equals(request.getRequestURI());
     }
 
     @Override

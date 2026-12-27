@@ -176,9 +176,11 @@ flowchart LR
 
 ---
 
-## 3. Cart → Order → VNPay Checkout → Event-Driven Enrollment
+## 3. Cart → Order → Payment → Event-Driven Enrollment
 
-Checkout uses **Spring Modulith's transactional outbox** (`event_publication`) to keep `payment` (L1), `order` (L4), and `learning` (L6) cleanly decoupled while ensuring reliable enrollment after payment confirmation.
+Checkout uses **Spring Modulith's transactional outbox** (`event_publication`) to keep `payment` (L1), `order` (L4), and `learning` (L6) cleanly decoupled while ensuring reliable enrollment after payment confirmation. Students pay through VNPay or with a bank transfer through SePay. The full rules are in [spec 012](./specs/012-cart-order-payment-fixes.md).
+
+### Paying through VNPay
 
 ```mermaid
 sequenceDiagram
@@ -195,31 +197,91 @@ sequenceDiagram
     Cart-->>Student: ApiResponse(CartListGetVM)
 
     Student->>Order: POST /api/v1/orders (coupon_code, order_details)
-    Order->>Order: validate Coupon, compute discounted prices, save Order (PENDING)
+    Order->>Order: apply promotions, then the coupon, and save Order (PENDING) with final prices
+    Order->>Order: cancel unpaid orders with a same course or the same coupon
+    Order->>Pay: create Payment (PENDING, expires in 15 minutes)
     Order-->>Student: ApiResponse(order_id)
+    Note over Student,VNPay: A total of 0 needs no payment: the Payment is COMPLETED at once and the event is published
 
-    Student->>Pay: POST /api/v1/payments/vn-pay (amount, bank_code, order_id)
+    Student->>Pay: POST /api/v1/payments/vn-pay (order_id, bank_code)
     Pay->>Pay: HMAC-SHA512 sign parameters with VNPayConfig
     Pay-->>Student: ApiResponse(payment_url)
 
     Student->>VNPay: Complete payment in browser/mobile
     VNPay-->>Student: Redirect with vnp_ResponseCode
 
-    Student->>Pay: GET /api/v1/payments/vn-pay-callback?vnp_ResponseCode=00
+    Student->>Pay: GET /api/v1/payments/vn-pay-callback (all vnp_* parameters)
+    Pay->>Pay: Verify signature and amount, set Payment to COMPLETED
+    Pay->>Outbox: Publish PaymentCompletedEvent(orderId, amount)
     Pay-->>Student: ApiResponse(VNPayResponse)
 
-    Student->>Pay: POST /api/v1/payments/vn-pay-success (PaymentPostVM)
-    Pay->>Pay: Save Payment (scalar order_id)
-    Pay->>Outbox: Publish PaymentCompletedEvent(orderId, studentEmail, amount)
-    Pay-->>Student: ApiResponse(204, success)
-
     Outbox-->>OL: @ApplicationModuleListener PaymentCompletedEvent
-    OL->>OL: Update Order.status = SUCCESS
-    OL->>Outbox: Publish OrderCompletedEvent(orderId, studentEmail, courseIds)
+    OL->>OL: Update Order.status = SUCCESS and remove its courses from the cart
+    OL->>Outbox: Publish OrderCompletedEvent(orderId, studentId, courseIds)
 
     Outbox-->>LL: @ApplicationModuleListener OrderCompletedEvent
     LL->>LL: Create LearningCourse enrollments (idempotent)
 ```
+
+- **Prices:** for each course, the running promotion comes off first, then the coupon. Both are rounded down to a whole VND. `order_detail` stores the original and the final price, and totals, refunds and instructor revenue use the final price.
+- **Coupons:** a student can use a coupon once, and `max_uses` limits all students together. `PENDING` and `SUCCESS` orders count as uses.
+- **Expiry:** `OrderExpiry` runs every minute. An order that was not paid within 15 minutes becomes `FAILURE` with the `failure_code` `EXPIRED`, its payment becomes `FAILED`, and its coupon use is released.
+- **Late payments:** money that arrives for an expired, replaced or cancelled order still completes it, at the stored price.
+- **VNPay's servers** confirm a payment through `GET /api/v1/payments/vn-pay-ipn`, in the same way as the callback. An unexpected failure answers `99`, so VNPay reports the result again.
+- **Cart:** it holds a course at most once and does not change when an order is placed or fails. `GET /api/v1/carts` tells for each course whether it is `AVAILABLE`, `OWNED` or `NOT_ON_SALE`.
+- **Ids:** orders and payments have UUIDs. A payment belongs to a student by id, so an email change does not matter.
+- **Only payments make an order `SUCCESS`.** Admins can only cancel a `PENDING` order, with a reason.
+
+### Payments whose result never arrived
+
+`PaymentReconciliation` runs every minute. It asks VNPay's `querydr` API about each payment that got a link, is expired and has no result: right after the expiry, then every 10 minutes, up to 7 times. No database transaction is open during the call. A paid order becomes `SUCCESS`, even if it expired, was replaced or was cancelled.
+
+### Paying with a bank transfer (SePay)
+
+```mermaid
+sequenceDiagram
+    actor Student
+    participant Pay as PaymentController (payment)
+    participant Bank
+    participant SePay
+    participant Hook as SePayWebhookController (payment)
+    participant Outbox as Outbox (event_publication)
+    participant Tx as PaymentTransactionService (payment)
+
+    Student->>Pay: POST /api/v1/payments/sepay (order_id)
+    Pay-->>Student: ApiResponse(qr_url, amount, content with the payment code)
+    Student->>Bank: Scan the QR code and transfer
+    Bank-->>SePay: Money arrived
+    SePay->>Hook: POST /api/v1/payments/sepay-webhook (Authorization: Apikey ...)
+    Hook->>Tx: Save the transfer once, by SePay's id
+    Tx->>Outbox: Publish BankTransferReceivedEvent
+    Hook-->>SePay: {"success": true}
+    Outbox-->>Tx: Find the payment by the code in the content
+    alt One known code and the right amount
+        Tx->>Outbox: Payment COMPLETED, publish PaymentCompletedEvent
+    else Wrong amount
+        Tx->>Tx: Put the payment on the review list
+    else No code, several codes, or already paid
+        Tx->>Tx: Leave the transfer to an admin
+    end
+    loop About every 3 seconds
+        Student->>Student: GET /api/v1/orders/{orderId}/status
+    end
+```
+
+- After `PaymentCompletedEvent`, everything is the same as with VNPay.
+- The webhook answers with real HTTP status codes (401, 400, 500), because SePay only repeats a transfer when the status is not 2xx.
+- An order can have a VNPay link and a QR code. The first money completes it. Later money is listed for the admins as `ALREADY_PAID`.
+
+### What admins have to check
+
+| List | Holds | Decision |
+|---|---|---|
+| `GET /api/v1/admin/payments/reviews` | Payments that the system cannot decide on: suspected fraud, reversed, wrong amount, or no answer from VNPay. The order is `FAILURE` with `UNDER_REVIEW` | `ACCEPT` completes the order, `CLOSE` leaves it failed |
+| `GET /api/v1/admin/payments/transactions` | Money without a known order (`NO_CODE`), paid twice (`ALREADY_PAID`) or not handled within 15 minutes (`PROCESSING_FAILED`) | `ASSIGN` uses it for an order, `CLOSE` ends it |
+| `GET /api/v1/admin/payments/refunds` | Money for courses that the student already owned | `PUT /api/v1/admin/payments/{paymentId}/refunded` |
+
+The system never sends money back by itself. A failed step after a payment is retried every minute, up to 10 times (`PurchaseEventRetry`).
 
 ---
 
@@ -265,7 +327,7 @@ sequenceDiagram
 | Endpoint | `ROLE_ADMIN` | `ROLE_INSTRUCTOR` |
 |---|---|---|
 | `GET /api/v1/statistic/dashboard` | Global total orders, reviews, courses, students | Instructor-scoped totals via `OrderDetailService`, `ReviewService`, `CourseService`, `LearningCourseService` |
-| `GET /api/v1/statistic/time` | Global revenue from `PaymentService` (`payment` table) by year/month | Instructor revenue from `OrderDetailService` (`order_detail` table) by year/month |
+| `GET /api/v1/statistic/time` | Global revenue from `PaymentService` (`payment` table) by year/month | Instructor revenue from `OrderDetailService` (`order_detail.final_price` of `SUCCESS` orders) by year/month |
 | `GET /api/v1/statistic/course` | All courses revenue in date range | Instructor courses revenue in date range |
 | `POST /api/v1/statistic/time/export` | Generates Apache POI `.xlsx` byte stream | Same format (`byte[]`, not wrapped in `ApiResponse`) |
 | `POST /api/v1/statistic/course/export` | Generates Apache POI `.xlsx` byte stream | Same format (`byte[]`, not wrapped in `ApiResponse`) |

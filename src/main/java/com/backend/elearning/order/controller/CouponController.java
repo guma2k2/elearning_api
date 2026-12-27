@@ -3,9 +3,11 @@ package com.backend.elearning.order.controller;
 import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.order.model.AdminCouponVM;
 import com.backend.elearning.order.model.CouponPostVM;
 import com.backend.elearning.order.model.CouponVM;
 import com.backend.elearning.order.service.CouponService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,24 +30,24 @@ public class CouponController {
     }
 
     @PostMapping("/admin/coupons")
-    public ResponseEntity<ApiResponse<CouponVM>> createCoupon(@RequestBody CouponPostVM couponPostVM) {
-        CouponVM coupon = couponService.createCoupon(couponPostVM);
+    public ResponseEntity<ApiResponse<AdminCouponVM>> createCoupon(@Valid @RequestBody CouponPostVM couponPostVM) {
+        AdminCouponVM coupon = couponService.createCoupon(couponPostVM);
         return ResponseEntity.ok(ApiResponse.success(coupon));
     }
 
     @PutMapping("/admin/coupons/{couponId}")
-    public ResponseEntity<ApiResponse<CouponVM>> updateCoupon(
-            @RequestBody CouponPostVM couponPostVM, @PathVariable("couponId") Long couponId) {
-        CouponVM coupon = couponService.updateCoupon(couponPostVM, couponId);
+    public ResponseEntity<ApiResponse<AdminCouponVM>> updateCoupon(
+            @Valid @RequestBody CouponPostVM couponPostVM, @PathVariable("couponId") Long couponId) {
+        AdminCouponVM coupon = couponService.updateCoupon(couponPostVM, couponId);
         return ResponseEntity.ok(ApiResponse.success(coupon));
     }
 
     @GetMapping("/admin/coupons/paging")
-    public ResponseEntity<ApiResponse<PageResponse<CouponVM>>> getPageableCategory(
+    public ResponseEntity<ApiResponse<PageResponse<AdminCouponVM>>> getPageableCategory(
             @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
             @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE)
                     int pageSize) {
-        PageResponse<CouponVM> pageableCoupons = couponService.getPageableCoupons(pageNum, pageSize);
+        PageResponse<AdminCouponVM> pageableCoupons = couponService.getPageableCoupons(pageNum, pageSize);
         return ResponseEntity.ok(ApiResponse.success(pageableCoupons));
     }
 

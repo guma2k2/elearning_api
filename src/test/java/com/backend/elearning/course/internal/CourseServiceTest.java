@@ -18,6 +18,7 @@ import com.backend.elearning.course.model.CourseVM;
 import com.backend.elearning.course.model.ELevel;
 import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.service.ContentUseCheck;
+import com.backend.elearning.course.service.CoursePromotions;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.identity.model.ERole;
@@ -72,6 +73,9 @@ public class CourseServiceTest {
     private ContentUseCheck contentUseCheck;
 
     @Mock
+    private CoursePromotions coursePromotions;
+
+    @Mock
     private Authentication authentication;
 
     @BeforeEach
@@ -84,7 +88,8 @@ public class CourseServiceTest {
                 lectureRepository,
                 userService,
                 courseEdits,
-                List.of(contentUseCheck));
+                List.of(contentUseCheck),
+                coursePromotions);
         SecurityContextHolder.setContext(securityContext);
     }
 

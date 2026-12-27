@@ -11,10 +11,12 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.order.model.Cart;
 import com.backend.elearning.order.model.CartListGetVM;
+import com.backend.elearning.order.model.ECartAvailability;
 import com.backend.elearning.order.service.CartService;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -44,8 +46,9 @@ public class CartServiceImpl implements CartService {
     public CartListGetVM addCourseToCart(Long courseId) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         log.info("received email from token: {}", email);
+        // Locked, so two requests at once cannot both add the course.
         Student student = studentService
-                .findEntityByEmail(email)
+                .findEntityByEmailForUpdate(email)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.STUDENT_NOT_FOUND));
         enrollmentLookup.requireNotEnrolled(courseId);
         Course course = courseService.getCourseOnSale(courseId);
@@ -59,11 +62,12 @@ public class CartServiceImpl implements CartService {
 
             cartRepository.saveAndFlush(cart);
             CourseListGetVM courseListGetVM = courseService.getCourseListGetVMById(courseId);
-            return new CartListGetVM(cart.getId(), courseListGetVM, cart.isBuyLater());
+            return new CartListGetVM(cart.getId(), courseListGetVM, cart.isBuyLater(), ECartAvailability.AVAILABLE);
         }
         Cart existedCart = cartOptional.get();
         CourseListGetVM courseListGetVM = courseService.getCourseListGetVMById(courseId);
-        return new CartListGetVM(existedCart.getId(), courseListGetVM, existedCart.isBuyLater());
+        return new CartListGetVM(
+                existedCart.getId(), courseListGetVM, existedCart.isBuyLater(), ECartAvailability.AVAILABLE);
     }
 
     @Override
@@ -91,11 +95,28 @@ public class CartServiceImpl implements CartService {
     public List<CartListGetVM> listCartForUser() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         List<Cart> carts = cartRepository.findByUserEmail(email);
-        Map<Long, CourseListGetVM> courses = courseService.getCourseListGetVMsByIds(
-                carts.stream().map(cart -> cart.getCourse().getId()).toList());
+        List<Long> courseIds =
+                carts.stream().map(cart -> cart.getCourse().getId()).toList();
+        Map<Long, CourseListGetVM> courses = courseService.getCourseListGetVMsByIds(courseIds);
+        Set<Long> ownedCourseIds = enrollmentLookup.findEnrolledCourseIds(email, courseIds);
+        Set<Long> courseIdsOnSale = courseService.findCourseIdsOnSale(courseIds);
         return carts.stream()
-                .map(cart -> new CartListGetVM(
-                        cart.getId(), courses.get(cart.getCourse().getId()), cart.isBuyLater()))
+                .map(cart -> {
+                    Long courseId = cart.getCourse().getId();
+                    return new CartListGetVM(
+                            cart.getId(),
+                            courses.get(courseId),
+                            cart.isBuyLater(),
+                            availabilityOf(courseId, ownedCourseIds, courseIdsOnSale));
+                })
                 .toList();
+    }
+
+    private static ECartAvailability availabilityOf(
+            Long courseId, Set<Long> ownedCourseIds, Set<Long> courseIdsOnSale) {
+        if (ownedCourseIds.contains(courseId)) {
+            return ECartAvailability.OWNED;
+        }
+        return courseIdsOnSale.contains(courseId) ? ECartAvailability.AVAILABLE : ECartAvailability.NOT_ON_SALE;
     }
 }

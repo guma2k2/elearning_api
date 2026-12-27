@@ -1,8 +1,10 @@
 package com.backend.elearning.order.internal;
 
 import com.backend.elearning.order.api.OrderCompletedEvent;
+import com.backend.elearning.payment.api.BankTransferReceivedEvent;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.api.PaymentFailedEvent;
+import com.backend.elearning.payment.api.PaymentReviewEvent;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -63,7 +65,11 @@ public class PurchaseEventRetry {
 
     private static boolean isPurchase(EventPublication publication) {
         return switch (publication.getEvent()) {
-            case PaymentCompletedEvent _, PaymentFailedEvent _, OrderCompletedEvent _ -> true;
+            case BankTransferReceivedEvent _,
+                    PaymentCompletedEvent _,
+                    PaymentFailedEvent _,
+                    PaymentReviewEvent _,
+                    OrderCompletedEvent _ -> true;
             default -> false;
         };
     }

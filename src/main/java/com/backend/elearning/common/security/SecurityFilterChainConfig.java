@@ -1,5 +1,7 @@
 package com.backend.elearning.common.security;
 
+import static com.backend.elearning.common.constant.Constants.AUTH.SEPAY_WEBHOOK_PATH;
+
 import com.backend.elearning.common.exception.AuthEntryPointException;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -60,6 +62,8 @@ public class SecurityFilterChainConfig {
                                 "/api/v1/coupons/code/*",
                                 "/api/v1/orders/beseller-courses",
                                 "/api/v1/payments/vn-pay-ipn")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, SEPAY_WEBHOOK_PATH)
                         .permitAll()
                         .requestMatchers(
                                 "/api/v1/auth/**",

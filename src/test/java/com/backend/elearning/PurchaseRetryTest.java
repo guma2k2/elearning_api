@@ -42,7 +42,7 @@ class PurchaseRetryTest extends CourseApiTest {
     @Autowired
     private Staleness staleness;
 
-    private Long orderId;
+    private UUID orderId;
     private Long studentId;
 
     @BeforeEach
@@ -58,10 +58,11 @@ class PurchaseRetryTest extends CourseApiTest {
                     .order(order)
                     .course(entityManager.getReference(Course.class, courseId))
                     .price(PRICE)
+                    .finalPrice(PRICE)
                     .build());
             entityManager.persist(Payment.builder()
                     .orderId(order.getId())
-                    .studentEmail(otherStudent)
+                    .studentId(order.getStudent().getId())
                     .amount(PRICE)
                     .status(EPaymentStatus.COMPLETED)
                     .txnRef(UUID.randomUUID().toString())

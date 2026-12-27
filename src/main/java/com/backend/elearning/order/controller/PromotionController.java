@@ -3,9 +3,12 @@ package com.backend.elearning.order.controller;
 import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.order.model.CourseAssignPromotion;
 import com.backend.elearning.order.model.PromotionPostVM;
 import com.backend.elearning.order.model.PromotionVM;
 import com.backend.elearning.order.service.PromotionService;
+import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,14 +31,14 @@ public class PromotionController {
     }
 
     @PostMapping("/admin/promotions")
-    public ResponseEntity<ApiResponse<PromotionVM>> create(@RequestBody PromotionPostVM promotionPostVM) {
+    public ResponseEntity<ApiResponse<PromotionVM>> create(@Valid @RequestBody PromotionPostVM promotionPostVM) {
         PromotionVM promotionVM = promotionService.create(promotionPostVM);
         return ResponseEntity.ok(ApiResponse.success(promotionVM));
     }
 
     @PutMapping("/admin/promotions/{promotionId}")
     public ResponseEntity<ApiResponse<PromotionVM>> update(
-            @RequestBody PromotionPostVM promotionPostVM, @PathVariable("promotionId") Long promotionId) {
+            @Valid @RequestBody PromotionPostVM promotionPostVM, @PathVariable("promotionId") Long promotionId) {
         PromotionVM promotionVM = promotionService.update(promotionPostVM, promotionId);
         return ResponseEntity.ok(ApiResponse.success(promotionVM));
     }
@@ -56,10 +59,16 @@ public class PromotionController {
     }
 
     @DeleteMapping("/admin/promotions/{promotionId}")
-    public ResponseEntity<ApiResponse<Void>> remove(@PathVariable("courseId") Long promotionId) {
+    public ResponseEntity<ApiResponse<Void>> remove(@PathVariable("promotionId") Long promotionId) {
 
         promotionService.deletePromotion(promotionId);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
+    }
+
+    @GetMapping("/admin/courses/promotions/{promotionId}")
+    public ResponseEntity<ApiResponse<List<CourseAssignPromotion>>> getAssignableCourses(
+            @PathVariable("promotionId") Long promotionId) {
+        return ResponseEntity.ok(ApiResponse.success(promotionService.getAssignableCourses(promotionId)));
     }
 
     @GetMapping("/admin/promotions/paging")

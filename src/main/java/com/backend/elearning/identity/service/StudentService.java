@@ -5,6 +5,8 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentListGetVM;
 import com.backend.elearning.identity.model.StudentPutVM;
 import com.backend.elearning.identity.model.UserVm;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 
 public interface StudentService {
@@ -23,6 +25,9 @@ public interface StudentService {
     Optional<Student> findEntityByIdForUpdate(Long id);
 
     Optional<Student> findEntityById(Long id);
+
+    /** Returns the current emails by student id. */
+    Map<Long, String> findEmails(Collection<Long> ids);
 
     long findTotalStudents();
 }

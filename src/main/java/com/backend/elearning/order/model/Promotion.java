@@ -19,9 +19,11 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Check;
 
 @Entity
 @Table(name = "promotion")
+@Check(name = "ck_promotion_discount_percent", constraints = "discount_percent between 1 and 100")
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter

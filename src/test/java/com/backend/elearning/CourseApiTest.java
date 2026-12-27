@@ -69,8 +69,15 @@ import org.springframework.transaction.support.TransactionOperations;
         mfa.encryption-key=dGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXktdGVzdC0=
         payment.vnPay.tmnCode=TESTTMN
         payment.vnPay.secretKey=test-secret
+        payment.sePay.apiKey=test-sepay-key
+        payment.sePay.bank=TPBank
+        payment.sePay.accountNumber=0123499999
+        payment.sePay.accountName=NGUYEN VAN A
+        payment.vnPay.queryUrl=http://localhost:1
         logging.file.name=
         purchase-retry.interval=1h
+        order-expiry.interval=1h
+        payment-reconciliation.interval=1h
         """)
 abstract class CourseApiTest {
 

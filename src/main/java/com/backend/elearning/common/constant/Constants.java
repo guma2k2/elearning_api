@@ -7,6 +7,8 @@ public final class Constants {
         public static final String BEARER_TOKEN = "Bearer ";
         public static final String SCOPES = "scopes";
         public static final String SESSION_ID = "sid";
+        /** SePay sends its own API key in the Authorization header. */
+        public static final String SEPAY_WEBHOOK_PATH = "/api/v1/payments/sepay-webhook";
     }
 
     public final class ERROR_CODE {

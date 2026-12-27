@@ -6,6 +6,7 @@ import com.backend.elearning.order.model.OrderDetail;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -44,7 +45,7 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
         join fetch  od.course
         where o.id = :orderId
     """)
-    List<OrderDetail> findByOrderId(@Param("orderId") Long orderId);
+    List<OrderDetail> findByOrderId(@Param("orderId") UUID orderId);
 
     @Query("""
         select od
@@ -58,7 +59,7 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
     @Query("""
         SELECT new com.backend.elearning.order.api.OrderStatisticDto(
                       EXTRACT(MONTH FROM o.createdAt),
-                      SUM(od.price)
+                      SUM(od.finalPrice)
                   )
         FROM OrderDetail od
         join od.order o
@@ -67,6 +68,7 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
         WHERE
             (EXTRACT(YEAR FROM o.createdAt) = :year)
             AND u.email = :email
+            and o.status = 'SUCCESS'
         GROUP BY EXTRACT(MONTH FROM o.createdAt)
     """)
     List<OrderStatisticDto> findByYearAndEmail(@Param("year") int year, @Param("email") String email);
@@ -74,7 +76,7 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
     @Query("""
         SELECT new com.backend.elearning.order.api.OrderStatisticDto(
                       EXTRACT(DAY FROM o.createdAt),
-                      SUM(od.price)
+                      SUM(od.finalPrice)
                   )
         FROM OrderDetail od
         join od.order o
@@ -90,7 +92,7 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
             @Param("month") int month, @Param("year") int year, @Param("email") String email);
 
     @Query("""
-        select new com.backend.elearning.order.api.OrderCourseStatisticDto(od.course.title, count(*), sum(od.price))
+        select new com.backend.elearning.order.api.OrderCourseStatisticDto(od.course.title, count(*), sum(od.finalPrice))
         from OrderDetail od
         join od.order o
         join od.course c

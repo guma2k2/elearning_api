@@ -24,21 +24,22 @@ class RefundTest extends CourseApiTest {
 
     private static final String REFUNDS = "/api/v1/admin/payments/refunds";
     private static final String REFUNDED = "/api/v1/admin/payments/{id}/refunded";
+    private static final UUID ORDER_ID = UUID.randomUUID();
     private static final LocalDateTime PAY_DATE = LocalDateTime.of(2026, 12, 25, 10, 15);
 
     @Test
     void adminSeesWaitingRefunds_oldestFirst() throws Exception {
-        Long newer = savePayment(200_000L, PAY_DATE.plusDays(1));
-        Long older = savePayment(180_000L, PAY_DATE);
+        UUID newer = savePayment(200_000L, PAY_DATE.plusDays(1));
+        UUID older = savePayment(180_000L, PAY_DATE);
         savePayment(null, PAY_DATE);
 
         String own = "$.data.content[?(@.student_email == '%s')]".formatted(otherStudent);
         listRefunds(as("admin", "ADMIN"), 1000)
                 .andExpect(jsonPath("$.status").value("200"))
-                .andExpect(jsonPath(own + ".payment_id").value(contains(older.intValue(), newer.intValue())))
+                .andExpect(jsonPath(own + ".payment_id").value(contains(older.toString(), newer.toString())))
                 .andExpect(jsonPath(own + ".refund_amount").value(contains(180_000, 200_000)))
                 .andExpect(jsonPath(own + ".amount").value(contains(500_000, 500_000)))
-                .andExpect(jsonPath(own + ".order_id").value(contains(77, 77)))
+                .andExpect(jsonPath(own + ".order_id").value(contains(ORDER_ID.toString(), ORDER_ID.toString())))
                 .andExpect(jsonPath(own + ".bank_tran_no").value(contains("VNP123", "VNP123")))
                 .andExpect(jsonPath(own + ".pay_date").value(contains("25/12/2026 10:15:00", "26/12/2026 10:15:00")));
         listRefunds(as("admin", "ADMIN"), 1)
@@ -48,7 +49,7 @@ class RefundTest extends CourseApiTest {
 
     @Test
     void refundedPaymentLeavesTheListAndKeepsItsFirstDate() throws Exception {
-        Long payment = savePayment(200_000L, PAY_DATE);
+        UUID payment = savePayment(200_000L, PAY_DATE);
 
         markRefunded(payment, as("admin", "ADMIN"))
                 .andExpect(jsonPath("$.status").value("204"));
@@ -59,16 +60,16 @@ class RefundTest extends CourseApiTest {
         assertThat(firstDate).isNotNull();
         assertThat(refundedAt(payment)).isEqualTo(firstDate);
         listRefunds(as("admin", "ADMIN"), 1000)
-                .andExpect(jsonPath("$.data.content[?(@.payment_id == %d)]".formatted(payment))
+                .andExpect(jsonPath("$.data.content[?(@.payment_id == '%s')]".formatted(payment))
                         .isEmpty());
     }
 
     @Test
     void onlyAPaymentWithARefundCanBeMarked() throws Exception {
-        Long payment = savePayment(null, PAY_DATE);
+        UUID payment = savePayment(null, PAY_DATE);
 
         expectError(markRefunded(payment, as("admin", "ADMIN")), "400", "payment_not_refundable");
-        expectError(markRefunded(UNKNOWN_ID, as("admin", "ADMIN")), "400", ErrorCode.PAYMENT_NOT_FOUND);
+        expectError(markRefunded(UUID.randomUUID(), as("admin", "ADMIN")), "400", ErrorCode.PAYMENT_NOT_FOUND);
 
         assertThat(refundedAt(payment)).isNull();
     }
@@ -76,7 +77,7 @@ class RefundTest extends CourseApiTest {
     @ParameterizedTest
     @ValueSource(strings = {"STUDENT", "INSTRUCTOR"})
     void othersAreRefused(String role) throws Exception {
-        Long payment = savePayment(200_000L, PAY_DATE);
+        UUID payment = savePayment(200_000L, PAY_DATE);
 
         expectError(listRefunds(as(otherStudent, role), 1), "403", ErrorCode.UNAUTHORIZED);
         expectError(markRefunded(payment, as(otherStudent, role)), "403", ErrorCode.UNAUTHORIZED);
@@ -91,19 +92,19 @@ class RefundTest extends CourseApiTest {
                 get(REFUNDS).param("pageSize", String.valueOf(pageSize)).with(caller));
     }
 
-    private ResultActions markRefunded(Long paymentId, RequestPostProcessor caller) throws Exception {
+    private ResultActions markRefunded(UUID paymentId, RequestPostProcessor caller) throws Exception {
         return mockMvc.perform(put(REFUNDED, paymentId).with(caller));
     }
 
-    private LocalDateTime refundedAt(Long paymentId) {
+    private LocalDateTime refundedAt(UUID paymentId) {
         return entityManager.find(Payment.class, paymentId).getRefundedAt();
     }
 
-    private Long savePayment(Long refundAmount, LocalDateTime payDate) {
+    private UUID savePayment(Long refundAmount, LocalDateTime payDate) {
         return transaction.execute(_ -> {
             Payment payment = Payment.builder()
-                    .orderId(77L)
-                    .studentEmail(otherStudent)
+                    .orderId(ORDER_ID)
+                    .studentId(findStudent(otherStudent).getId())
                     .amount(500_000L)
                     .refundAmount(refundAmount)
                     .bankTranNo("VNP123")

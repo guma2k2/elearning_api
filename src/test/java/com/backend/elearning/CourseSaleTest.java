@@ -320,7 +320,9 @@ class CourseSaleTest extends CourseApiTest {
 
     private long payments() {
         return entityManager
-                .createQuery("select count(p) from Payment p where p.studentEmail = :email", Long.class)
+                .createQuery(
+                        "select count(p) from Payment p join Student s on s.id = p.studentId where s.email = :email",
+                        Long.class)
                 .setParameter("email", otherStudent)
                 .getSingleResult();
     }
