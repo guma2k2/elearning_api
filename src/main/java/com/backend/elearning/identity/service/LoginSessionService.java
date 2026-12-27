@@ -18,8 +18,10 @@ import com.backend.elearning.identity.model.User;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -133,6 +135,17 @@ public class LoginSessionService implements TokenSessions {
         session.filter(active -> active.getLastSeenAt().isBefore(seenBefore))
                 .ifPresent(active -> loginSessionRepository.updateLastSeen(sessionId, now, seenBefore));
         return session.isPresent();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> findActive(Collection<UUID> sessionIds) {
+        return loginSessionRepository.findActiveIds(sessionIds, Instant.now());
+    }
+
+    @Override
+    public String accountKey(UserDetails account) {
+        return ((MfaAccount) account).ref().key();
     }
 
     @Override

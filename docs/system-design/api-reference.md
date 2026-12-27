@@ -215,7 +215,7 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 | `QuestionLectureController` | `POST /api/v1/question-lecture`, `PUT /api/v1/question-lecture/{id}`, `DELETE /api/v1/question-lecture/{id}`, `GET /api/v1/question-lecture/lectures/{lectureId}`, `GET /api/v1/question-lecture/course/{courseId}`, `GET /api/v1/question-lecture/section/{sectionId}` | Lecture Q&A threads |
 | `StudentAnswerController` | `POST /api/v1/student-answer`, `PUT /api/v1/student-answer/{id}`, `DELETE /api/v1/student-answer/{id}` | Student replies |
 | `UserAnswerController` | `POST /api/v1/user-answer`, `PUT /api/v1/user-answer/{id}`, `DELETE /api/v1/user-answer/{id}` | Instructor/admin replies |
-| `MessageController` | STOMP `SEND /app/chat/{questionId}` → `SUBSCRIBE /topic/questions/{questionId}` | Real-time Q&A broadcast |
+| *(none, sent by the server)* | STOMP `SUBSCRIBE /topic/questions/{questionId}` | New answers in realtime. Needs a token and access to the course |
 | `CommentController` | *(commented-out legacy STOMP mappings)* | Reserved placeholder |
 
 ---

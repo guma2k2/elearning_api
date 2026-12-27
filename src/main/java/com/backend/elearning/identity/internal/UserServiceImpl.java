@@ -128,6 +128,7 @@ public class UserServiceImpl implements UserService {
         if (userRepository.countByExistedEmail(email, userId) > 0) {
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, email);
         }
+        boolean roleChanged = admin && user.getRole() != userPutVm.role();
         user.setEmail(email);
         user.setFirstName(userPutVm.firstName());
         user.setLastName(userPutVm.lastName());
@@ -143,7 +144,7 @@ public class UserServiceImpl implements UserService {
 
         newPassword.ifPresent(pass -> user.setPassword(passwordEncoder.encode(pass)));
         userRepository.save(user);
-        if (emailChanged || newPassword.isPresent() || !user.isActive()) {
+        if (emailChanged || roleChanged || newPassword.isPresent() || !user.isActive()) {
             loginSessionService.endAllOfStaff(userId);
         }
         return UserVm.fromModel(user);

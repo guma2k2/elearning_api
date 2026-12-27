@@ -2,8 +2,10 @@ package com.backend.elearning.identity.internal;
 
 import com.backend.elearning.identity.model.LoginSession;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -38,6 +40,13 @@ public interface LoginSessionRepository extends JpaRepository<LoginSession, UUID
             @Param("studentId") @Nullable Long studentId,
             @Param("userId") @Nullable Long userId,
             @Param("now") Instant now);
+
+    @Query("""
+        select s.id
+        from LoginSession s
+        where s.id in :ids and s.revokedAt is null and s.expiresAt > :now
+    """)
+    Set<UUID> findActiveIds(@Param("ids") Collection<UUID> ids, @Param("now") Instant now);
 
     // The condition is checked again by the database, so requests at the same time write only once.
     @Modifying

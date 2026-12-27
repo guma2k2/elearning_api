@@ -301,21 +301,25 @@ The system never sends money back by itself. A failed step after a payment is re
    - Students post questions on lectures (`POST /api/v1/question-lecture`) and query threads by lecture, section, or course.
    - Students reply via `/api/v1/student-answer`; instructors/admins reply via `/api/v1/user-answer`.
 2. **Real-Time Broadcast (STOMP / SockJS)**:
-   - Clients connect to `/ws` (plain WebSocket) or `/sockjs/ws` (SockJS fallback).
-   - Clients subscribe to `/topic/questions/{questionId}`.
-   - Sending a message to `/app/chat/{questionId}` invokes [`MessageController`](../src/main/java/com/backend/elearning/discussion/controller/MessageController.java), which broadcasts the `AnswerLecture` payload to `/topic/questions/{questionId}`.
+   - Clients connect to `/ws` (plain WebSocket) or `/sockjs/ws` (SockJS fallback) with their token in the STOMP `CONNECT` command.
+   - Clients subscribe to `/topic/questions/{questionId}`. [`StompSecurityInterceptor`](../src/main/java/com/backend/elearning/common/websocket/StompSecurityInterceptor.java) checks their access to the course and refuses every message that a client sends.
+   - After a new answer is saved, [`AnswerBroadcaster`](../src/main/java/com/backend/elearning/discussion/internal/AnswerBroadcaster.java) sends it to `/topic/questions/{questionId}` without the author's email.
+   - [`SocketConnections`](../src/main/java/com/backend/elearning/common/websocket/SocketConnections.java) closes the connections whose login session has ended.
 
 ```mermaid
 sequenceDiagram
-    actor Sender
+    actor Author
     actor Sub as Subscribers
+    participant API as Answer API
+    participant AB as AnswerBroadcaster
     participant Broker as STOMP Broker (/topic)
-    participant MC as MessageController
 
-    Sub->>Broker: SUBSCRIBE /topic/questions/{questionId}
-    Sender->>MC: SEND /app/chat/{questionId} (AnswerLecture)
-    MC->>Broker: convertAndSend("/topic/questions/{questionId}", message)
-    Broker-->>Sub: Broadcast AnswerLecture
+    Sub->>Broker: CONNECT with token, then SUBSCRIBE /topic/questions/{questionId}
+    Author->>API: POST /api/v1/student-answer or /api/v1/user-answer
+    API-->>Author: Saved answer
+    API->>AB: AnswerCreatedEvent (after commit)
+    AB->>Broker: convertAndSend("/topic/questions/{questionId}", AnswerMessage)
+    Broker-->>Sub: New answer
 ```
 
 ---
