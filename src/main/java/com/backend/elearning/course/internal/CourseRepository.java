@@ -22,6 +22,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface CourseRepository extends JpaRepository<Course, Long> {
 
+    @Query("select c.id from Course c where c.id in :ids and c.status = 'PUBLISHED'")
+    Set<Long> findIdsOnSale(@Param("ids") Collection<Long> ids);
+
     // Locked so that status changes and content edits of one course run one after the other.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Course c where c.id = :id")

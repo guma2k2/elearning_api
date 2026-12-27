@@ -12,11 +12,11 @@ public record RefundVM(
         String payDate,
         String bankTranNo) {
 
-    public static RefundVM fromModel(Payment payment) {
+    public static RefundVM fromModel(Payment payment, String studentEmail) {
         return new RefundVM(
                 payment.getId(),
                 payment.getOrderId(),
-                payment.getStudentEmail(),
+                studentEmail,
                 payment.getAmount(),
                 payment.getRefundAmount(),
                 DateTimeUtils.convertLocalDateTimeToString(payment.getPayDate()),

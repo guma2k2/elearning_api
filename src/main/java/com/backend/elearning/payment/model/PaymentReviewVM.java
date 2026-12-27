@@ -13,11 +13,11 @@ public record PaymentReviewVM(
         String bankTranNo,
         String resultAt) {
 
-    public static PaymentReviewVM fromModel(Payment payment) {
+    public static PaymentReviewVM fromModel(Payment payment, String studentEmail) {
         return new PaymentReviewVM(
                 payment.getId(),
                 payment.getOrderId(),
-                payment.getStudentEmail(),
+                studentEmail,
                 payment.getAmount(),
                 payment.getReviewReason(),
                 payment.getTxnRef(),

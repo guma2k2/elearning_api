@@ -25,6 +25,7 @@ public class PaymentCompletedEventListener {
 
     private final OrderRepository orderRepository;
     private final OrderDetailRepository orderDetailRepository;
+    private final CartRepository cartRepository;
     private final StudentService studentService;
     private final EnrollmentLookup enrollmentLookup;
     private final PaymentService paymentService;
@@ -82,6 +83,7 @@ public class PaymentCompletedEventListener {
         order.setStatus(EOrderStatus.SUCCESS);
         order.setReasonFailed(null);
         order.setFailureCode(null);
+        cartRepository.deleteCourses(student.getId(), courseIds(details));
         earlierOrders.cancelUnpaid(
                 otherDetails.stream()
                         .filter(detail -> !otherPaidDetails.contains(detail))

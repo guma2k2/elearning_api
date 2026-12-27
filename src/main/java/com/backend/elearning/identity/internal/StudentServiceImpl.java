@@ -12,8 +12,11 @@ import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.service.LoginSessionService;
 import com.backend.elearning.identity.service.StudentService;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -92,6 +95,11 @@ public class StudentServiceImpl implements StudentService {
     @Transactional
     public Optional<Student> findEntityByEmailForUpdate(String email) {
         return studentRepository.findByEmailForUpdate(email);
+    }
+
+    @Override
+    public Map<Long, String> findEmails(Collection<Long> ids) {
+        return studentRepository.findAllById(ids).stream().collect(Collectors.toMap(Student::getId, Student::getEmail));
     }
 
     @Override

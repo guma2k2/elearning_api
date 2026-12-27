@@ -148,7 +148,7 @@ abstract class PurchaseApiTest extends CourseApiTest {
         return mockMvc.perform(post("/api/v1/payments/vn-pay")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"order_id\": \"%s\"}".formatted(order))
-                .with(as(payment(order).getStudentEmail(), "STUDENT")));
+                .with(as(ownerOf(order), "STUDENT")));
     }
 
     protected void pay(UUID order, String resultCode) throws Exception {
@@ -193,6 +193,13 @@ abstract class PurchaseApiTest extends CourseApiTest {
 
     protected Order order(UUID orderId) {
         return entityManager.find(Order.class, orderId);
+    }
+
+    protected String ownerOf(UUID orderId) {
+        return entityManager
+                .createQuery("select o.student.email from Order o where o.id = :id", String.class)
+                .setParameter("id", orderId)
+                .getSingleResult();
     }
 
     protected Payment payment(UUID orderId) {

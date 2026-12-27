@@ -20,7 +20,7 @@ import org.springframework.stereotype.Repository;
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<Payment> findByOrderIdAndStudentEmail(UUID orderId, String studentEmail);
+    Optional<Payment> findByOrderIdAndStudentId(UUID orderId, Long studentId);
 
     @Query("select p.orderId from Payment p where p.status = 'PENDING' and p.expiresAt <= :now order by p.id")
     List<UUID> findExpiredOrderIds(@Param("now") LocalDateTime now);

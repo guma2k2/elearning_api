@@ -1,6 +1,8 @@
 package com.backend.elearning.learning.internal;
 
 import com.backend.elearning.course.service.EnrollmentLookup;
+import java.util.Collection;
+import java.util.Set;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -16,5 +18,10 @@ public class EnrollmentLookupImpl implements EnrollmentLookup {
     @Override
     public boolean isEnrolled(String studentEmail, Long courseId) {
         return learningCourseRepository.existsByStudentEmailAndCourseId(studentEmail, courseId);
+    }
+
+    @Override
+    public Set<Long> findEnrolledCourseIds(String studentEmail, Collection<Long> courseIds) {
+        return learningCourseRepository.findEnrolledCourseIds(studentEmail, courseIds);
     }
 }

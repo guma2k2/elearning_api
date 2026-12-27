@@ -565,6 +565,11 @@ public class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    public Set<Long> findCourseIdsOnSale(Collection<Long> ids) {
+        return courseRepository.findIdsOnSale(ids);
+    }
+
+    @Override
     public Optional<Course> findEntityById(Long id) {
         return courseRepository.findById(id);
     }

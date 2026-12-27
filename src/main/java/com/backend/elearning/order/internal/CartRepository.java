@@ -1,6 +1,7 @@
 package com.backend.elearning.order.internal;
 
 import com.backend.elearning.order.model.Cart;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -32,14 +33,9 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
             """)
     List<Cart> findByUserEmail(@Param("email") String email);
 
-    @Query("""
-            select c
-            from Cart c
-            left join fetch c.student u
-            left join fetch c.course co
-            where u.email = :email and c.buyLater = false
-            """)
-    List<Cart> findByUserEmailWithBuyLater(@Param("email") String email);
+    @Modifying
+    @Query("delete from Cart c where c.student.id = :studentId and c.course.id in :courseIds")
+    void deleteCourses(@Param("studentId") Long studentId, @Param("courseIds") Collection<Long> courseIds);
 
     @Modifying
     @Query("""

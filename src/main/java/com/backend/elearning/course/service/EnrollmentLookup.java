@@ -5,6 +5,8 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.identity.model.ERole;
+import java.util.Collection;
+import java.util.Set;
 
 /**
  * Implemented by the learning module, which owns enrollments. It is declared here because modules that learning depends
@@ -13,6 +15,9 @@ import com.backend.elearning.identity.model.ERole;
 public interface EnrollmentLookup {
 
     boolean isEnrolled(String studentEmail, Long courseId);
+
+    /** Returns the given courses that the student is enrolled in. */
+    Set<Long> findEnrolledCourseIds(String studentEmail, Collection<Long> courseIds);
 
     /** Refuses staff accounts, and students who are not enrolled in the course. */
     default void requireEnrolled(Long courseId) {

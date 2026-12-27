@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.api.PaymentFailedEvent;
@@ -33,7 +34,7 @@ class PaymentServiceTest {
     private static final String TMN_CODE = "TESTTMN";
     private static final String TXN_REF = "txn1";
     private static final UUID ORDER_ID = UUID.randomUUID();
-    private static final String STUDENT_EMAIL = "student@example.com";
+    private static final long STUDENT_ID = 5L;
 
     @Mock
     private VNPayConfig vnPayConfig;
@@ -47,17 +48,20 @@ class PaymentServiceTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private StudentService studentService;
+
     private PaymentServiceImpl paymentService;
     private Payment payment;
 
     @BeforeEach
     void setUp() {
-        paymentService =
-                new PaymentServiceImpl(vnPayConfig, paymentRepository, eventPublisher, new VietnamClock(), userService);
+        paymentService = new PaymentServiceImpl(
+                vnPayConfig, paymentRepository, eventPublisher, new VietnamClock(), userService, studentService);
         payment = Payment.builder()
                 .id(UUID.randomUUID())
                 .orderId(ORDER_ID)
-                .studentEmail(STUDENT_EMAIL)
+                .studentId(STUDENT_ID)
                 .amount(200_000L)
                 .txnRef(TXN_REF)
                 .status(EPaymentStatus.PENDING)

@@ -14,6 +14,7 @@ import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.common.security.TokenSessions;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.order.model.CartListGetVM;
+import com.backend.elearning.order.model.ECartAvailability;
 import com.backend.elearning.order.service.CartService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -66,7 +67,7 @@ public class CartControllerTest {
                 1999L,
                 false,
                 "Author Name");
-        CartListGetVM cartListGetVM = new CartListGetVM(1L, courseListGetVM, false);
+        CartListGetVM cartListGetVM = new CartListGetVM(1L, courseListGetVM, false, ECartAvailability.AVAILABLE);
         when(cartService.addCourseToCart(courseId)).thenReturn(cartListGetVM);
         // When & Then
         mockMvc.perform(post("/api/v1/carts/add-to-cart/course/{courseId}", courseId)
@@ -112,8 +113,9 @@ public class CartControllerTest {
                 1999L,
                 false,
                 "Author Name 2");
-        List<CartListGetVM> cartList =
-                List.of(new CartListGetVM(1L, course1, false), new CartListGetVM(2L, course2, true));
+        List<CartListGetVM> cartList = List.of(
+                new CartListGetVM(1L, course1, false, ECartAvailability.AVAILABLE),
+                new CartListGetVM(2L, course2, true, ECartAvailability.OWNED));
         when(cartService.listCartForUser()).thenReturn(cartList);
 
         // When & Then

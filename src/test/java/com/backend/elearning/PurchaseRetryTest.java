@@ -62,7 +62,7 @@ class PurchaseRetryTest extends CourseApiTest {
                     .build());
             entityManager.persist(Payment.builder()
                     .orderId(order.getId())
-                    .studentEmail(otherStudent)
+                    .studentId(order.getStudent().getId())
                     .amount(PRICE)
                     .status(EPaymentStatus.COMPLETED)
                     .txnRef(UUID.randomUUID().toString())

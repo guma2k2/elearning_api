@@ -104,7 +104,7 @@ class RefundTest extends CourseApiTest {
         return transaction.execute(_ -> {
             Payment payment = Payment.builder()
                     .orderId(ORDER_ID)
-                    .studentEmail(otherStudent)
+                    .studentId(findStudent(otherStudent).getId())
                     .amount(500_000L)
                     .refundAmount(refundAmount)
                     .bankTranNo("VNP123")

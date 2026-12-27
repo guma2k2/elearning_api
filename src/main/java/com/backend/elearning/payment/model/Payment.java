@@ -39,7 +39,7 @@ public class Payment {
     @Enumerated(EnumType.STRING)
     private EPaymentStatus status;
 
-    private String studentEmail;
+    private Long studentId;
 
     @Column(unique = true)
     private String txnRef;

@@ -183,7 +183,9 @@ class ExtraPaymentTest extends CourseApiTest {
         assertThat(order(oldOrder).getStatus()).isEqualTo(EOrderStatus.SUCCESS);
         assertThat(payment(oldOrder).getRefundAmount()).isNull();
         assertThat(entityManager
-                        .createQuery("select p from Payment p where p.studentEmail = :email", Payment.class)
+                        .createQuery(
+                                "select p from Payment p join Student s on s.id = p.studentId where s.email = :email",
+                                Payment.class)
                         .setParameter("email", student)
                         .getResultList())
                 .noneMatch(payment -> payment.getStatus() == EPaymentStatus.PENDING);

@@ -14,6 +14,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public interface CourseService {
     PageResponse<StaffCourseVM> getPageableCourses(
@@ -66,6 +67,9 @@ public interface CourseService {
 
     /** Refuses a course that is not published, with the same error as for an unknown id. */
     Course getCourseOnSale(Long id);
+
+    /** Returns the given courses that are published. */
+    Set<Long> findCourseIdsOnSale(Collection<Long> ids);
 
     Optional<Course> findEntityById(Long id);
 

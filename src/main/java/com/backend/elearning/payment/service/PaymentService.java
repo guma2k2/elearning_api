@@ -17,7 +17,7 @@ import java.util.UUID;
 
 public interface PaymentService {
     /** An amount of 0 is completed at once. Anything else has to be paid within 15 minutes. */
-    void createPayment(UUID orderId, String studentEmail, long amount);
+    void createPayment(UUID orderId, Long studentId, long amount);
 
     /** Returns the orders that can no longer be paid, but whose payment is still open. */
     List<UUID> findExpiredOrderIds();

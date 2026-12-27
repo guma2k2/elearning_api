@@ -46,7 +46,6 @@ public class OrderServiceImpl implements OrderService {
     private final StudentService studentService;
     private final CourseService courseService;
     private final CoursePromotions coursePromotions;
-    private final CartRepository cartRepository;
     private final CouponUses couponUses;
     private final PaymentService paymentService;
     private final EnrollmentLookup enrollmentLookup;
@@ -59,7 +58,6 @@ public class OrderServiceImpl implements OrderService {
             StudentService studentService,
             CourseService courseService,
             CoursePromotions coursePromotions,
-            CartRepository cartRepository,
             CouponUses couponUses,
             PaymentService paymentService,
             EnrollmentLookup enrollmentLookup,
@@ -70,7 +68,6 @@ public class OrderServiceImpl implements OrderService {
         this.studentService = studentService;
         this.courseService = courseService;
         this.coursePromotions = coursePromotions;
-        this.cartRepository = cartRepository;
         this.couponUses = couponUses;
         this.paymentService = paymentService;
         this.enrollmentLookup = enrollmentLookup;
@@ -127,9 +124,8 @@ public class OrderServiceImpl implements OrderService {
                         .build())
                 .toList();
         orderDetailRepository.saveAll(orderDetails);
-        cartRepository.findByUserEmailWithBuyLater(email).forEach(cartRepository::delete);
 
-        paymentService.createPayment(savedOrder.getId(), email, totalOf(orderDetails));
+        paymentService.createPayment(savedOrder.getId(), student.getId(), totalOf(orderDetails));
         List<Order> replacedOrders = new ArrayList<>(
                 earlierDetails.stream().map(OrderDetail::getOrder).toList());
         if (usedCoupon != null) {

@@ -6,6 +6,8 @@ import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.common.util.DateTimeUtils;
 import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.api.PaymentFailedEvent;
@@ -47,15 +49,16 @@ public class PaymentServiceImpl implements PaymentService {
     private final ApplicationEventPublisher eventPublisher;
     private final VietnamClock clock;
     private final UserService userService;
+    private final StudentService studentService;
 
     @Override
     @Transactional
-    public void createPayment(UUID orderId, String studentEmail, long amount) {
+    public void createPayment(UUID orderId, Long studentId, long amount) {
         LocalDateTime now = clock.now();
         boolean nothingToPay = amount == 0;
         paymentRepository.save(Payment.builder()
                 .orderId(orderId)
-                .studentEmail(studentEmail)
+                .studentId(studentId)
                 .amount(amount)
                 .status(nothingToPay ? EPaymentStatus.COMPLETED : EPaymentStatus.PENDING)
                 .payDate(nothingToPay ? now : null)
@@ -103,7 +106,11 @@ public class PaymentServiceImpl implements PaymentService {
     public PageResponse<RefundVM> getWaitingRefunds(int pageNum, int pageSize) {
         Page<Payment> payments = paymentRepository.findByRefundAmountNotNullAndRefundedAtNullOrderByPayDateAscIdAsc(
                 PageRequest.of(pageNum, pageSize));
-        return PageResponse.from(payments, payments.map(RefundVM::fromModel).getContent());
+        Map<Long, String> emails = findEmails(payments);
+        return PageResponse.from(
+                payments,
+                payments.map(payment -> RefundVM.fromModel(payment, emails.get(payment.getStudentId())))
+                        .getContent());
     }
 
     @Override
@@ -124,8 +131,15 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional(readOnly = true)
     public PageResponse<PaymentReviewVM> getWaitingReviews(int pageNum, int pageSize) {
         Page<Payment> payments = paymentRepository.findUnderReview(PageRequest.of(pageNum, pageSize));
+        Map<Long, String> emails = findEmails(payments);
         return PageResponse.from(
-                payments, payments.map(PaymentReviewVM::fromModel).getContent());
+                payments,
+                payments.map(payment -> PaymentReviewVM.fromModel(payment, emails.get(payment.getStudentId())))
+                        .getContent());
+    }
+
+    private Map<Long, String> findEmails(Page<Payment> payments) {
+        return studentService.findEmails(payments.map(Payment::getStudentId).toSet());
     }
 
     @Override
@@ -155,8 +169,10 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public PaymentVM.VNPayResponse createVNPayPayment(PaymentRequestVM request, HttpServletRequest httpServletRequest) {
-        Payment payment = paymentRepository
-                .findByOrderIdAndStudentEmail(request.orderId(), SecurityUtils.currentUserEmail())
+        Payment payment = studentService
+                .findEntityByEmail(SecurityUtils.currentUserEmail())
+                .map(Student::getId)
+                .flatMap(studentId -> paymentRepository.findByOrderIdAndStudentId(request.orderId(), studentId))
                 .orElseThrow(() -> new ApplicationException(ErrorCode.PAYMENT_NOT_FOUND, request.orderId()));
         if (payment.getStatus() != EPaymentStatus.COMPLETED && isExpired(payment)) {
             throw new ApplicationException(ErrorCode.ORDER_EXPIRED, request.orderId());

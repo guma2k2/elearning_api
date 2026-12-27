@@ -18,7 +18,6 @@ import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
-import com.backend.elearning.order.model.Cart;
 import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
@@ -26,7 +25,6 @@ import com.backend.elearning.order.model.OrderDetailPostDto;
 import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.service.OrderService;
 import com.backend.elearning.payment.service.PaymentService;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -62,9 +60,6 @@ public class OrderServiceTest {
     private CourseService courseService;
 
     @Mock
-    private CartRepository cartRepository;
-
-    @Mock
     private CouponUses couponUses;
 
     @Mock
@@ -83,7 +78,6 @@ public class OrderServiceTest {
                 studentService,
                 courseService,
                 coursePromotions,
-                cartRepository,
                 couponUses,
                 paymentService,
                 enrollmentLookup,
@@ -123,7 +117,6 @@ public class OrderServiceTest {
         when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(Mockito.any(Order.class))).thenReturn(order);
         when(courseService.getCourseOnSale(anyLong())).thenReturn(paidCourse());
-        when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
 
         // When
         UUID orderId = orderService.createOrder(orderPostDto);
@@ -132,7 +125,7 @@ public class OrderServiceTest {
         assertNotNull(orderId);
         verify(orderRepository, times(1)).saveAndFlush(any(Order.class));
         verify(orderDetailRepository, times(1)).saveAll(anyList());
-        verify(paymentService).createPayment(ORDER_ID, "student@example.com", 180L);
+        verify(paymentService).createPayment(ORDER_ID, 5L, 180L);
     }
 
     @Test
@@ -141,6 +134,7 @@ public class OrderServiceTest {
         OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L)));
 
         Student student = new Student();
+        student.setId(5L);
         student.setEmail("student@example.com");
 
         Order order = new Order();
@@ -149,7 +143,6 @@ public class OrderServiceTest {
         when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
         when(courseService.getCourseOnSale(anyLong())).thenReturn(paidCourse());
-        when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(new ArrayList<>());
 
         // When
         UUID orderId = orderService.createOrder(orderPostDto);
@@ -158,7 +151,7 @@ public class OrderServiceTest {
         assertNotNull(orderId);
         verify(orderRepository, times(1)).saveAndFlush(any(Order.class));
         verify(orderDetailRepository, times(1)).saveAll(anyList());
-        verify(paymentService).createPayment(ORDER_ID, "student@example.com", 200L);
+        verify(paymentService).createPayment(ORDER_ID, 5L, 200L);
     }
 
     @Test
@@ -185,30 +178,6 @@ public class OrderServiceTest {
 
         // When / Then
         assertThrows(RuntimeException.class, () -> orderService.createOrder(orderPostDto));
-    }
-
-    @Test
-    void testCreateOrder_WithCartClearance() {
-        // Given
-        OrderPostDto orderPostDto = new OrderPostDto(null, List.of(new OrderDetailPostDto(1L)));
-
-        Student student = new Student();
-        student.setEmail("student@example.com");
-
-        Order order = new Order();
-        order.setId(ORDER_ID);
-
-        Cart cart = new Cart();
-        when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
-        when(orderRepository.saveAndFlush(any(Order.class))).thenReturn(order);
-        when(courseService.getCourseOnSale(anyLong())).thenReturn(paidCourse());
-        when(cartRepository.findByUserEmailWithBuyLater("student@example.com")).thenReturn(List.of(cart));
-
-        // When
-        UUID orderId = orderService.createOrder(orderPostDto);
-
-        // Then
-        verify(cartRepository, times(1)).delete(cart);
     }
 
     private static Course paidCourse() {
