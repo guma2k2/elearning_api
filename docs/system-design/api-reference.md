@@ -109,8 +109,8 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 ### `CartController` — `/api/v1`
 | Method | Path | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/carts/add-to-cart/course/{courseId}` | Student | Add course to cart |
-| `GET` | `/api/v1/carts` | Student | List student cart items |
+| `POST` | `/api/v1/carts/add-to-cart/course/{courseId}` | Student | Add course to cart. Adding it again returns the same item |
+| `GET` | `/api/v1/carts` | Student | List cart items with their `availability` |
 | `PUT` | `/api/v1/carts/{cartId}` | Student | Toggle `buy_later` status |
 | `DELETE` | `/api/v1/carts/{cartId}` | Student | Remove item from cart |
 
@@ -138,11 +138,12 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 | Method | Path | Access | Description |
 |---|---|---|---|
 | `POST` | `/api/v1/orders` | Student | Create an order. A total of 0 completes at once, anything else has to be paid within 15 minutes |
-| `PUT` | `/api/v1/orders/{orderId}/status` | Student | Update order status |
+| `GET` | `/api/v1/orders/{orderId}/status` | Student | `status` and `failure_code` of an own order |
 | `GET` | `/api/v1/orders/user` | Student | List current student's orders |
 | `GET` | `/api/v1/orders/user/status/{status}` | Student | Filter student orders by status |
 | `GET` | `/api/v1/orders/beseller-courses` | Public | Top best-selling courses |
-| `GET` | `/api/v1/admin/orders/paging` | Admin | Paginated admin order list |
+| `GET` | `/api/v1/admin/orders/paging` | Admin | Paginated admin order list with `reason_failed` |
+| `PUT` | `/api/v1/admin/orders/{orderId}/status` | Admin | Cancel a `PENDING` order, with a `reason` |
 
 ---
 
@@ -153,6 +154,23 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 |---|---|---|---|
 | `POST` | `/api/v1/payments/vn-pay` | Student | Create signed VNPay checkout URL. It expires with the order |
 | `GET` | `/api/v1/payments/vn-pay-callback` | Student | Verify the VNPay result, complete the payment & publish `PaymentCompletedEvent` |
+| `GET` | `/api/v1/payments/vn-pay-ipn` | VNPay | Result from VNPay's servers, in VNPay's own response format |
+| `POST` | `/api/v1/payments/sepay` | Student | QR code and details for a bank transfer |
+
+### `SePayWebhookController` — `/api/v1/payments/sepay-webhook`
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/payments/sepay-webhook` | SePay (`Authorization: Apikey <key>`) | Save a bank transfer. Answers `{"success": true}`, or HTTP 400, 401 or 500 with `{"success": false}` |
+
+### `PaymentReviewController`, `PaymentTransactionController`, `RefundController` — `/api/v1/admin/payments`
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/admin/payments/reviews` | Admin | Payments that need a decision, oldest first |
+| `PUT` | `/api/v1/admin/payments/{paymentId}/review` | Admin | `ACCEPT` or `CLOSE` a payment |
+| `GET` | `/api/v1/admin/payments/transactions` | Admin | Money that could not be used for an order, oldest first |
+| `PUT` | `/api/v1/admin/payments/transactions/{transactionId}` | Admin | `ASSIGN` the money to an order, or `CLOSE` it |
+| `GET` | `/api/v1/admin/payments/refunds` | Admin | Payments with money to pay back |
+| `PUT` | `/api/v1/admin/payments/{paymentId}/refunded` | Admin | Mark the money as paid back |
 
 ---
 
@@ -273,9 +291,10 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 ```json
 // GET /api/v1/orders/user
 {
-  "id": 25,
+  "id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
   "coupon": "SALE10",
   "status": "PENDING",
+  "failure_code": null,
   "order_details": [
     { "id": 40, "price": 200000, "final_price": 126000 },
     { "id": 41, "price": 300000, "final_price": 270000 }
@@ -283,7 +302,7 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
   "total_price": 396000
 }
 ```
-Other fields are left out. The first course is in a 30% promotion, and the coupon takes off another 10%.
+Orders and payments have UUIDs, everything else has numbers. Other fields are left out. The first course is in a 30% promotion, and the coupon takes off another 10%.
 
 ### Create Coupon Request
 ```json

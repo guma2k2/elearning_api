@@ -14,7 +14,7 @@ flowchart TD
 
     notification["notification (L1): SMTP Mail"]
     media["media (L1): Cloudinary Storage"]
-    payment["payment (L1): VNPay Checkout"]
+    payment["payment (L3): VNPay & SePay"]
 
     identity["identity (L2): Auth, User, Student"]
     course["course (L3): Catalog & Curriculum"]
@@ -33,6 +33,7 @@ flowchart TD
     order --> identity
     order --> course
     order --> payment
+    payment --> identity
 
     review --> identity
     review --> course
@@ -55,7 +56,7 @@ flowchart TD
     analytics --> review
     analytics --> learning
 
-    payment -. "PaymentCompletedEvent" .-> order
+    payment -. "PaymentCompletedEvent, PaymentFailedEvent, PaymentReviewEvent" .-> order
     order -. "OrderCompletedEvent" .-> learning
 
     notification -.-> common
@@ -79,9 +80,9 @@ flowchart TD
 | L0 | `common` | *(OPEN module — accessible by all)* | `config`, `constant`, `entity`, `exception`, `response`, `security`, `util`, `validation` |
 | L1 | `notification` | `common :: **` | `service` (`MailService`) |
 | L1 | `media` | `common :: **` | `controller`, `service`, `model` |
-| L1 | `payment` | `common :: **` | `api` (`PaymentCompletedEvent`, `PaymentStatisticDto`), `controller`, `service`, `model` |
 | L2 | `identity` | `common :: **`, `notification :: **` | `controller`, `service`, `model` |
 | L3 | `course` | `common :: **`, `identity :: **`, `media :: **` | `controller`, `service`, `model` |
+| L3 | `payment` | `common :: **`, `identity :: **` | `api` (`PaymentCompletedEvent`, `PaymentFailedEvent`, `PaymentReviewEvent`, `BankTransferReceivedEvent`, `PaymentStatisticDto`), `controller`, `service`, `model` |
 | L4 | `order` | `common :: **`, `identity :: **`, `course :: **`, `payment :: **` | `api` (`OrderCompletedEvent`, `OrderStatisticDto`, `OrderCourseStatisticDto`), `controller`, `service`, `model` |
 | L5 | `review` | `common :: **`, `identity :: **`, `course :: **`, `order :: **` | `controller`, `service`, `model` |
 | L6 | `learning` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **` | `controller`, `service`, `model` |
@@ -110,13 +111,13 @@ Every business module under `src/main/java/com/backend/elearning/<module>/` foll
     ├── *ServiceImpl.java      # Service implementations
     ├── *Specifications.java   # JPA Specification builders
     ├── *EventListener.java    # @ApplicationModuleListener handlers
-    └── *Config / *Utils       # Module-private configs (CloudinaryConfig, VNPayConfig, VNPayUtils)
+    └── *Config / *Utils       # Module-private configs (CloudinaryConfig, VNPayConfig, SePayConfig)
 ```
 
 ### Encapsulation Rules
 1. **No cyclic module dependencies** — strictly enforced downward from L8 to L0.
 2. **No `internal/` leakage** — cross-module calls always go through public `service/` facades or domain events in `api/`.
-3. **Scalar references for upward links** — `payment.model.Payment` stores scalar `orderId` (not `Order`); `identity.model.User` does not hold `List<Course>`; `course.model.Course` does not hold `List<Review>`, `List<LearningCourse>`, or `Set<Promotion>`.
+3. **Scalar references for upward links** — `payment.model.Payment` stores scalar `orderId` (not `Order`) and `studentId`; `identity.model.User` does not hold `List<Course>`; `course.model.Course` does not hold `List<Review>`, `List<LearningCourse>`, or `Set<Promotion>`.
 4. **Join table ownership** — `Promotion` (`order`, L4) owns the `course_promotion` `@JoinTable` pointing downward to `Course` (`course`, L3).
 
 ---
@@ -125,9 +126,13 @@ Every business module under `src/main/java/com/backend/elearning/<module>/` foll
 
 With `spring-modulith-starter-jpa`, domain events published via `ApplicationEventPublisher` inside a `@Transactional` method are recorded in Spring Modulith's **`event_publication`** table and dispatched reliably after commit to `@ApplicationModuleListener` consumers:
 
-1. `payment`: `PaymentServiceImpl.savePayment(...)` persists `Payment` and publishes `PaymentCompletedEvent(orderId, studentEmail, amount)`.
-2. `order`: `PaymentCompletedEventListener.on(PaymentCompletedEvent)` marks `Order.status = SUCCESS`, extracts `courseIds` from `OrderDetail`, and publishes `OrderCompletedEvent(orderId, studentEmail, courseIds)`.
+1. `payment`: `PaymentOutcome.complete(...)` ends a payment of every gateway and publishes `PaymentCompletedEvent(orderId, amount)`.
+2. `order`: `PaymentCompletedEventListener.on(PaymentCompletedEvent)` marks `Order.status = SUCCESS`, removes the courses from the cart, and publishes `OrderCompletedEvent(orderId, studentId, courseIds)`.
 3. `learning`: `OrderCompletedEventListener.on(OrderCompletedEvent)` creates `LearningCourse` enrollments for each `courseId` if not already enrolled.
+
+`PaymentFailedEvent` and `PaymentReviewEvent` update the `failure_code` of the order in the same way. `payment` also uses the outbox itself: the SePay webhook only saves the transfer and publishes `BankTransferReceivedEvent`, and its order is found afterwards. `PurchaseEventRetry` (`order`) runs all these events again when they failed.
+
+**Locks:** always the student first, then the payment, then its `payment_transaction` rows.
 
 ---
 
