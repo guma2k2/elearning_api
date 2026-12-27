@@ -98,7 +98,7 @@ All JSON REST endpoints return `ApiResponse<T>` with HTTP `200 OK`:
   ```
 
 > **Note:** Three binary endpoints intentionally return raw `ResponseEntity<byte[]>` instead of `ApiResponse`:
-> `GET /api/v1/medias/download`, `POST /api/v1/statistic/time/export`, and `POST /api/v1/statistic/course/export`.
+> `GET /api/v1/medias/download`, `GET /api/v1/statistic/time/export`, and `GET /api/v1/statistic/course/export`.
 
 ### 3. Pagination (`PageResponse<T>`)
 Source: [`PageResponse.java`](../src/main/java/com/backend/elearning/common/response/PageResponse.java)

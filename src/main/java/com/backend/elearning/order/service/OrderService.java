@@ -25,6 +25,4 @@ public interface OrderService {
 
     PageResponse<AdminOrderVM> getPageableOrders(
             int pageNum, int pageSize, UUID orderId, EOrderStatus status, String date);
-
-    long findTotalOrders();
 }

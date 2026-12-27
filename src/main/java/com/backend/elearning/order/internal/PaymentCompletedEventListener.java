@@ -2,6 +2,7 @@ package com.backend.elearning.order.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.util.VietnamClock;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
@@ -11,6 +12,7 @@ import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.service.PaymentService;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -31,6 +33,7 @@ public class PaymentCompletedEventListener {
     private final PaymentService paymentService;
     private final EarlierOrders earlierOrders;
     private final EarningRecorder earningRecorder;
+    private final VietnamClock clock;
     private final ApplicationEventPublisher eventPublisher;
 
     @ApplicationModuleListener
@@ -81,10 +84,15 @@ public class PaymentCompletedEventListener {
             paymentService.recordRefund(order.getId(), refundAmount);
         }
 
+        details.stream().filter(detail -> !newDetails.contains(detail)).forEach(detail -> detail.setAlreadyOwned(true));
+
+        // Read once, so the revenue and the earnings are in the same month.
+        LocalDateTime completedAt = clock.now();
         order.setStatus(EOrderStatus.SUCCESS);
+        order.setCompletedAt(completedAt);
         order.setReasonFailed(null);
         order.setFailureCode(null);
-        earningRecorder.record(newDetails);
+        earningRecorder.record(newDetails, completedAt);
         cartRepository.deleteCourses(student.getId(), courseIds(details));
         earlierOrders.cancelUnpaid(
                 otherDetails.stream()

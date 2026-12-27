@@ -51,7 +51,6 @@ flowchart TD
     analytics --> identity
     analytics --> course
     analytics --> order
-    analytics --> payment
     analytics --> review
     analytics --> learning
 
@@ -91,12 +90,12 @@ flowchart TD
 | L1 | `media` | `common :: **` | `controller`, `service`, `model` |
 | L2 | `identity` | `common :: **` | `api` (account events), `controller`, `service`, `model` |
 | L3 | `course` | `common :: **`, `identity :: **`, `media :: **` | `api` (`CourseReviewedEvent`), `controller`, `service`, `model` |
-| L3 | `payment` | `common :: **`, `identity :: **` | `api` (`PaymentCompletedEvent`, `PaymentFailedEvent`, `PaymentReviewEvent`, `BankTransferReceivedEvent`, `RefundRequiredEvent`, `PaymentReviewStartedEvent`, `TransactionUnmatchedEvent`, `PaymentStatisticDto`), `controller`, `service`, `model` |
-| L4 | `order` | `common :: **`, `identity :: **`, `course :: **`, `payment :: **` | `api` (`OrderCompletedEvent`, `OrderStatisticDto`, `OrderCourseStatisticDto`), `controller`, `service`, `model` |
+| L3 | `payment` | `common :: **`, `identity :: **` | `api` (`PaymentCompletedEvent`, `PaymentFailedEvent`, `PaymentReviewEvent`, `BankTransferReceivedEvent`, `RefundRequiredEvent`, `PaymentReviewStartedEvent`, `TransactionUnmatchedEvent`), `controller`, `service`, `model` |
+| L4 | `order` | `common :: **`, `identity :: **`, `course :: **`, `payment :: **` | `api` (`OrderCompletedEvent`, `DailyRevenueDto`, `CourseRevenueDto`), `controller`, `service`, `model` |
 | L5 | `review` | `common :: **`, `identity :: **`, `course :: **`, `order :: **` | `controller`, `service`, `model` |
 | L6 | `learning` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **` | `controller`, `service`, `model` |
 | L7 | `discussion` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `learning :: **` | `api` (`QuestionCreatedEvent`, `AnswerCreatedEvent`, `DiscussionPost`), `controller`, `service`, `model` |
-| L8 | `analytics` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `payment :: **`, `review :: **`, `learning :: **` | `controller`, `service`, `model` |
+| L8 | `analytics` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **`, `learning :: **` | `controller`, `service`, `model` |
 | L8 | `notification` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `payment :: **`, `discussion :: **` | `controller`, `service`, `model` |
 
 ---

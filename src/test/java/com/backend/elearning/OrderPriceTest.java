@@ -193,8 +193,6 @@ class OrderPriceTest extends PurchaseApiTest {
         String second = enrolledStudentWithoutTheCourse();
         placeOrderAs(second, null, course);
         pay(paid, PAID);
-        execute("update orders set created_at = '2027-01-10 12:00:00' where student_id in"
-                + " (select id from student where email in ('%s', '%s'))".formatted(student, second));
 
         String year = body(mockMvc.perform(
                 get("/api/v1/statistic/time").param("year", "2027").with(as(instructor, "INSTRUCTOR"))));
@@ -207,9 +205,8 @@ class OrderPriceTest extends PurchaseApiTest {
                 .param("to", "2027-02-01 00:00:00")
                 .with(as(instructor, "INSTRUCTOR"))));
 
-        // This API divides by 100, as documented.
-        assertThat(JsonPath.<Integer>read(year, "$.data[0].total")).isEqualTo(1_260);
-        assertThat(JsonPath.<Integer>read(month, "$.data[9].total")).isEqualTo(1_260);
+        assertThat(JsonPath.<Integer>read(year, "$.data[0].total")).isEqualTo(126_000);
+        assertThat(JsonPath.<Integer>read(month, "$.data[9].total")).isEqualTo(126_000);
         assertThat(JsonPath.<Integer>read(byCourse, "$.data[0].price")).isEqualTo(126_000);
         assertThat(JsonPath.<Integer>read(byCourse, "$.data[0].quantity")).isEqualTo(1);
     }

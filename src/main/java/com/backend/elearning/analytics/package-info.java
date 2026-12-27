@@ -5,7 +5,6 @@
             "identity :: **",
             "course :: **",
             "order :: **",
-            "payment :: **",
             "review :: **",
             "learning :: **"
         })

@@ -10,14 +10,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
+import com.backend.elearning.order.api.DailyRevenueDto;
 import com.backend.elearning.order.internal.PurchaseEventRetry;
 import com.backend.elearning.order.model.EFailureCode;
 import com.backend.elearning.order.model.EOrderStatus;
+import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.payment.api.PaymentReviewEvent;
-import com.backend.elearning.payment.api.PaymentStatisticDto;
 import com.backend.elearning.payment.model.EPaymentStatus;
 import com.backend.elearning.payment.model.EReviewReason;
-import com.backend.elearning.payment.service.PaymentService;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -48,7 +48,7 @@ class PaymentReviewTest extends PurchaseApiTest {
     private static final String CLOSE = "CLOSE";
 
     @Autowired
-    private PaymentService paymentService;
+    private OrderDetailService orderDetailService;
 
     @Autowired
     private PurchaseEventRetry purchaseEventRetry;
@@ -396,8 +396,9 @@ class PaymentReviewTest extends PurchaseApiTest {
     }
 
     private long revenue() {
-        return paymentService.findStatisticByYear(NOW.getYear()).stream()
-                .mapToLong(PaymentStatisticDto::total)
+        LocalDateTime start = NOW.toLocalDate().withDayOfYear(1).atStartOfDay();
+        return orderDetailService.findDailyRevenue(start, start.plusYears(1), null).stream()
+                .mapToLong(DailyRevenueDto::total)
                 .sum();
     }
 

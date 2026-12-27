@@ -12,7 +12,6 @@ import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.api.PaymentFailedEvent;
 import com.backend.elearning.payment.api.PaymentReviewEvent;
-import com.backend.elearning.payment.api.PaymentStatisticDto;
 import com.backend.elearning.payment.api.RefundRequiredEvent;
 import com.backend.elearning.payment.internal.PaymentConstant.VNPayParam;
 import com.backend.elearning.payment.model.EPaymentMethod;
@@ -413,15 +412,5 @@ public class PaymentServiceImpl implements PaymentService {
         String expectedHash =
                 VNPayUtils.hmacSHA512(vnPayConfig.getSecretKey(), VNPayUtils.getPaymentURL(signedParams, false));
         return VNPayUtils.isSameHash(expectedHash, vnpParams.get(VNPayParam.SECURE_HASH));
-    }
-
-    @Override
-    public List<PaymentStatisticDto> findStatisticByYear(int year) {
-        return paymentRepository.findByYear(year);
-    }
-
-    @Override
-    public List<PaymentStatisticDto> findStatisticByMonthAndYear(int month, int year) {
-        return paymentRepository.findByMonthAndYear(month, year);
     }
 }

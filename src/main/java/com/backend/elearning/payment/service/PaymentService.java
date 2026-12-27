@@ -1,7 +1,6 @@
 package com.backend.elearning.payment.service;
 
 import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.payment.api.PaymentStatisticDto;
 import com.backend.elearning.payment.model.EReviewDecision;
 import com.backend.elearning.payment.model.PaymentConfirmation;
 import com.backend.elearning.payment.model.PaymentRequestVM;
@@ -55,8 +54,4 @@ public interface PaymentService {
     SePayQrVM createSePayPayment(SePayRequestVM request);
 
     PaymentConfirmation confirmPayment(Map<String, String> vnpParams);
-
-    List<PaymentStatisticDto> findStatisticByYear(int year);
-
-    List<PaymentStatisticDto> findStatisticByMonthAndYear(int month, int year);
 }

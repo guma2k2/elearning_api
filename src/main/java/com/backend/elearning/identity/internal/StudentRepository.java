@@ -42,7 +42,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     @Query("""
         select count(1)
-        from Student
+        from Student s
+        where s.emailVerified = true
     """)
     long findTotalStudents();
 

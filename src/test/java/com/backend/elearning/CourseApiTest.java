@@ -20,6 +20,9 @@ import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.learning.model.LearningCourse;
+import com.backend.elearning.order.model.EOrderStatus;
+import com.backend.elearning.order.model.Order;
+import com.backend.elearning.order.model.OrderDetail;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.util.List;
@@ -200,6 +203,30 @@ abstract class CourseApiTest {
                 .student(findStudent(email))
                 .course(entityManager.getReference(Course.class, courseId))
                 .build());
+    }
+
+    protected void sell(Long id, int times) {
+        saveOrderOf(id, times, EOrderStatus.SUCCESS, false);
+    }
+
+    /** An order that holds the course several times, to save time. */
+    protected void saveOrderOf(Long id, int times, EOrderStatus status, boolean alreadyOwned) {
+        transaction.executeWithoutResult(_ -> {
+            Order order = Order.builder()
+                    .student(findStudent(otherStudent))
+                    .status(status)
+                    .build();
+            entityManager.persist(order);
+            for (int i = 0; i < times; i++) {
+                entityManager.persist(OrderDetail.builder()
+                        .order(order)
+                        .course(entityManager.getReference(Course.class, id))
+                        .price(0L)
+                        .finalPrice(0L)
+                        .alreadyOwned(alreadyOwned)
+                        .build());
+            }
+        });
     }
 
     /** Sends the request while the student's enrollment is written but not committed yet. */

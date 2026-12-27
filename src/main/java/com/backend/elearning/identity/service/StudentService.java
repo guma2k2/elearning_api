@@ -29,5 +29,6 @@ public interface StudentService {
     /** Returns the current emails by student id. */
     Map<Long, String> findEmails(Collection<Long> ids);
 
+    /** Only accounts with a verified email. */
     long findTotalStudents();
 }

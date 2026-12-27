@@ -21,7 +21,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long>, JpaSpecif
         from Review r
         join r.course c
         join c.user u
-        where (:email is null or u.email = :email)
+        where r.status = 'PUBLISHED' and (:email is null or u.email = :email)
     """)
     long findTotalReviews(@Param("email") String email);
 

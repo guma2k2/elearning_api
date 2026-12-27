@@ -141,7 +141,7 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 | `GET` | `/api/v1/orders/{orderId}/status` | Student | `status` and `failure_code` of an own order |
 | `GET` | `/api/v1/orders/user` | Student | List current student's orders |
 | `GET` | `/api/v1/orders/user/status/{status}` | Student | Filter student orders by status |
-| `GET` | `/api/v1/orders/beseller-courses` | Public | Top best-selling courses |
+| `GET` | `/api/v1/orders/beseller-courses` | Public | Best-selling courses, by number of sales |
 | `GET` | `/api/v1/admin/orders/paging` | Admin | Paginated admin order list with `reason_failed` |
 | `PUT` | `/api/v1/admin/orders/{orderId}/status` | Admin | Cancel a `PENDING` order, with a `reason` |
 
@@ -225,11 +225,11 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 ### `StatisticController` — `/api/v1`
 | Method | Path | Response Type | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/statistic/dashboard` | `ApiResponse<Dashboard>` | Role-scoped totals (orders, reviews, courses, students) |
-| `GET` | `/api/v1/statistic/time` | `ApiResponse<List<StatisticTime>>` | Revenue series by `year` or `month`+`year` |
-| `GET` | `/api/v1/statistic/course` | `ApiResponse<List<StatisticCourse>>` | Course revenue breakdown for date range |
-| `POST` | `/api/v1/statistic/time/export` | `byte[]` (`.xlsx`) | Export time revenue report to Excel |
-| `POST` | `/api/v1/statistic/course/export` | `byte[]` (`.xlsx`) | Export course revenue report to Excel |
+| `GET` | `/api/v1/statistic/dashboard` | `ApiResponse<Dashboard>` | Role-scoped totals: orders with a sale, approved reviews, courses, students |
+| `GET` | `/api/v1/statistic/time` | `ApiResponse<List<StatisticTime>>` | Revenue in VND per month of a `year`, or per day of a `month` |
+| `GET` | `/api/v1/statistic/course` | `ApiResponse<List<StatisticCourse>>` | Sales and revenue per course, `from` to `to` |
+| `GET` | `/api/v1/statistic/time/export` | `byte[]` (`.xlsx`) | The same numbers and parameters as `/statistic/time` |
+| `GET` | `/api/v1/statistic/course/export` | `byte[]` (`.xlsx`) | The same numbers and parameters as `/statistic/course` |
 
 ---
 

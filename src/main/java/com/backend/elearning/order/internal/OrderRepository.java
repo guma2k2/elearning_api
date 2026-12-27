@@ -137,12 +137,6 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             @Param("date") String date);
 
     @Query("""
-        select count(1)
-        from Order
-    """)
-    long findTotalOrders();
-
-    @Query("""
             select o
             from Order o
             left join fetch o.student s

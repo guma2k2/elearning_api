@@ -30,5 +30,6 @@ public interface ReviewService {
     /** The student's newest review of the course, whatever its status. */
     Optional<Review> findByStudentAndCourse(String email, Long courseId);
 
+    /** Only approved reviews. */
     long findTotalReviews(String email);
 }

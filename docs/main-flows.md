@@ -216,14 +216,15 @@ sequenceDiagram
     Pay-->>Student: ApiResponse(VNPayResponse)
 
     Outbox-->>OL: @ApplicationModuleListener PaymentCompletedEvent
-    OL->>OL: Update Order.status = SUCCESS and remove its courses from the cart
+    OL->>OL: Update Order.status = SUCCESS and completed_at, and remove its courses from the cart
     OL->>Outbox: Publish OrderCompletedEvent(orderId, studentId, courseIds)
 
     Outbox-->>LL: @ApplicationModuleListener OrderCompletedEvent
     LL->>LL: Create LearningCourse enrollments (idempotent)
 ```
 
-- **Prices:** for each course, the running promotion comes off first, then the coupon. Both are rounded down to a whole VND. `order_detail` stores the original and the final price, and totals, refunds and instructor revenue use the final price.
+- **Prices:** for each course, the running promotion comes off first, then the coupon. Both are rounded down to a whole VND. `order_detail` stores the original and the final price, and totals, refunds and revenue use the final price.
+- **Sales:** when an order succeeds, a course that the student already has is marked with `already_owned`. Its money is refunded, so it is not a sale and gives the instructor no earning.
 - **Coupons:** a student can use a coupon once, and `max_uses` limits all students together. `PENDING` and `SUCCESS` orders count as uses.
 - **Expiry:** `OrderExpiry` runs every minute. An order that was not paid within 15 minutes becomes `FAILURE` with the `failure_code` `EXPIRED`, its payment becomes `FAILED`, and its coupon use is released.
 - **Late payments:** money that arrives for an expired, replaced or cancelled order still completes it, at the stored price.
@@ -363,11 +364,14 @@ sequenceDiagram
 
 | Endpoint | `ROLE_ADMIN` | `ROLE_INSTRUCTOR` |
 |---|---|---|
-| `GET /api/v1/statistic/dashboard` | Global total orders, reviews, courses, students | Instructor-scoped totals via `OrderDetailService`, `ReviewService`, `CourseService`, `LearningCourseService` |
-| `GET /api/v1/statistic/time` | Global revenue from `PaymentService` (`payment` table) by year/month | Instructor revenue from `OrderDetailService` (`order_detail.final_price` of `SUCCESS` orders) by year/month |
-| `GET /api/v1/statistic/course` | All courses revenue in date range | Instructor courses revenue in date range |
-| `POST /api/v1/statistic/time/export` | Generates Apache POI `.xlsx` byte stream | Same format (`byte[]`, not wrapped in `ApiResponse`) |
-| `POST /api/v1/statistic/course/export` | Generates Apache POI `.xlsx` byte stream | Same format (`byte[]`, not wrapped in `ApiResponse`) |
+| `GET /api/v1/statistic/dashboard` | Orders with a sale, approved reviews, courses, students with a verified email | The same for their own courses. Students are the different students of these courses |
+| `GET /api/v1/statistic/time` | Revenue of all courses, per month of a year or per day of a month | Revenue of their own courses |
+| `GET /api/v1/statistic/course` | Number of sales and revenue of every course in a period | The same for their own courses |
+| `GET /api/v1/statistic/time/export` | The same numbers as `.xlsx` (`byte[]`, not wrapped in `ApiResponse`) | Same format |
+| `GET /api/v1/statistic/course/export` | The same numbers as `.xlsx` (`byte[]`, not wrapped in `ApiResponse`) | Same format |
+
+- **One definition of a sale:** a course in a `SUCCESS` order that the student did not have yet (`order_detail.already_owned = false`). Revenue is the sum of `final_price`. The dashboard, both reports and the best sellers use it, so their numbers match.
+- **Time:** a sale belongs to the time the order succeeded (`orders.completed_at`, Vietnam time), not to the time it was placed or paid. The instructor's earning has the same time.
 
 ---
 

@@ -2781,7 +2781,7 @@ For polling while the student pays, for example every 3 seconds. Stop when `stat
 
 ### GET `/api/v1/orders/beseller-courses`
 
-Best-selling courses on sale. A course that was taken down can stay in the list for up to 5 minutes. The path is spelled `beseller`. **Access:** Public
+Best-selling courses on sale, by number of sales. Unpaid and failed orders do not count. A course that was taken down can stay in the list for up to 5 minutes. The path is spelled `beseller`. **Access:** Public
 
 **Response:** list of up to 15 [CourseCard](#coursecard)
 
@@ -3900,6 +3900,8 @@ When the login session ends, for example after a logout, the server closes the c
 
 **Access** for every endpoint in this section: Admin (whole platform), Instructor (own courses)
 
+A **sale** is a course in a `SUCCESS` order that the student did not have yet. A course that was paid for twice is refunded, so it is not a second sale. Revenue is what students paid for the sales, after promotions and coupons. It belongs to the time the order succeeded, in Vietnam time.
+
 ### GET `/api/v1/statistic/dashboard`
 
 **Response:** the four totals
@@ -3912,9 +3914,16 @@ When the login session ends, for example after a logout, the server closes the c
 }
 ```
 
+| Field | Admin | Instructor |
+|---|---|---|
+| `total_orders` | Orders with at least one sale | Orders with at least one sale of their own courses |
+| `total_reviews` | Approved reviews | Approved reviews of their own courses |
+| `total_courses` | All courses | Their own courses |
+| `total_students` | Student accounts with a verified email | Different students of their own courses |
+
 ### GET `/api/v1/statistic/time`
 
-Revenue over time. **Query:** `year` (required), `month` (optional, 1 to 12)
+Revenue over time. **Query:** `year` (required, 1 to 9999), `month` (optional, 1 to 12)
 
 **Response:** list of periods
 
@@ -3922,54 +3931,44 @@ Revenue over time. **Query:** `year` (required), `month` (optional, 1 to 12)
 {
   "status": "200",
   "message": "success",
-  "data": [{"name": "Th 1", "total": 0}, {"name": "Th 2", "total": 1600}]
+  "data": [{"name": "Th 1", "total": 396000}, {"name": "Th 2", "total": 270000}]
 }
 ```
 
 - Without `month`: 12 items, `Th 1` to `Th 12`.
-- With `month`: one item per day, `Day 1` to `Day 31`.
+- With `month`: one item per day of that month, from `Day 1`.
 - Periods without revenue are included with `0`.
-- For an instructor, revenue is the `final_price` of their courses in `SUCCESS` orders, so after promotions and coupons.
-- `total` is the VND amount **divided by 100**. See [Known issues](#21-known-issues).
+- `total` is in VND.
 
-**Errors:** `invalid_month`
+**Errors:** `bad_request` (missing or invalid `year`), `invalid_month`
 
 ### GET `/api/v1/statistic/course`
 
-Revenue per course. **Query:** `from` and `to` (both required, `yyyy-MM-dd HH:mm:ss`, URL-encoded)
+Sales and revenue per course. **Query:** `from` and `to` (both required and both included, `yyyy-MM-dd HH:mm:ss`, URL-encoded)
 
-**Response:** list of courses with their revenue
+**Response:** list of the courses with at least one sale, highest revenue first
 
 ```json
 {
   "status": "200",
   "message": "success",
-  "data": [{"course": "Spring Boot", "quantity": 1, "price": 200000}]
+  "data": [{"course_id": 2, "course": "Spring Boot", "quantity": 2, "price": 540000}]
 }
 ```
 
-`price` is the total revenue of the course in VND: the sum of `final_price` in `SUCCESS` orders, so after promotions and coupons. It is not divided by 100. A wrong date format returns `internal_error`.
+`quantity` is the number of sales. `price` is the total revenue of the course in VND.
 
-### POST `/api/v1/statistic/time/export`
+**Errors:** `bad_request` (a missing or invalid date, or `from` after `to`)
 
-**Request:** the list returned by `/statistic/time`
+### GET `/api/v1/statistic/time/export`
 
-| Field | Type | Required |
-|---|---|---|
-| `[].name` | string | Yes |
-| `[].total` | integer | Yes |
+The same query parameters, numbers and errors as `/statistic/time`.
 
-**Response:** the file `statistics.xlsx` as binary, not the envelope. The export divides `total` by 100 once more.
+**Response:** the file `statistics.xlsx` as binary, not the envelope
 
-### POST `/api/v1/statistic/course/export`
+### GET `/api/v1/statistic/course/export`
 
-**Request:** the list returned by `/statistic/course`
-
-| Field | Type | Required |
-|---|---|---|
-| `[].course` | string | Yes |
-| `[].quantity` | integer | Yes |
-| `[].price` | integer | Yes |
+The same query parameters, numbers and errors as `/statistic/course`.
 
 **Response:** the file `statistics.xlsx` as binary, not the envelope
 
@@ -4110,7 +4109,6 @@ Current server behaviour that affects the UI.
 | `GET /admin/reviews/paging` | Always returns `internal_error` | None |
 | `PUT /admin/sections/{id}` | Returns `bad_request` when the course id is above 127 | None |
 | `PUT /admin/questions/{id}` | Returns `bad_request` when the quiz id is above 127 | None |
-| `GET /statistic/time` | `total` is 100 times too small, and 100 times smaller again in the export | Multiply by 100 for display, and again before exporting |
 | Login with an unverified or deactivated account | Returns `internal_error`, not a specific code | Offer "resend code" when login fails with `internal_error` |
 
 ---

@@ -70,7 +70,6 @@ flowchart TD
     analytics --> identity
     analytics --> course
     analytics --> order
-    analytics --> payment
     analytics --> review
     analytics --> learning
 

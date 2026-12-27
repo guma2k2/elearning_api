@@ -176,6 +176,7 @@ erDiagram
         varchar status "EOrderStatus"
         varchar reason_failed "admins only"
         varchar failure_code "EFailureCode, null unless FAILURE"
+        timestamp completed_at "Vietnam time, null until SUCCESS"
     }
 
     order_detail {
@@ -184,6 +185,7 @@ erDiagram
         bigint course_id FK
         bigint price "original price"
         bigint final_price "after promotion and coupon"
+        boolean already_owned "the student already had the course, so it is not a sale"
     }
 
     payment {
