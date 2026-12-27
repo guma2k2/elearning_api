@@ -1,6 +1,6 @@
 # API Reference
 
-Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
+Complete catalog of all **26 controllers** (**112 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
 
 - All JSON responses follow the `ApiResponse<T>` envelope and global `snake_case` naming described in [README.md](../README.md).
 - Interactive OpenAPI UI is served at `/swagger-ui.html` (spec at `/v3/api-docs`).
@@ -212,8 +212,8 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 
 | Controller | Method & Path | Description |
 |---|---|---|
-| `QuestionLectureController` | `POST /api/v1/question-lecture`, `PUT /api/v1/question-lecture/{id}`, `DELETE /api/v1/question-lecture/{id}`, `GET /api/v1/question-lecture/lectures/{lectureId}`, `GET /api/v1/question-lecture/course/{courseId}`, `GET /api/v1/question-lecture/section/{sectionId}` | Lecture Q&A threads |
-| `StudentAnswerController` | `POST /api/v1/student-answer`, `PUT /api/v1/student-answer/{id}`, `DELETE /api/v1/student-answer/{id}` | Student replies |
+| `QuestionLectureController` | `POST /api/v1/question-lecture`, `PUT /api/v1/question-lecture/{id}`, `DELETE /api/v1/question-lecture/{id}`, `GET /api/v1/question-lecture/{id}`, `GET /api/v1/question-lecture/lectures/{lectureId}`, `GET /api/v1/question-lecture/course/{courseId}`, `GET /api/v1/question-lecture/section/{sectionId}` | Lecture Q&A threads. The three lists are paged, newest question first. At most 10 new questions per student and hour |
+| `StudentAnswerController` | `POST /api/v1/student-answer`, `PUT /api/v1/student-answer/{id}`, `DELETE /api/v1/student-answer/{id}` | Student replies, at most 30 new ones per student and hour |
 | `UserAnswerController` | `POST /api/v1/user-answer`, `PUT /api/v1/user-answer/{id}`, `DELETE /api/v1/user-answer/{id}` | Instructor/admin replies |
 | *(none, sent by the server)* | STOMP `SUBSCRIBE /topic/questions/{questionId}` | New answers in realtime. Needs a token and access to the course |
 | `CommentController` | *(commented-out legacy STOMP mappings)* | Reserved placeholder |

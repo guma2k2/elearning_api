@@ -299,8 +299,11 @@ The system never sends money back by itself. A failed step after a payment is re
 ## 5. Lecture Q&A & Real-Time WebSocket Messaging
 
 1. **REST Persistence**:
-   - Students post questions on lectures (`POST /api/v1/question-lecture`) and query threads by lecture, section, or course.
+   - Enrolled students post questions on lectures (`POST /api/v1/question-lecture`). The three lists by lecture, section or course are paged, newest question first, each with all its answers, oldest first. `GET /api/v1/question-lecture/{id}` returns one question, for example from a notification.
    - Students reply via `/api/v1/student-answer`; instructors/admins reply via `/api/v1/user-answer`.
+   - No response has the author's email. `id` and `role` together identify an author, because student and staff ids overlap.
+   - Each student can post 10 questions and 30 answers an hour across all courses (`student-question` and `student-answer` under `rate-limit.rules`). Only valid requests with access count. Edits, deletions and staff answers are not limited.
+   - A question with answers cannot be deleted. Deleting a question and answering it both lock its row, so one of them gets `question_already_answered` or `question_lecture_not_found`.
 2. **Real-Time Broadcast (STOMP / SockJS)**:
    - Clients connect to `/ws` (plain WebSocket) or `/sockjs/ws` (SockJS fallback) with their token in the STOMP `CONNECT` command.
    - Clients subscribe to `/topic/questions/{questionId}`. [`StompSecurityInterceptor`](../src/main/java/com/backend/elearning/common/websocket/StompSecurityInterceptor.java) checks their access to the course and refuses every message that a client sends.
@@ -319,7 +322,7 @@ sequenceDiagram
     Author->>API: POST /api/v1/student-answer or /api/v1/user-answer
     API-->>Author: Saved answer
     API->>AB: AnswerCreatedEvent (after commit)
-    AB->>Broker: convertAndSend("/topic/questions/{questionId}", AnswerMessage)
+    AB->>Broker: convertAndSend("/topic/questions/{questionId}", AnswerLecture)
     Broker-->>Sub: New answer
 ```
 

@@ -89,7 +89,7 @@ Paged endpoints accept:
 | `pageNum` | integer | `0` | Starts at 0. Negative values fail |
 | `pageSize` | integer | `20` unless stated | At least 1 |
 
-The course lists (`/courses/search`, `/courses/category/{categoryName}`, `/admin/courses/paging`) and `/reviews/search/{courseId}` accept a `pageSize` of 1 to 50. An invalid page returns `bad_request`. In the other lists it returns `internal_error`.
+The course lists (`/courses/search`, `/courses/category/{categoryName}`, `/admin/courses/paging`), the review lists (`/reviews/search/{courseId}`, `/admin/reviews/paging`) and the three lists of lecture questions (`/question-lecture/...`) accept a `pageSize` of 1 to 50. An invalid page returns `bad_request`. In the other lists it returns `internal_error`.
 
 They return this object in `data`, called **Page of X** below:
 
@@ -165,6 +165,8 @@ Coupon and promotion times are Vietnam time (UTC+7), whatever the time zone of t
 | Verify code | 5 per email per 15 minutes |
 | Register, resend code, forgot password (shared) | 3 per email per 15 minutes |
 | Upload, presigned upload (shared) | 60 per user per hour |
+| New lecture question | 10 per student per hour, across all courses |
+| New `student-answer` | 30 per student per hour, across all courses |
 | All `/auth` endpoints | 100 per IP per minute |
 
 The error `message` states the seconds to wait.
@@ -3532,7 +3534,9 @@ A student has one review per course, whatever its status. A second one returns `
 
 ## 16. Lecture Q&A
 
-Reading needs any logged-in user. Students ask questions and answer with `student-answer`. Admins and instructors answer with `user-answer`. Using the wrong one for your role returns `internal_error`.
+Enrolled students, the course owner and admins can read. Enrolled students ask questions and answer with `student-answer`. The course owner and admins answer with `user-answer`. Using the wrong one for your role returns `unauthorized`.
+
+Text is returned exactly as entered and can contain HTML, so escape it before you show it.
 
 **LectureQuestion** (object inside `data`)
 
@@ -3545,7 +3549,6 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
     "id": 1,
     "first_name": "An",
     "last_name": "Tran",
-    "email": "student@example.com",
     "photo": "",
     "role": "ROLE_STUDENT"
   },
@@ -3562,7 +3565,6 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
         "id": 1,
         "first_name": "An",
         "last_name": "Tran",
-        "email": "student@example.com",
         "photo": "",
         "role": "ROLE_STUDENT"
       }
@@ -3576,7 +3578,6 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
         "id": 2,
         "first_name": "In",
         "last_name": "Structor",
-        "email": "instructor@example.com",
         "photo": "",
         "role": "ROLE_INSTRUCTOR"
       }
@@ -3585,7 +3586,7 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
 }
 ```
 
-`student` is a [UserSummary](#usersummary). `answers` is a list of Answer and is only present in the GET endpoints.
+`student` is a [UserSummary](#usersummary) without `email`, also for admins. `answers` has all answers, oldest first, and is only present in the GET endpoints. `description` is `null` when it was left out.
 
 **Answer** (object inside `data`)
 
@@ -3599,14 +3600,13 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
     "id": 1,
     "first_name": "An",
     "last_name": "Tran",
-    "email": "student@example.com",
     "photo": "",
     "role": "ROLE_STUDENT"
   }
 }
 ```
 
-`user` is a [UserSummary](#usersummary). In `answers`, a student answer and an instructor answer can have the same `id`. Use `user.role` to tell them apart and to choose the right update or delete endpoint.
+`user` is a [UserSummary](#usersummary) without `email`. A student and a staff account can also have the same `id`: to recognise the user's own posts, compare both `id` and `role`. In `answers`, a student answer and an instructor answer can have the same `id`. Use `user.role` to tell them apart and to choose the right update or delete endpoint.
 
 ### GET `/api/v1/question-lecture/lectures/{lectureId}`
 
@@ -3614,80 +3614,75 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
 
 ### GET `/api/v1/question-lecture/course/{courseId}`
 
-**Access:** Any user.
+**Access:** Student (enrolled in the course), Instructor (own course), Admin. **Query:** `pageNum`, `pageSize` (default `20`, at most `50`)
 
-**Response:** list of LectureQuestion with answers
+**Response:** Page of LectureQuestion with answers, newest question first. Questions of deleted lectures are left out. An unknown id returns an empty page.
 
 ```json
 {
   "status": "200",
   "message": "success",
-  "data": [
-    {
-      "id": 1,
-      "title": "How does injection work?",
-      "description": "I do not understand 02:10",
-      "student": {
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
         "id": 1,
-        "first_name": "An",
-        "last_name": "Tran",
-        "email": "student@example.com",
-        "photo": "",
-        "role": "ROLE_STUDENT"
-      },
-      "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
-      "created_at": "23/12/2026 22:21:41",
-      "updated_at": "23/12/2026 22:21:41",
-      "answers": [
-        {
+        "title": "How does injection work?",
+        "description": "I do not understand 02:10",
+        "student": {
           "id": 1,
-          "content": "See the next lecture",
-          "created_at": "23/12/2026 22:21:41",
-          "updated_at": "23/12/2026 22:21:41",
-          "user": {
-            "id": 1,
-            "first_name": "An",
-            "last_name": "Tran",
-            "email": "student@example.com",
-            "photo": "",
-            "role": "ROLE_STUDENT"
-          }
+          "first_name": "An",
+          "last_name": "Tran",
+          "photo": "",
+          "role": "ROLE_STUDENT"
         },
-        {
-          "id": 1,
-          "content": "You can use constructor injection",
-          "created_at": "23/12/2026 22:21:41",
-          "updated_at": "23/12/2026 22:21:41",
-          "user": {
-            "id": 2,
-            "first_name": "In",
-            "last_name": "Structor",
-            "email": "instructor@example.com",
-            "photo": "",
-            "role": "ROLE_INSTRUCTOR"
+        "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
+        "created_at": "23/12/2026 22:21:41",
+        "updated_at": "23/12/2026 22:21:41",
+        "answers": [
+          {
+            "id": 1,
+            "content": "See the next lecture",
+            "created_at": "23/12/2026 22:21:41",
+            "updated_at": "23/12/2026 22:21:41",
+            "user": {
+              "id": 1,
+              "first_name": "An",
+              "last_name": "Tran",
+              "photo": "",
+              "role": "ROLE_STUDENT"
+            }
+          },
+          {
+            "id": 1,
+            "content": "You can use constructor injection",
+            "created_at": "23/12/2026 22:21:41",
+            "updated_at": "23/12/2026 22:21:41",
+            "user": {
+              "id": 2,
+              "first_name": "In",
+              "last_name": "Structor",
+              "photo": "",
+              "role": "ROLE_INSTRUCTOR"
+            }
           }
-        }
-      ]
-    }
-  ]
+        ]
+      }
+    ]
+  }
 }
 ```
 
-### POST `/api/v1/question-lecture`
+**Errors:** `bad_request` (invalid page), `course_not_enrolled`, `unauthorized` (another owner's course)
 
-**Access:** Student
+### GET `/api/v1/question-lecture/{id}`
 
-| Field | Type | Required | Validation |
-|---|---|---|---|
-| `title` | string | Yes | Not empty (client-side) |
-| `description` | string | No | |
-| `lecture_id` | integer | Yes | Existing lecture |
+**Access:** the same as for the lists. Use it to open a question from a [notification](#22-notifications), because the question may not be on the first page.
 
-```json
-{ "title": "How does injection work?", "description": "I do not understand 02:10", "lecture_id": 1 }
-```
-
-**Response:** LectureQuestion without `answers`. An unknown lecture returns `internal_error`.
+**Response:** one LectureQuestion with answers
 
 ```json
 {
@@ -3701,7 +3696,76 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
       "id": 1,
       "first_name": "An",
       "last_name": "Tran",
-      "email": "student@example.com",
+      "photo": "",
+      "role": "ROLE_STUDENT"
+    },
+    "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
+    "created_at": "23/12/2026 22:21:41",
+    "updated_at": "23/12/2026 22:21:41",
+    "answers": [
+      {
+        "id": 1,
+        "content": "See the next lecture",
+        "created_at": "23/12/2026 22:21:41",
+        "updated_at": "23/12/2026 22:21:41",
+        "user": {
+          "id": 1,
+          "first_name": "An",
+          "last_name": "Tran",
+          "photo": "",
+          "role": "ROLE_STUDENT"
+        }
+      },
+      {
+        "id": 1,
+        "content": "You can use constructor injection",
+        "created_at": "23/12/2026 22:21:41",
+        "updated_at": "23/12/2026 22:21:41",
+        "user": {
+          "id": 2,
+          "first_name": "In",
+          "last_name": "Structor",
+          "photo": "",
+          "role": "ROLE_INSTRUCTOR"
+        }
+      }
+    ]
+  }
+}
+```
+
+**Errors:** `question_lecture_not_found` (also when its lecture was deleted), `course_not_enrolled`, `unauthorized`
+
+### POST `/api/v1/question-lecture`
+
+**Access:** Student
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `title` | string | Yes | Not blank, max 255 |
+| `description` | string | No | Max 5000 |
+| `lecture_id` | integer | Yes | Existing lecture |
+
+```json
+{ "title": "How does injection work?", "description": "I do not understand 02:10", "lecture_id": 1 }
+```
+
+**Response:** LectureQuestion without `answers`.
+
+**Errors:** `bad_request`, `lecture_not_found`, `course_not_enrolled`, `unauthorized` (not a student), `too_many_requests`
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "How does injection work?",
+    "description": "I do not understand 02:10",
+    "student": {
+      "id": 1,
+      "first_name": "An",
+      "last_name": "Tran",
       "photo": "",
       "role": "ROLE_STUDENT"
     },
@@ -3714,9 +3778,11 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
 
 ### PUT `/api/v1/question-lecture/{id}`
 
-**Access:** Student, own question only. **Request:** `title` and `description` as above. The lecture cannot be changed.
+**Access:** Student, own question only. **Request:** `title` and `description` as above. The lecture cannot be changed, so a `lecture_id` is ignored.
 
-**Response:** LectureQuestion without `answers`. An unknown id returns `internal_error`.
+**Response:** LectureQuestion without `answers`.
+
+**Errors:** `bad_request`, `question_lecture_not_found`, `unauthorized`, `course_not_enrolled`
 
 ```json
 {
@@ -3730,7 +3796,6 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
       "id": 1,
       "first_name": "An",
       "last_name": "Tran",
-      "email": "student@example.com",
       "photo": "",
       "role": "ROLE_STUDENT"
     },
@@ -3751,7 +3816,7 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `question_already_answered`, `unauthorized`. An unknown id returns `internal_error`.
+**Errors:** `question_already_answered`, `unauthorized`, `question_lecture_not_found`
 
 ### POST `/api/v1/student-answer`
 
@@ -3765,14 +3830,16 @@ Both take the same request:
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `content` | string | Yes | Not empty (client-side), max 255 |
+| `content` | string | Yes | Not blank, max 5000 |
 | `question_lecture_id` | integer | Yes | Existing LectureQuestion |
 
 ```json
 { "content": "See the next lecture", "question_lecture_id": 1 }
 ```
 
-**Response:** Answer, with `user` as its author. An unknown question returns `internal_error`.
+**Response:** Answer, with `user` as its author.
+
+**Errors:** `bad_request`, `question_lecture_not_found`, `unauthorized`. For students also `course_not_enrolled` and `too_many_requests`
 
 ```json
 {
@@ -3787,7 +3854,6 @@ Both take the same request:
       "id": 1,
       "first_name": "An",
       "last_name": "Tran",
-      "email": "student@example.com",
       "photo": "",
       "role": "ROLE_STUDENT"
     }
@@ -3801,7 +3867,7 @@ Both take the same request:
 
 **Access:** the author of the answer only
 
-**Request:** `content` only.
+**Request:** `content` only, as above. A `question_lecture_id` is ignored.
 
 ```json
 { "content": "See lecture 3" }
@@ -3822,7 +3888,6 @@ Both take the same request:
       "id": 1,
       "first_name": "An",
       "last_name": "Tran",
-      "email": "student@example.com",
       "photo": "",
       "role": "ROLE_STUDENT"
     }
@@ -3830,7 +3895,7 @@ Both take the same request:
 }
 ```
 
-**Errors:** `unauthorized`. An unknown id returns `internal_error`.
+**Errors:** `bad_request`, `answer_not_found`, `unauthorized`, `course_not_enrolled`
 
 ### DELETE `/api/v1/student-answer/{id}`
 

@@ -111,6 +111,13 @@ rate-limit:
     upload:
       capacity: 60
       period: 1h
+    # New posts in the lecture Q&A, which each notify someone.
+    student-question:
+      capacity: 10
+      period: 1h
+    student-answer:
+      capacity: 30
+      period: 1h
     auth-ip:
       capacity: 100
       period: 1m

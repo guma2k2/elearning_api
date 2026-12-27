@@ -332,21 +332,21 @@ erDiagram
     question_lecture {
         bigint id PK
         varchar title
-        varchar description
+        text description "max 5000"
         bigint lecture_id FK
         bigint student_id FK
     }
 
     student_answer {
         bigint id PK
-        varchar content
+        text content "max 5000"
         bigint question_lecture_id FK
         bigint student_id FK
     }
 
     user_answer {
         bigint id PK
-        varchar content
+        text content "max 5000"
         bigint question_lecture_id FK
         bigint user_id FK
     }

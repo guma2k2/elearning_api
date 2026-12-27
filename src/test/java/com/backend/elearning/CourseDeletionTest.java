@@ -208,7 +208,7 @@ class CourseDeletionTest extends CourseApiTest {
                 DISCUSSIONS + "/section/" + sectionId,
                 DISCUSSIONS + "/course/" + courseId);
         for (String list : lists) {
-            get(list, student).andExpect(jsonPath("$.data.length()").value(1));
+            get(list, student).andExpect(jsonPath("$.data.total_elements").value(1));
         }
 
         expectDeleted(LECTURES + lectureId);
@@ -216,7 +216,8 @@ class CourseDeletionTest extends CourseApiTest {
         for (String list : lists) {
             get(list, student)
                     .andExpect(jsonPath("$.status").value("200"))
-                    .andExpect(jsonPath("$.data.length()").value(0));
+                    .andExpect(jsonPath("$.data.total_elements").value(0))
+                    .andExpect(jsonPath("$.data.content.length()").value(0));
         }
         expectOk(send(PUT, DISCUSSIONS + "/" + discussionId, discussionBody(), student));
         expectOk(send(POST, "/api/v1/student-answer", """

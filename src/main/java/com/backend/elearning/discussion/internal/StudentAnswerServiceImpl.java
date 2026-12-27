@@ -2,10 +2,13 @@ package com.backend.elearning.discussion.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.ratelimit.RateLimitRule;
+import com.backend.elearning.common.ratelimit.RateLimiter;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.discussion.api.AnswerCreatedEvent;
 import com.backend.elearning.discussion.model.AnswerLecture;
+import com.backend.elearning.discussion.model.AnswerPutVM;
 import com.backend.elearning.discussion.model.QuestionLecture;
 import com.backend.elearning.discussion.model.QuestionLectureRepo;
 import com.backend.elearning.discussion.model.StudentAnswer;
@@ -29,6 +32,7 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
     private final StudentService studentService;
     private final QuestionLectureRepo questionLectureRepo;
     private final EnrollmentLookup enrollmentLookup;
+    private final RateLimiter rateLimiter;
     private final ApplicationEventPublisher eventPublisher;
 
     public StudentAnswerServiceImpl(
@@ -36,11 +40,13 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
             StudentService studentService,
             QuestionLectureRepo questionLectureRepo,
             EnrollmentLookup enrollmentLookup,
+            RateLimiter rateLimiter,
             ApplicationEventPublisher eventPublisher) {
         this.studentAnswerRepo = studentAnswerRepo;
         this.studentService = studentService;
         this.questionLectureRepo = questionLectureRepo;
         this.enrollmentLookup = enrollmentLookup;
+        this.rateLimiter = rateLimiter;
         this.eventPublisher = eventPublisher;
     }
 
@@ -48,12 +54,13 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
     @Transactional
     public AnswerLecture create(StudentAnswerPostVM studentAnswerPostVM) {
         QuestionLecture questionLecture = questionLectureRepo
-                .findById(studentAnswerPostVM.questionLectureId())
+                .findByIdForUpdate(studentAnswerPostVM.questionLectureId())
                 .orElseThrow(() -> new ApplicationException(
                         ErrorCode.QUESTION_LECTURE_NOT_FOUND, studentAnswerPostVM.questionLectureId()));
         requireEnrolled(questionLecture);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         Student student = studentService.findEntityByEmail(email).orElseThrow();
+        rateLimiter.consume(RateLimitRule.STUDENT_ANSWER, student.getId().toString());
         StudentAnswer studentAnswer = StudentAnswer.builder()
                 .content(studentAnswerPostVM.content())
                 .student(student)
@@ -67,13 +74,13 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
 
     @Override
     @Transactional
-    public AnswerLecture update(StudentAnswerPostVM studentAnswerPostVM, Long studentAnswerId) {
+    public AnswerLecture update(AnswerPutVM answerPutVM, Long studentAnswerId) {
         StudentAnswer studentAnswer = studentAnswerRepo
                 .findById(studentAnswerId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.ANSWER_NOT_FOUND, studentAnswerId));
         SecurityUtils.requireCurrentUser(studentAnswer.getStudent().getEmail());
         requireEnrolled(studentAnswer.getQuestionLecture());
-        studentAnswer.setContent(studentAnswerPostVM.content());
+        studentAnswer.setContent(answerPutVM.content());
         StudentAnswer savedStudentAnswer = studentAnswerRepo.saveAndFlush(studentAnswer);
         return AnswerLecture.fromModelStudent(savedStudentAnswer);
     }

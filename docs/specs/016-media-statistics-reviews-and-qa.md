@@ -889,23 +889,23 @@ For `GET /api/v1/question-lecture/8`, `data` is one item of `content` above.
 
 #### D. Q&A
 
-- [ ] No response of the 10 Q&A APIs has an `email`, for a student, the course owner and an admin. The name, photo and `role` are still there.
-- [ ] The admins' review moderation list still has emails.
-- [ ] A blank `title` or `content`, and each field 1 character over its limit, returns `bad_request` when creating and editing. Content of 5,000 characters is saved in full, also on an old database.
-- [ ] A question without a `description` is saved.
-- [ ] Creating without `lecture_id` or `question_lecture_id` returns `bad_request`. Editing without them succeeds.
-- [ ] All three lists page correctly with the newest question first, and `total_elements` leaves out questions of hidden lectures.
-- [ ] A `pageSize` of 0 and 51, `pageNum=-1` and `pageNum=abc` return `bad_request` in all three lists.
-- [ ] An answer from 12/06 comes before one from 01/07, and the answers of students and staff are mixed correctly by time.
-- [ ] A page with 1 question and a page with 20 questions, each with 5 answers by 5 different people, run the same number of SQL queries.
-- [ ] `GET /question-lecture/{id}` returns the question to an enrolled student, the course owner and an admin. A student who is not enrolled, another instructor, an anonymous caller, an unknown id and a question of a hidden lecture get the right error codes.
-- [ ] The 11th question and the 31st answer in a row return `too_many_requests` and are not saved. A student who has used up their questions can still answer. Other students are not affected.
-- [ ] Requests with invalid data or without access don't use up the allowance. A staff account can answer 31 times in a row.
-- [ ] Deleting a question while someone answers it gives exactly one of the two results of rule 76 (tested on PostgreSQL).
+- [x] No response of the 10 Q&A APIs has an `email`, for a student, the course owner and an admin. The name, photo and `role` are still there.
+- [x] The admins' review moderation list still has emails.
+- [x] A blank `title` or `content`, and each field 1 character over its limit, returns `bad_request` when creating and editing. Content of 5,000 characters is saved in full, also on an old database.
+- [x] A question without a `description` is saved.
+- [x] Creating without `lecture_id` or `question_lecture_id` returns `bad_request`. Editing without them succeeds.
+- [x] All three lists page correctly with the newest question first, and `total_elements` leaves out questions of hidden lectures.
+- [x] A `pageSize` of 0 and 51, `pageNum=-1` and `pageNum=abc` return `bad_request` in all three lists.
+- [x] An answer from 12/06 comes before one from 01/07, and the answers of students and staff are mixed correctly by time.
+- [x] A page with 1 question and a page with 20 questions, each with 5 answers by 5 different people, run the same number of SQL queries.
+- [x] `GET /question-lecture/{id}` returns the question to an enrolled student, the course owner and an admin. A student who is not enrolled, another instructor, an anonymous caller, an unknown id and a question of a hidden lecture get the right error codes.
+- [x] The 11th question and the 31st answer in a row return `too_many_requests` and are not saved. A student who has used up their questions can still answer. Other students are not affected.
+- [x] Requests with invalid data or without access don't use up the allowance. A staff account can answer 31 times in a row.
+- [x] Deleting a question while someone answers it gives exactly one of the two results of rule 76 (tested on PostgreSQL).
 
 #### General
 
-- [ ] The script runs twice without errors on an old database, deletes only duplicate reviews, and clears the old reasons of approved reviews.
+- [x] The script runs twice without errors on an old database, deletes only duplicate reviews, and clears the old reasons of approved reviews.
 
 ### Impact on existing work
 

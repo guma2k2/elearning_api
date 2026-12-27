@@ -2,30 +2,20 @@ package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.Lecture;
-import com.backend.elearning.discussion.model.QuestionLecture;
-import com.backend.elearning.discussion.model.StudentAnswer;
-import com.backend.elearning.discussion.model.UserAnswer;
-import com.backend.elearning.identity.model.User;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** Checks who can write, edit, delete and read lecture questions and their answers. */
-class DiscussionAccessTest extends CourseApiTest {
-
-    private static final String QUESTIONS = "/api/v1/question-lecture";
-    private static final String STUDENT_ANSWERS = "/api/v1/student-answer";
-    private static final String STAFF_ANSWERS = "/api/v1/user-answer";
+class DiscussionAccessTest extends DiscussionApiTest {
 
     @Test
     void enrolledStudentCanWriteEditAndDelete_whenTheCourseIsNotPublished() throws Exception {
@@ -185,10 +175,37 @@ class DiscussionAccessTest extends CourseApiTest {
                     List.of(as(enrolledStudent, "STUDENT"), as(owner, "INSTRUCTOR"), admin())) {
                 read(list, caller)
                         .andExpect(jsonPath("$.status").value("200"))
-                        .andExpect(jsonPath("$.data.length()").value(1))
-                        .andExpect(jsonPath("$.data[0].title").value("Before"))
-                        .andExpect(jsonPath("$.data[0].answers.length()").value(2));
+                        .andExpect(jsonPath("$.data.content.length()").value(1))
+                        .andExpect(jsonPath("$.data.content[0].title").value("Before"))
+                        .andExpect(
+                                jsonPath("$.data.content[0].answers.length()").value(2));
             }
+        }
+    }
+
+    @Test
+    void oneQuestionHasTheAccessOfTheLists() throws Exception {
+        Long question = saveQuestion(enrolledStudent);
+        saveStudentAnswer(question, enrolledStudent);
+        saveStaffAnswer(question, owner);
+        String path = QUESTIONS + "/" + question;
+
+        for (RequestPostProcessor caller : List.of(as(enrolledStudent, "STUDENT"), as(owner, "INSTRUCTOR"), admin())) {
+            read(path, caller)
+                    .andExpect(jsonPath("$.status").value("200"))
+                    .andExpect(jsonPath("$.data.id").value(question.intValue()))
+                    .andExpect(jsonPath("$.data.answers.length()").value(2));
+        }
+
+        expectError(read(path, as(otherStudent, "STUDENT")), "403", ErrorCode.COURSE_NOT_ENROLLED);
+        expectUnauthorized(read(path, as(otherInstructor, "INSTRUCTOR")));
+        expectError(read(path, anonymous()), "401", ErrorCode.UNAUTHENTICATED);
+        expectError(read(QUESTIONS + "/" + UNKNOWN_ID, admin()), "400", ErrorCode.QUESTION_LECTURE_NOT_FOUND);
+
+        transaction.executeWithoutResult(
+                _ -> entityManager.find(Lecture.class, lectureId).setDeletedAt(LocalDateTime.now()));
+        for (RequestPostProcessor caller : List.of(as(enrolledStudent, "STUDENT"), as(owner, "INSTRUCTOR"), admin())) {
+            expectError(read(path, caller), "400", ErrorCode.QUESTION_LECTURE_NOT_FOUND);
         }
     }
 
@@ -256,98 +273,5 @@ class DiscussionAccessTest extends CourseApiTest {
             expectError(send(HttpMethod.PUT, path + unknown, "{}", anonymous()), "401", ErrorCode.UNAUTHENTICATED);
             expectError(send(HttpMethod.DELETE, path + unknown, "", anonymous()), "401", ErrorCode.UNAUTHENTICATED);
         }
-    }
-
-    private List<String> lists() {
-        return List.of(
-                QUESTIONS + "/lectures/" + lectureId,
-                QUESTIONS + "/section/" + sectionId,
-                QUESTIONS + "/course/" + courseId);
-    }
-
-    private ResultActions read(String path, RequestPostProcessor caller) throws Exception {
-        return send(HttpMethod.GET, path, "", caller);
-    }
-
-    private ResultActions send(HttpMethod method, String path, String body, RequestPostProcessor caller)
-            throws Exception {
-        return mockMvc.perform(request(method, path)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body)
-                .with(caller));
-    }
-
-    private static void expectStatus(String status, ResultActions result) throws Exception {
-        result.andExpect(jsonPath("$.status").value(status));
-    }
-
-    private void expectUnauthorized(ResultActions result) throws Exception {
-        expectError(result, "403", ErrorCode.UNAUTHORIZED);
-    }
-
-    private static RequestPostProcessor admin() {
-        return as("admin", "ADMIN");
-    }
-
-    private static String questionBody(Long lectureId) {
-        return """
-                {"title": "Changed", "description": "Changed", "lecture_id": %d}""".formatted(lectureId);
-    }
-
-    private static String answerBody(Long questionLectureId) {
-        return """
-                {"content": "Changed", "question_lecture_id": %d}""".formatted(questionLectureId);
-    }
-
-    private Long saveQuestion(String student) {
-        return save(QuestionLecture.builder()
-                        .title("Before")
-                        .student(findStudent(student))
-                        .lecture(entityManager.getReference(Lecture.class, lectureId))
-                        .build())
-                .getId();
-    }
-
-    private Long saveStudentAnswer(Long question, String student) {
-        return save(StudentAnswer.builder()
-                        .content("Before")
-                        .student(findStudent(student))
-                        .questionLecture(entityManager.getReference(QuestionLecture.class, question))
-                        .build())
-                .getId();
-    }
-
-    private Long saveStaffAnswer(Long question, String instructor) {
-        return save(UserAnswer.builder()
-                        .content("Before")
-                        .user(entityManager
-                                .createQuery("select u from User u where u.email = :email", User.class)
-                                .setParameter("email", instructor)
-                                .getSingleResult())
-                        .questionLecture(entityManager.getReference(QuestionLecture.class, question))
-                        .build())
-                .getId();
-    }
-
-    private <T> T save(T entity) {
-        transaction.executeWithoutResult(_ -> entityManager.persist(entity));
-        return entity;
-    }
-
-    /** The titles and contents of everything in this course's discussion: questions first, then answers. */
-    private List<String> discussion() {
-        Course course = entityManager.getReference(Course.class, courseId);
-        return List.of(
-                        "select q.title from QuestionLecture q where q.lecture.section.course = :course order by q.title",
-                        "select a.content from StudentAnswer a where a.questionLecture.lecture.section.course = :course order by a.content",
-                        "select a.content from UserAnswer a where a.questionLecture.lecture.section.course = :course order by a.content")
-                .stream()
-                .flatMap(query ->
-                        entityManager
-                                .createQuery(query, String.class)
-                                .setParameter("course", course)
-                                .getResultList()
-                                .stream())
-                .toList();
     }
 }

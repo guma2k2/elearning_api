@@ -2,11 +2,13 @@ package com.backend.elearning.discussion.model;
 
 import com.backend.elearning.common.entity.AbstractAuditEntity;
 import com.backend.elearning.identity.model.User;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -17,7 +19,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "user_answer")
+@Table(
+        name = "user_answer",
+        indexes = {@Index(name = "idx_user_answer_question_lecture_id", columnList = "question_lecture_id")})
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -28,6 +32,7 @@ public class UserAnswer extends AbstractAuditEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(columnDefinition = "TEXT")
     private String content;
 
     @ManyToOne(fetch = FetchType.LAZY)

@@ -39,6 +39,6 @@ public class AnswerBroadcaster {
     }
 
     private void send(QuestionLecture question, AnswerLecture answer) {
-        messagingTemplate.convertAndSend(SocketDestination.QUESTION + question.getId(), AnswerMessage.from(answer));
+        messagingTemplate.convertAndSend(SocketDestination.QUESTION + question.getId(), answer);
     }
 }

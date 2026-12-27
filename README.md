@@ -101,7 +101,7 @@ Explore the full documentation suite:
 - [Architecture](./docs/system-design/architecture.md) — Layer/boundary matrix, package layout, outbox pattern, and verification rules.
 - [ERD & Database Schema](./docs/system-design/erd.md) — Mermaid ER diagrams for all 25 JPA entities, join tables, outbox table, and enums.
 - [Main Business Flows](./docs/main-flows.md) — Sequence & workflow diagrams for auth, publishing, checkout, learning, Q&A, and exports.
-- [API Reference](./docs/system-design/api-reference.md) — Complete catalog of all 26 controllers (111 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
+- [API Reference](./docs/system-design/api-reference.md) — Complete catalog of all 26 controllers (112 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
 
 ---
 

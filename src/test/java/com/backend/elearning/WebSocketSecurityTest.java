@@ -145,9 +145,9 @@ class WebSocketSecurityTest extends WebSocketApiTest {
         Client listener = listen(WEB_SOCKET, logIn(enrolledStudent));
 
         answer("/api/v1/student-answer", logIn(enrolledStudent), "From a student")
-                .andExpect(jsonPath("$.data.user.email").value(enrolledStudent));
+                .andExpect(jsonPath("$.data.user.role").value("ROLE_STUDENT"));
         answer("/api/v1/user-answer", logIn(owner), "From the owner")
-                .andExpect(jsonPath("$.data.user.email").value(owner));
+                .andExpect(jsonPath("$.data.user.role").value("ROLE_INSTRUCTOR"));
 
         String fromStudent = listener.expectFrameWith("From a student");
         String fromOwner = listener.expectFrameWith("From the owner");
@@ -169,8 +169,8 @@ class WebSocketSecurityTest extends WebSocketApiTest {
         String token = logIn(enrolledStudent);
         Client listener = listen(WEB_SOCKET, logIn(owner));
 
-        answer("/api/v1/student-answer", token, "x".repeat(300))
-                .andExpect(jsonPath("$.data").value("internal_error"));
+        answer("/api/v1/student-answer", token, "x".repeat(5001))
+                .andExpect(jsonPath("$.data").value("bad_request"));
         Integer id = JsonPath.read(
                 answer("/api/v1/student-answer", token, "Saved")
                         .andReturn()
