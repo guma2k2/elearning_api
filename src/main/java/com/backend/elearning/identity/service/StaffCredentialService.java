@@ -54,6 +54,11 @@ public class StaffCredentialService {
         loginSessionService.endAllOfStaff(userId);
     }
 
+    @Transactional
+    public void requirePassword(Long userId, String currentPassword) {
+        lockWithPassword(userId, currentPassword);
+    }
+
     private User lockWithPassword(Long userId, String currentPassword) {
         User user = userRepository
                 .findByIdForUpdate(userId)

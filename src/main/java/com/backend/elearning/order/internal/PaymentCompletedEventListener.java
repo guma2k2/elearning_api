@@ -30,6 +30,7 @@ public class PaymentCompletedEventListener {
     private final EnrollmentLookup enrollmentLookup;
     private final PaymentService paymentService;
     private final EarlierOrders earlierOrders;
+    private final EarningRecorder earningRecorder;
     private final ApplicationEventPublisher eventPublisher;
 
     @ApplicationModuleListener
@@ -83,6 +84,7 @@ public class PaymentCompletedEventListener {
         order.setStatus(EOrderStatus.SUCCESS);
         order.setReasonFailed(null);
         order.setFailureCode(null);
+        earningRecorder.record(newDetails);
         cartRepository.deleteCourses(student.getId(), courseIds(details));
         earlierOrders.cancelUnpaid(
                 otherDetails.stream()
