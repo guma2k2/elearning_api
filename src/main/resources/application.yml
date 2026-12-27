@@ -177,6 +177,10 @@ session-clean-up:
   initial-delay: 1m
   interval: 1d
 
+# Closes WebSocket connections whose login session has ended. Must stay well below 1 minute (spec 015, rule 3).
+websocket:
+  session-check-interval: 30s
+
 logging:
   file:
     # Empty means console only. Set LOG_FILE in .env to also write a file.

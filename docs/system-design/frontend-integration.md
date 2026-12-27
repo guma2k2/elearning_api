@@ -843,7 +843,7 @@ Profile with courses. **Access:** Admin
 
 **Errors:** `bad_request`, `user_email_duplicated`, `user_not_found`, `unauthorized`
 
-Tokens are tied to the email. After users change their own email, they must log in again.
+Tokens are tied to the email. After users change their own email, they must log in again. When an admin changes the role of a staff user, that person must also log in again, even if the admin changed their own role.
 
 ### DELETE `/api/v1/admin/users/{id}`
 
@@ -3850,18 +3850,17 @@ Both take the same request:
 
 ## 17. Realtime Q&A (WebSocket)
 
-STOMP over WebSocket. No token is needed.
+STOMP over WebSocket. Send the access token in the `Authorization: Bearer <token>` header of the STOMP `CONNECT` command, not of the HTTP request. Wait for `CONNECTED` before you subscribe, as STOMP libraries do.
 
 | Purpose | Value |
 |---|---|
 | WebSocket endpoint | `/ws` |
 | SockJS endpoint | `/sockjs/ws` |
-| Subscribe | `/topic/questions/{questionId}` |
-| Send | `/app/chat/{questionId}` |
+| Subscribe | `/topic/questions/{questionId}`: enrolled students, the course owner and admins |
 
 These paths have no `/api/v1` prefix.
 
-**Message**, the same for sending and receiving: an Answer object, **without** the response envelope
+**Message:** an Answer object, **without** the response envelope and without the author's `email`
 
 ```json
 {
@@ -3873,14 +3872,25 @@ These paths have no `/api/v1` prefix.
     "id": 1,
     "first_name": "An",
     "last_name": "Tran",
-    "email": "student@example.com",
     "photo": "",
     "role": "ROLE_STUDENT"
   }
 }
 ```
 
-Messages are only forwarded to subscribers, **not saved**. First create the answer with `POST /student-answer` or `POST /user-answer`, then send the returned object. The sender also receives the message if subscribed.
+The server sends the message after `POST /student-answer` or `POST /user-answer` has saved the answer. Clients cannot send messages themselves. The author also receives the message if subscribed. Changing or deleting an answer sends nothing. Two answers created at nearly the same time can arrive in the wrong order.
+
+**Errors** arrive as a STOMP `ERROR` command with the code in the `message` header. The server then closes the connection.
+
+| Code | When |
+|---|---|
+| `unauthenticated` | No token in `CONNECT`, or another command before `CONNECT` |
+| `invalid_token` | The token is wrong or expired, its session has ended, or the account is deactivated |
+| `course_not_enrolled` | A student subscribes to a question of a course they are not enrolled in |
+| `unauthorized` | An instructor subscribes to a question of another owner's course, or the client uses another channel, sends a message or connects twice |
+| `question_lecture_not_found` | The question does not exist |
+
+When the login session ends, for example after a logout, the server closes the connection within 1 minute without an `ERROR` command.
 
 ---
 

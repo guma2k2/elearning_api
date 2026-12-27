@@ -305,7 +305,8 @@ A message on `/user/queue/notifications` is one element of `content` above, with
 - **Rule 3, role changes:** `UserServiceImpl.update` already calls `endAllOfStaff` for a changed email, a new password and a deactivation. Only a changed role has to be added. The test `otherStaffUpdatesEndNoSession` in `LoginSessionTest` checks the old rule, so its part about roles has to follow the new one.
 - **Rule 4:** the access to a question belongs to `discussion`, while `WebSocketConfig` is in `common`. This needs an interface in `common` that `discussion` implements, like `TokenSessions`. `EnrollmentLookup.requireCourseAccess` reads the account from `SecurityContextHolder`, which is not filled in an interceptor. It has to be set before the check and cleared right after it.
 - **Rule 5:** the simple broker [supports channels with wildcards](https://docs.spring.io/spring-framework/reference/web/websocket/stomp/handle-simple-broker.html), so compare with a list of allowed channels, not of forbidden ones.
-- **Rule 7:** block every `SEND` command in the interceptor.
+- **Rule 6:** the client must wait for `CONNECTED` before it subscribes, as STOMP libraries do. Otherwise the connection is still closed after a refusal, but the `ERROR` command can get lost.
+- **Rule 7:** block every `SEND` command in the interceptor, and also `MESSAGE`, because Spring broadcasts a client's `MESSAGE` in the same way.
 - **Keeping connections open:** turn on the heartbeat of the simple broker (needs a `TaskScheduler`). A connection that waits for notifications is often silent for a long time, so a proxy may close it without a heartbeat.
 
 **Part B**
@@ -339,14 +340,14 @@ ui:
 
 ### A. WebSocket security
 
-- [ ] Connecting without a token, with a wrong or expired token, with the token of an ended session and with that of a deactivated account is refused with the right code, on both `/ws` and `/sockjs/ws`.
-- [ ] An enrolled student, the course owner and an admin can listen to a question. A student who is not enrolled, another instructor and a student with the same email as the course owner cannot.
-- [ ] `/topic/questions/*`, `/topic/**` and unknown channels are refused.
-- [ ] Sending to `/app/chat/1` and `/topic/questions/1` is refused, and listeners receive nothing.
-- [ ] Answers from students and from staff reach the listeners without the client sending them again. The messages contain no email.
-- [ ] When saving an answer fails, no message is sent.
-- [ ] After a logout, the connections of that session are closed within 1 minute. Connections of other sessions stay open.
-- [ ] An admin changes the role of a staff user: the old token returns `invalid_token`, and the connection is closed within 1 minute. After an update of the name with the same role, the session still works.
+- [x] Connecting without a token, with a wrong or expired token, with the token of an ended session and with that of a deactivated account is refused with the right code, on both `/ws` and `/sockjs/ws`.
+- [x] An enrolled student, the course owner and an admin can listen to a question. A student who is not enrolled, another instructor and a student with the same email as the course owner cannot.
+- [x] `/topic/questions/*`, `/topic/**` and unknown channels are refused.
+- [x] Sending to `/app/chat/1` and `/topic/questions/1` is refused, and listeners receive nothing.
+- [x] Answers from students and from staff reach the listeners without the client sending them again. The messages contain no email.
+- [x] When saving an answer fails, no message is sent.
+- [x] After a logout, the connections of that session are closed within 1 minute. Connections of other sessions stay open.
+- [x] An admin changes the role of a staff user: the old token returns `invalid_token`, and the connection is closed within 1 minute. After an update of the name with the same role, the session still works.
 
 ### B. Notifications
 

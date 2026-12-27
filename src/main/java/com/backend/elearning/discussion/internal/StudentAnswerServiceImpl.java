@@ -4,6 +4,7 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.service.EnrollmentLookup;
+import com.backend.elearning.discussion.api.AnswerCreatedEvent;
 import com.backend.elearning.discussion.model.AnswerLecture;
 import com.backend.elearning.discussion.model.QuestionLecture;
 import com.backend.elearning.discussion.model.QuestionLectureRepo;
@@ -11,9 +12,11 @@ import com.backend.elearning.discussion.model.StudentAnswer;
 import com.backend.elearning.discussion.model.StudentAnswerPostVM;
 import com.backend.elearning.discussion.model.StudentAnswerRepo;
 import com.backend.elearning.discussion.service.StudentAnswerService;
+import com.backend.elearning.identity.model.AccountType;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,16 +29,19 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
     private final StudentService studentService;
     private final QuestionLectureRepo questionLectureRepo;
     private final EnrollmentLookup enrollmentLookup;
+    private final ApplicationEventPublisher eventPublisher;
 
     public StudentAnswerServiceImpl(
             StudentAnswerRepo studentAnswerRepo,
             StudentService studentService,
             QuestionLectureRepo questionLectureRepo,
-            EnrollmentLookup enrollmentLookup) {
+            EnrollmentLookup enrollmentLookup,
+            ApplicationEventPublisher eventPublisher) {
         this.studentAnswerRepo = studentAnswerRepo;
         this.studentService = studentService;
         this.questionLectureRepo = questionLectureRepo;
         this.enrollmentLookup = enrollmentLookup;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -55,6 +61,7 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
                 .build();
 
         StudentAnswer savedStudentAnswer = studentAnswerRepo.saveAndFlush(studentAnswer);
+        eventPublisher.publishEvent(new AnswerCreatedEvent(AccountType.STUDENT, savedStudentAnswer.getId()));
         return AnswerLecture.fromModelStudent(savedStudentAnswer);
     }
 

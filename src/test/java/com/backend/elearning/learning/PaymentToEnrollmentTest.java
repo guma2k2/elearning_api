@@ -45,10 +45,11 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionOperations;
 
 /** Runs the real payment, order and learning modules, from VNPay's notification to the enrollment. */
-// Learning only knows order through its event, so Modulith does not start these two by itself.
+// Learning only knows order through its event, so Modulith does not start order and payment by itself.
+// The WebSocket connection in common needs the access check of discussion.
 @ApplicationModuleTest(
         mode = BootstrapMode.ALL_DEPENDENCIES,
-        extraIncludes = {"order", "payment"})
+        extraIncludes = {"order", "payment", "discussion"})
 @Import(PostgresTestConfig.class)
 @ActiveProfiles("test")
 // Every value that application.yml reads from the environment is fixed, so no real service can be reached.

@@ -305,7 +305,8 @@ Tin ở `/user/queue/notifications` là một phần tử của `content` ở tr
 - **Quy tắc 3, đổi vai trò:** `UserServiceImpl.update` đã gọi `endAllOfStaff` khi đổi email, mật khẩu hoặc vô hiệu hóa. Chỉ cần thêm trường hợp vai trò thay đổi. Test `otherStaffUpdatesEndNoSession` trong `LoginSessionTest` đang kiểm tra quy tắc cũ, nên phần về vai trò phải đổi theo quy tắc mới.
 - **Quy tắc 4:** quyền nghe một câu hỏi thuộc `discussion`, còn `WebSocketConfig` nằm ở `common`. Cần một interface trong `common` mà `discussion` implement, giống `TokenSessions`. `EnrollmentLookup.requireCourseAccess` đọc tài khoản từ `SecurityContextHolder`, mà interceptor không tự có. Phải đặt vào trước khi kiểm tra và xóa đi ngay sau đó.
 - **Quy tắc 5:** simple broker [hỗ trợ kênh có ký tự đại diện](https://docs.spring.io/spring-framework/reference/web/websocket/stomp/handle-simple-broker.html), nên phải so khớp với danh sách cho phép, không phải danh sách cấm.
-- **Quy tắc 7:** chặn mọi lệnh `SEND` trong interceptor.
+- **Quy tắc 6:** client phải chờ `CONNECTED` rồi mới nghe kênh, như các thư viện STOMP vẫn làm. Nếu không, khi bị từ chối thì kết nối vẫn bị đóng, nhưng lệnh `ERROR` có thể bị mất.
+- **Quy tắc 7:** chặn mọi lệnh `SEND` trong interceptor, và cả `MESSAGE`, vì Spring phát lệnh `MESSAGE` của client giống như `SEND`.
 - **Giữ kết nối:** bật heartbeat của simple broker (cần `TaskScheduler`). Kết nối chờ thông báo thường im lặng lâu, nên dễ bị proxy đóng nếu không có heartbeat.
 
 **Phần B**
@@ -340,14 +341,14 @@ ui:
 
 ### A. Bảo mật WebSocket
 
-- [ ] Kết nối không có token, token sai, token hết hạn, token của phiên đã kết thúc và của tài khoản bị vô hiệu hóa đều bị từ chối với đúng mã, ở cả `/ws` và `/sockjs/ws`.
-- [ ] Học viên đã ghi danh, chủ khóa học và admin nghe được câu hỏi. Học viên chưa ghi danh, instructor khác và học viên có cùng email với chủ khóa học thì không.
-- [ ] `/topic/questions/*`, `/topic/**` và kênh lạ bị từ chối.
-- [ ] Gửi tin vào `/app/chat/1` và `/topic/questions/1` bị từ chối, và người đang nghe không nhận được gì.
-- [ ] Câu trả lời của học viên và của staff đến được người đang nghe mà client không phải gửi lại. Tin không có email.
-- [ ] Lưu câu trả lời thất bại thì không có tin nào.
-- [ ] Đăng xuất thì kết nối của phiên đó bị đóng trong 1 phút. Kết nối của phiên khác vẫn mở.
-- [ ] Admin đổi vai trò của một staff: token cũ trả về `invalid_token`, và kết nối bị đóng trong 1 phút. Cập nhật tên mà giữ nguyên vai trò thì phiên vẫn còn.
+- [x] Kết nối không có token, token sai, token hết hạn, token của phiên đã kết thúc và của tài khoản bị vô hiệu hóa đều bị từ chối với đúng mã, ở cả `/ws` và `/sockjs/ws`.
+- [x] Học viên đã ghi danh, chủ khóa học và admin nghe được câu hỏi. Học viên chưa ghi danh, instructor khác và học viên có cùng email với chủ khóa học thì không.
+- [x] `/topic/questions/*`, `/topic/**` và kênh lạ bị từ chối.
+- [x] Gửi tin vào `/app/chat/1` và `/topic/questions/1` bị từ chối, và người đang nghe không nhận được gì.
+- [x] Câu trả lời của học viên và của staff đến được người đang nghe mà client không phải gửi lại. Tin không có email.
+- [x] Lưu câu trả lời thất bại thì không có tin nào.
+- [x] Đăng xuất thì kết nối của phiên đó bị đóng trong 1 phút. Kết nối của phiên khác vẫn mở.
+- [x] Admin đổi vai trò của một staff: token cũ trả về `invalid_token`, và kết nối bị đóng trong 1 phút. Cập nhật tên mà giữ nguyên vai trò thì phiên vẫn còn.
 
 ### B. Thông báo
 

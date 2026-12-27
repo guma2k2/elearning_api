@@ -292,12 +292,25 @@ class LoginSessionTest extends CourseApiTest {
         String admin = logIn(otherInstructor, LAPTOP);
         String token = logIn(owner, PHONE);
 
-        updateStaff(token, owner, owner, "", true)
-                .andExpect(jsonPath("$.data.first_name").value("Changed"));
+        for (String editor : List.of(token, admin)) {
+            updateStaff(editor, owner, owner, "", true)
+                    .andExpect(jsonPath("$.data.first_name").value("Changed"));
+        }
+
+        expectWorks(token);
+    }
+
+    /** An open WebSocket connection would otherwise keep the old role (spec 015, rule 3). */
+    @Test
+    void aRoleChangeEndsEverySessionOfThatUserOnly() throws Exception {
+        String admin = logIn(otherInstructor, LAPTOP);
+        String token = logIn(owner, PHONE);
+
         mockMvc.perform(staffUpdate(admin, owner, owner, "", true, ERole.ROLE_ADMIN))
                 .andExpect(jsonPath("$.data.role").value("ROLE_ADMIN"));
 
-        expectWorks(token);
+        expectInvalid(token);
+        expectWorks(admin);
     }
 
     @Test
