@@ -65,6 +65,8 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     """)
     List<MismatchedTransfers> findMismatched(@Param("paymentIds") Collection<UUID> paymentIds);
 
+    List<PaymentTransaction> findByPaymentIdAndStatus(UUID paymentId, ETransactionStatus status);
+
     /** Returns how many transactions of the payment had a wrong amount. */
     @Modifying
     @Query("""

@@ -67,7 +67,7 @@ class CourseCacheTest extends CourseApiTest {
         mockMvc.perform(put("/api/v1/admin/courses/{id}/status", courseId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\": \"UNPUBLISHED\", \"reason\": \"Reason\"}")
-                        .with(as("admin", "ADMIN")))
+                        .with(as(otherInstructor, "ADMIN")))
                 .andExpect(jsonPath("$.status").value("204"));
 
         expectListed(category, 0);

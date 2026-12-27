@@ -8,6 +8,7 @@ import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserProfileVM;
 import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
+import java.util.List;
 import java.util.Optional;
 
 public interface UserService {
@@ -32,4 +33,6 @@ public interface UserService {
     Optional<User> findEntityByEmail(String email);
 
     Optional<User> findEntityById(Long id);
+
+    List<User> findActiveAdmins();
 }

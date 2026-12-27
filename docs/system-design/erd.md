@@ -251,7 +251,7 @@ erDiagram
 
 ## 3. Learning, Notes, Reviews & Discussion
 
-Covers `learning` (`learning_course`, `learning_lecture`, `learning_quiz`, `note`), `review` (`review`), and `discussion` (`question_lecture`, `student_answer`, `user_answer`).
+Covers `learning` (`learning_course`, `learning_lecture`, `learning_quiz`, `note`), `review` (`review`), `discussion` (`question_lecture`, `student_answer`, `user_answer`), and `notification` (`notification`).
 
 ```mermaid
 erDiagram
@@ -316,6 +316,17 @@ erDiagram
         bigint student_id FK
     }
 
+    notification {
+        bigint id PK
+        bigint student_id FK "either this or user_id"
+        bigint user_id FK "either this or student_id"
+        varchar type "NotificationType"
+        varchar event_key "unique for each account"
+        jsonb data
+        boolean in_app "false when only emailed"
+        timestamp read_at "null means unread"
+    }
+
     question_lecture {
         bigint id PK
         varchar title
@@ -354,6 +365,8 @@ erDiagram
     student ||--o{ student_answer : "posts"
     question_lecture ||--o{ user_answer : "replied by instructor"
     user ||--o{ user_answer : "posts"
+    student |o--o{ notification : "receives"
+    user |o--o{ notification : "receives"
 ```
 
 ---

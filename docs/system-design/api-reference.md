@@ -233,6 +233,20 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 
 ---
 
+## Notifications (`notification`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/notifications` | Logged in | Own notifications, newest first (`pageNum`, `pageSize`, `unread`) |
+| `GET` | `/api/v1/notifications/unread-count` | Logged in | Number of unread notifications |
+| `PUT` | `/api/v1/notifications/{id}/read` | Logged in | Mark one as read |
+| `PUT` | `/api/v1/notifications/read` | Logged in | Mark all as read |
+| `GET` | `/api/v1/admin/settings/notifications` | Admin | Email and realtime switches of each type |
+| `PUT` | `/api/v1/admin/settings/notifications` | Admin | Change all switches |
+| STOMP `SUBSCRIBE` | `/user/queue/notifications` | Logged in | Own new notifications in realtime |
+
+---
+
 ## 9. Media (`media`)
 
 ### `MediaController` — `/api/v1/medias`

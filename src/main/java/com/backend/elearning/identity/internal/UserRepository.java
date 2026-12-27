@@ -1,7 +1,9 @@
 package com.backend.elearning.identity.internal;
 
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +18,8 @@ import org.springframework.stereotype.Repository;
 public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
+
+    List<User> findByRoleAndActiveTrue(ERole role);
 
     // Locked because an update writes the whole row and would undo a change saved at the same time.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

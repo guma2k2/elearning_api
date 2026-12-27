@@ -118,6 +118,13 @@ ui:
   url: "http://localhost:3000"
   forgot-password:
     url: ${ui.url}/password-confirm
+  # Buttons of the notification emails. The placeholders are listed in README.md.
+  links:
+    my-courses: ${UI_LINK_MY_COURSES:${ui.url}}
+    student-question: ${UI_LINK_STUDENT_QUESTION:${ui.url}}
+    instructor-question: ${UI_LINK_INSTRUCTOR_QUESTION:${ui.url}}
+    instructor-course: ${UI_LINK_INSTRUCTOR_COURSE:${ui.url}}
+    admin-payments: ${UI_LINK_ADMIN_PAYMENTS:${ui.url}}
 oauth2:
   # Turn off only for local use over HTTP with a client that refuses secure cookies.
   state-cookie-secure: ${OAUTH2_STATE_COOKIE_SECURE:true}

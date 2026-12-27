@@ -13,6 +13,7 @@ import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.api.PaymentFailedEvent;
 import com.backend.elearning.payment.api.PaymentReviewEvent;
 import com.backend.elearning.payment.api.PaymentStatisticDto;
+import com.backend.elearning.payment.api.RefundRequiredEvent;
 import com.backend.elearning.payment.internal.PaymentConstant.VNPayParam;
 import com.backend.elearning.payment.model.EPaymentMethod;
 import com.backend.elearning.payment.model.EPaymentStatus;
@@ -110,9 +111,10 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public void recordRefund(UUID orderId, long amount) {
-        paymentRepository
-                .findByOrderIdInOrderById(List.of(orderId))
-                .forEach(payment -> payment.setRefundAmount(amount));
+        paymentRepository.findByOrderIdInOrderById(List.of(orderId)).forEach(payment -> {
+            payment.setRefundAmount(amount);
+            eventPublisher.publishEvent(new RefundRequiredEvent(payment.getId(), orderId, amount));
+        });
     }
 
     @Override
@@ -363,7 +365,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     /** The order was already paid through SePay, so an admin has to pay this money back. */
     private void saveDoublePayment(Payment payment, Map<String, String> vnpParams) {
-        transactionRepository.insertIfNew(PaymentTransaction.builder()
+        PaymentTransaction transaction = PaymentTransaction.builder()
                 .provider(EPaymentMethod.VNPAY)
                 .providerTransactionId(vnpParams.get(VNPayParam.TRANSACTION_NO))
                 .payment(payment)
@@ -373,7 +375,10 @@ public class PaymentServiceImpl implements PaymentService {
                 .status(ETransactionStatus.UNMATCHED)
                 .reason(ETransactionReason.ALREADY_PAID)
                 .receivedAt(clock.now())
-                .build());
+                .build();
+        transactionRepository
+                .insertIfNew(transaction)
+                .ifPresent(id -> paymentOutcome.publishUnmatched(id, transaction));
     }
 
     private static Optional<EReviewReason> findReviewReason(Map<String, String> vnpParams) {

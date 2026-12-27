@@ -4,5 +4,6 @@ package com.backend.elearning.common.setting;
 public enum SettingGroup {
     PASSWORD_POLICY,
     ACCOUNT_LOCKOUT,
-    REVENUE_SHARE
+    REVENUE_SHARE,
+    NOTIFICATION
 }

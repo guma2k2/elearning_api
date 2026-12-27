@@ -12,7 +12,7 @@ Solid arrows represent direct downward dependencies through public `service/`, `
 flowchart TD
     common["common (OPEN): config, constant, entity, exception, response, security, util, validation"]
 
-    notification["notification (L1): SMTP Mail"]
+    notification["notification (L8): Bell, Realtime & Email"]
     media["media (L1): Cloudinary Storage"]
     payment["payment (L3): VNPay & SePay"]
 
@@ -27,7 +27,6 @@ flowchart TD
 
     analytics["analytics (L8): Dashboard & Exports"]
 
-    identity --> notification
     course --> identity
     course --> media
     order --> identity
@@ -56,8 +55,19 @@ flowchart TD
     analytics --> review
     analytics --> learning
 
+    notification --> identity
+    notification --> course
+    notification --> order
+    notification --> payment
+    notification --> discussion
+
     payment -. "PaymentCompletedEvent, PaymentFailedEvent, PaymentReviewEvent" .-> order
     order -. "OrderCompletedEvent" .-> learning
+    order -. "OrderCompletedEvent" .-> notification
+    payment -. "RefundRequiredEvent, PaymentReviewStartedEvent, TransactionUnmatchedEvent" .-> notification
+    course -. "CourseReviewedEvent" .-> notification
+    discussion -. "QuestionCreatedEvent, AnswerCreatedEvent" .-> notification
+    identity -. "account emails" .-> notification
 
     notification -.-> common
     media -.-> common
@@ -78,16 +88,16 @@ flowchart TD
 | Level | Module | Allowed Dependencies | Public Interfaces |
 |---|---|---|---|
 | L0 | `common` | *(OPEN module — accessible by all)* | `config`, `constant`, `entity`, `exception`, `response`, `security`, `util`, `validation` |
-| L1 | `notification` | `common :: **` | `service` (`MailService`) |
 | L1 | `media` | `common :: **` | `controller`, `service`, `model` |
-| L2 | `identity` | `common :: **`, `notification :: **` | `controller`, `service`, `model` |
-| L3 | `course` | `common :: **`, `identity :: **`, `media :: **` | `controller`, `service`, `model` |
-| L3 | `payment` | `common :: **`, `identity :: **` | `api` (`PaymentCompletedEvent`, `PaymentFailedEvent`, `PaymentReviewEvent`, `BankTransferReceivedEvent`, `PaymentStatisticDto`), `controller`, `service`, `model` |
+| L2 | `identity` | `common :: **` | `api` (account events), `controller`, `service`, `model` |
+| L3 | `course` | `common :: **`, `identity :: **`, `media :: **` | `api` (`CourseReviewedEvent`), `controller`, `service`, `model` |
+| L3 | `payment` | `common :: **`, `identity :: **` | `api` (`PaymentCompletedEvent`, `PaymentFailedEvent`, `PaymentReviewEvent`, `BankTransferReceivedEvent`, `RefundRequiredEvent`, `PaymentReviewStartedEvent`, `TransactionUnmatchedEvent`, `PaymentStatisticDto`), `controller`, `service`, `model` |
 | L4 | `order` | `common :: **`, `identity :: **`, `course :: **`, `payment :: **` | `api` (`OrderCompletedEvent`, `OrderStatisticDto`, `OrderCourseStatisticDto`), `controller`, `service`, `model` |
 | L5 | `review` | `common :: **`, `identity :: **`, `course :: **`, `order :: **` | `controller`, `service`, `model` |
 | L6 | `learning` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **` | `controller`, `service`, `model` |
-| L7 | `discussion` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `learning :: **` | `controller`, `service`, `model` |
+| L7 | `discussion` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `learning :: **` | `api` (`QuestionCreatedEvent`, `AnswerCreatedEvent`, `DiscussionPost`), `controller`, `service`, `model` |
 | L8 | `analytics` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `payment :: **`, `review :: **`, `learning :: **` | `controller`, `service`, `model` |
+| L8 | `notification` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `payment :: **`, `discussion :: **` | `controller`, `service`, `model` |
 
 ---
 
@@ -131,6 +141,10 @@ With `spring-modulith-starter-jpa`, domain events published via `ApplicationEven
 3. `learning`: `OrderCompletedEventListener.on(OrderCompletedEvent)` creates `LearningCourse` enrollments for each `courseId` if not already enrolled.
 
 `PaymentFailedEvent` and `PaymentReviewEvent` update the `failure_code` of the order in the same way. `payment` also uses the outbox itself: the SePay webhook only saves the transfer and publishes `BankTransferReceivedEvent`, and its order is found afterwards. `PurchaseEventRetry` (`order`) runs all these events again when they failed.
+
+**Notifications:** `notification` listens to the events of the other modules, and none of them depends on it. `NotificationRecorder` saves one row for each recipient and publishes `NotificationSavedEvent` for each new row, which `NotificationPusher` and `NotificationMailer` then send. Its listeners use `Propagation.NOT_SUPPORTED`: a listener with a transaction holds one database connection while it needs a second one to complete its event, so an event for many admins would use up the connection pool.
+
+**Size of an event:** `event_publication.serialized_event` holds 255 characters. Events contain only ids, enums and amounts, because a longer one would make the action that publishes it fail.
 
 **Locks:** always the student first, then the payment, then its `payment_transaction` rows.
 

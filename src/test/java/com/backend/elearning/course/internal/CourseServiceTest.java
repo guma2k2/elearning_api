@@ -34,6 +34,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
@@ -76,6 +77,9 @@ public class CourseServiceTest {
     private CoursePromotions coursePromotions;
 
     @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    @Mock
     private Authentication authentication;
 
     @BeforeEach
@@ -89,7 +93,8 @@ public class CourseServiceTest {
                 userService,
                 courseEdits,
                 List.of(contentUseCheck),
-                coursePromotions);
+                coursePromotions,
+                eventPublisher);
         SecurityContextHolder.setContext(securityContext);
     }
 
