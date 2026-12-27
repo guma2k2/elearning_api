@@ -14,8 +14,8 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
 
 /**
- * Changes to the password and email of staff users. Changes to the own ones need the current password, and both count
- * towards the same attempt limit.
+ * Changes to the password and email of staff users. Changes to the own ones need the current password, and count towards
+ * the same attempt limit as other changes that need it.
  */
 @Service
 @RequiredArgsConstructor
@@ -50,6 +50,14 @@ public class StaffAccountService {
         Long userId = CurrentStaff.id();
         countAttempt(userId);
         staffCredentialService.changeEmail(userId, request.currentPassword(), request.newEmail());
+        resetAttempts(userId);
+    }
+
+    /** For changes in other modules that a stolen session alone must not be able to make. */
+    public void requireCurrentPassword(String currentPassword) {
+        Long userId = CurrentStaff.id();
+        countAttempt(userId);
+        staffCredentialService.requirePassword(userId, currentPassword);
         resetAttempts(userId);
     }
 

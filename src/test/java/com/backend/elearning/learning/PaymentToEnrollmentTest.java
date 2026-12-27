@@ -6,7 +6,9 @@ import static org.awaitility.Awaitility.await;
 import com.backend.elearning.PostgresTestConfig;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.model.User;
 import com.backend.elearning.learning.service.LearningCourseService;
 import com.backend.elearning.order.api.OrderCompletedEvent;
 import com.backend.elearning.order.model.EOrderStatus;
@@ -115,8 +117,11 @@ class PaymentToEnrollmentTest {
                     Student.builder().email(email).password("password").build();
             entityManager.persist(student);
             studentId = student.getId();
-            javaCourseId = saveCourse("Java " + id, 200_000L);
-            springCourseId = saveCourse("Spring " + id, 300_000L);
+            User instructor =
+                    User.builder().email(id).role(ERole.ROLE_INSTRUCTOR).build();
+            entityManager.persist(instructor);
+            javaCourseId = saveCourse("Java " + id, 200_000L, instructor);
+            springCourseId = saveCourse("Spring " + id, 300_000L, instructor);
         });
         SecurityContextHolder.getContext()
                 .setAuthentication(new TestingAuthenticationToken(email, null, "ROLE_STUDENT"));
@@ -226,11 +231,12 @@ class PaymentToEnrollmentTest {
         assertThat(isEnrolled(javaCourseId)).isTrue();
     }
 
-    private Long saveCourse(String title, long price) {
+    private Long saveCourse(String title, long price, User instructor) {
         Course course = Course.builder()
                 .status(CourseStatus.PUBLISHED)
                 .title(title)
                 .price(price)
+                .user(instructor)
                 .build();
         entityManager.persist(course);
         return course.getId();

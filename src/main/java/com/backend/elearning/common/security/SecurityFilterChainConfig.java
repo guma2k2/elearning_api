@@ -94,6 +94,8 @@ public class SecurityFilterChainConfig {
                         .hasAnyRole(ROLE_STUDENT, ROLE_ADMIN)
                         .requestMatchers("/api/v1/admin/**")
                         .hasRole(ROLE_ADMIN)
+                        .requestMatchers("/api/v1/payouts/**")
+                        .hasRole(ROLE_INSTRUCTOR)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/medias/*")
                         .hasRole(ROLE_ADMIN)
                         .requestMatchers(
