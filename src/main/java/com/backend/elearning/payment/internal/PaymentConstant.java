@@ -1,5 +1,6 @@
 package com.backend.elearning.payment.internal;
 
+import java.time.Duration;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -8,6 +9,7 @@ public final class PaymentConstant {
 
     public static final String SUCCESS_CODE = "00";
     public static final long AMOUNT_MULTIPLIER = 100L;
+    public static final Duration TIME_TO_PAY = Duration.ofMinutes(15);
     public static final String HMAC_ALGORITHM = "HmacSHA512";
 
     @NoArgsConstructor(access = AccessLevel.PRIVATE)

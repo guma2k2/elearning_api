@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.backend.elearning.common.util.VietnamClock;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.api.PaymentFailedEvent;
 import com.backend.elearning.payment.model.EPaymentStatus;
@@ -45,7 +46,7 @@ class PaymentServiceTest {
 
     @BeforeEach
     void setUp() {
-        paymentService = new PaymentServiceImpl(vnPayConfig, paymentRepository, eventPublisher);
+        paymentService = new PaymentServiceImpl(vnPayConfig, paymentRepository, eventPublisher, new VietnamClock());
         payment = Payment.builder()
                 .id(1L)
                 .orderId(42L)

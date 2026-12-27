@@ -1,18 +1,24 @@
 package com.backend.elearning.payment.internal;
 
+import com.backend.elearning.common.util.DateTimeUtils;
+import com.backend.elearning.common.util.VietnamClock;
 import com.backend.elearning.payment.internal.PaymentConstant.VNPayParam;
 import com.backend.elearning.payment.model.Payment;
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.TimeZone;
 import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+@RequiredArgsConstructor
 public class VNPayConfig {
+
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern(DateTimeUtils.PATTERN_PAYMENT);
+
+    private final VietnamClock clock;
 
     @Getter
     @Value("${payment.vnPay.url}")
@@ -50,13 +56,8 @@ public class VNPayConfig {
         vnpParamsMap.put("vnp_OrderType", this.orderType);
         vnpParamsMap.put("vnp_Locale", "vn");
         vnpParamsMap.put("vnp_ReturnUrl", this.vnp_ReturnUrl);
-        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Etc/GMT+7"));
-        SimpleDateFormat formatter = new SimpleDateFormat("yyyyMMddHHmmss");
-        String vnpCreateDate = formatter.format(calendar.getTime());
-        vnpParamsMap.put("vnp_CreateDate", vnpCreateDate);
-        calendar.add(Calendar.MINUTE, 15);
-        String vnp_ExpireDate = formatter.format(calendar.getTime());
-        vnpParamsMap.put("vnp_ExpireDate", vnp_ExpireDate);
+        vnpParamsMap.put("vnp_CreateDate", clock.now().format(TIME_FORMAT));
+        vnpParamsMap.put("vnp_ExpireDate", payment.getExpiresAt().format(TIME_FORMAT));
         return vnpParamsMap;
     }
 }

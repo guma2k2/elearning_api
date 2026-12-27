@@ -3,7 +3,6 @@ package com.backend.elearning.course.controller;
 import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
-import com.backend.elearning.course.model.CourseAssignPromotion;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.model.CoursePostVM;
 import com.backend.elearning.course.model.CourseStatus;
@@ -147,13 +146,6 @@ public class CourseController {
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable("id") Long id) {
         courseService.delete(id);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
-    }
-
-    @GetMapping("/admin/courses/promotions/{promotionId}")
-    public ResponseEntity<ApiResponse<List<CourseAssignPromotion>>> getByPromotionId(
-            @PathVariable("promotionId") Long promotionId) {
-        List<CourseAssignPromotion> courses = courseService.getByPromotionId(promotionId);
-        return ResponseEntity.ok(ApiResponse.success(courses));
     }
 
     @GetMapping("/courses/suggestions")

@@ -10,6 +10,9 @@ public class DateTimeUtils {
 
     // 2024-12-13 00:00:00
     public static final String PATTERN_NORMAL = "yyyy-MM-dd HH:mm:ss";
+    /** Like PATTERN_NORMAL, but refuses dates that do not exist, such as 31 February. */
+    public static final String PATTERN_REQUEST = "uuuu-MM-dd HH:mm:ss";
+
     public static final String PATTERN_STRING = "dd/MM/yyyy HH:mm:ss";
 
     public static final String MONTH_YEAR = "tháng %s năm %s";

@@ -100,7 +100,7 @@ public class OrderControllerTest {
                 "COUPON123",
                 "2024-08-29 10:00:00",
                 "PENDING",
-                List.of(new OrderDetailVM(1L, course, 100L)),
+                List.of(new OrderDetailVM(1L, course, 100L, 90L)),
                 100L);
         when(orderService.getPageableOrders(0, 10, 1L, EOrderStatus.PENDING, null))
                 .thenReturn(new PageResponse<>(0, 10, 1, 1L, List.of(order)));

@@ -68,8 +68,7 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 | `POST` | `/api/v1/admin/courses/{id}/submit` | Instructor / Admin | Submit a course for review |
 | `POST` | `/api/v1/admin/courses/{id}/unpublish` | Owner | Cancel a submission or stop selling |
 | `PUT` | `/api/v1/admin/courses/{id}/status` | Admin | Approve, refuse, recheck or take down a course |
-| `DELETE` | `/api/v1/admin/courses/{id}` | Instructor / Admin | Delete course (fails if it has sections, students, orders or carts) |
-| `GET` | `/api/v1/admin/courses/promotions/{promotionId}` | Instructor / Admin | List courses eligible for promotion assignment |
+| `DELETE` | `/api/v1/admin/courses/{id}` | Instructor / Admin | Delete course (fails if it has sections, students, orders, carts or a promotion) |
 
 ### `UserProfileController` — `/api/v1`
 | Method | Path | Access | Description |
@@ -118,11 +117,11 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 ### `CouponController` — `/api/v1`
 | Method | Path | Access | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/coupons/code/{code}` | Public | Validate & fetch coupon by code |
-| `GET` | `/api/v1/admin/coupons/paging` | Admin | Paginated coupons |
+| `GET` | `/api/v1/coupons/code/{code}` | Public | Check a coupon by code, ignoring case |
+| `GET` | `/api/v1/admin/coupons/paging` | Admin | Paginated coupons with `max_uses` and `used_count` |
 | `POST` | `/api/v1/admin/coupons` | Admin | Create coupon |
 | `PUT` | `/api/v1/admin/coupons/{couponId}` | Admin | Update coupon |
-| `DELETE` | `/api/v1/admin/coupons/{id}` | Admin | Delete coupon |
+| `DELETE` | `/api/v1/admin/coupons/{id}` | Admin | Delete a coupon without orders |
 
 ### `PromotionController` — `/api/v1`
 | Method | Path | Access | Description |
@@ -130,14 +129,15 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 | `GET` | `/api/v1/admin/promotions/paging` | Admin | Paginated promotions |
 | `POST` | `/api/v1/admin/promotions` | Admin | Create promotion |
 | `PUT` | `/api/v1/admin/promotions/{promotionId}` | Admin | Update promotion |
-| `DELETE` | `/api/v1/admin/promotions/{promotionId}` | Admin | Delete promotion |
+| `DELETE` | `/api/v1/admin/promotions/{promotionId}` | Admin | Delete a promotion without courses |
 | `POST` | `/api/v1/admin/add/course/{courseId}/to/promotion/{promotionId}` | Admin | Assign course to promotion |
 | `DELETE` | `/api/v1/admin/remove/course/{courseId}/from/promotion/{promotionId}` | Admin | Remove course from promotion |
+| `GET` | `/api/v1/admin/courses/promotions/{promotionId}` | Admin | Courses of a promotion, and those that can be added to it |
 
 ### `OrderController` — `/api/v1`
 | Method | Path | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/orders` | Student | Create pending order |
+| `POST` | `/api/v1/orders` | Student | Create an order. A total of 0 completes at once, anything else has to be paid within 15 minutes |
 | `PUT` | `/api/v1/orders/{orderId}/status` | Student | Update order status |
 | `GET` | `/api/v1/orders/user` | Student | List current student's orders |
 | `GET` | `/api/v1/orders/user/status/{status}` | Student | Filter student orders by status |
@@ -151,9 +151,8 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 ### `PaymentController` — `/api/v1/payments`
 | Method | Path | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/payments/vn-pay` | Student | Create signed VNPay checkout URL |
-| `GET` | `/api/v1/payments/vn-pay-callback` | Student | Handle VNPay callback (`vnp_ResponseCode`) |
-| `POST` | `/api/v1/payments/vn-pay-success` | Student | Persist payment & publish `PaymentCompletedEvent` |
+| `POST` | `/api/v1/payments/vn-pay` | Student | Create signed VNPay checkout URL. It expires with the order |
+| `GET` | `/api/v1/payments/vn-pay-callback` | Student | Verify the VNPay result, complete the payment & publish `PaymentCompletedEvent` |
 
 ---
 
@@ -264,22 +263,36 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
   "coupon_code": "SAVE20",
   "order_details": [
     {
-      "course_id": 1,
-      "price": 199000
+      "course_id": 1
     }
   ]
 }
 ```
 
-### VNPay Payment Success Notification
+### Order in a Response
 ```json
-// POST /api/v1/payments/vn-pay-success
+// GET /api/v1/orders/user
 {
-  "amount": 15920000,
-  "bank_code": "NCB",
-  "bank_tran_no": "VNP14258963",
-  "card_type": "ATM",
-  "pay_date": "20261220213000",
-  "order_id": 42
+  "id": 25,
+  "coupon": "SALE10",
+  "status": "PENDING",
+  "order_details": [
+    { "id": 40, "price": 200000, "final_price": 126000 },
+    { "id": 41, "price": 300000, "final_price": 270000 }
+  ],
+  "total_price": 396000
+}
+```
+Other fields are left out. The first course is in a 30% promotion, and the coupon takes off another 10%.
+
+### Create Coupon Request
+```json
+// POST /api/v1/admin/coupons
+{
+  "code": "SALE10",
+  "discount_percent": 10,
+  "max_uses": 100,
+  "start_time": "2027-01-01 00:00:00",
+  "end_time": "2027-02-01 00:00:00"
 }
 ```

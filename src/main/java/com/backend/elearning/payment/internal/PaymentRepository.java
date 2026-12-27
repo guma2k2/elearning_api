@@ -3,6 +3,7 @@ package com.backend.elearning.payment.internal;
 import com.backend.elearning.payment.api.PaymentStatisticDto;
 import com.backend.elearning.payment.model.Payment;
 import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +19,9 @@ import org.springframework.stereotype.Repository;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByOrderIdAndStudentEmail(Long orderId, String studentEmail);
+
+    @Query("select p.orderId from Payment p where p.status = 'PENDING' and p.expiresAt <= :now order by p.id")
+    List<Long> findExpiredOrderIds(@Param("now") LocalDateTime now);
 
     // Locked because VNPay's IPN and the student's callback can confirm the same payment at once.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

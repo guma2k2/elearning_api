@@ -154,6 +154,10 @@ purchase-retry:
   interval: 1m
   max-attempts: 10
 
+# Closes orders that were not paid in time.
+order-expiry:
+  interval: 1m
+
 # Deletes expired login sessions. The first run is soon after startup, so daily restarts cannot skip it.
 session-clean-up:
   initial-delay: 1m

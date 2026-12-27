@@ -58,6 +58,7 @@ class PurchaseRetryTest extends CourseApiTest {
                     .order(order)
                     .course(entityManager.getReference(Course.class, courseId))
                     .price(PRICE)
+                    .finalPrice(PRICE)
                     .build());
             entityManager.persist(Payment.builder()
                     .orderId(order.getId())

@@ -10,6 +10,7 @@ import com.backend.elearning.order.model.OrderStatusPostVM;
 import com.backend.elearning.order.model.OrderVM;
 import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.order.service.OrderService;
+import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,7 +36,7 @@ public class OrderController {
     }
 
     @PostMapping("/orders")
-    public ResponseEntity<ApiResponse<Long>> createOrder(@RequestBody OrderPostDto orderPostDto) {
+    public ResponseEntity<ApiResponse<Long>> createOrder(@Valid @RequestBody OrderPostDto orderPostDto) {
         Long orderId = orderService.createOrder(orderPostDto);
         return ResponseEntity.ok(ApiResponse.success(orderId));
     }

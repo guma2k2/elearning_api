@@ -2,7 +2,6 @@ package com.backend.elearning.course.service;
 
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.model.CourseAssignPromotion;
 import com.backend.elearning.course.model.CourseLearningVm;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.model.CoursePostVM;
@@ -58,7 +57,8 @@ public interface CourseService {
     /** Cancels a submission or stops selling the course. */
     void unpublish(Long courseId);
 
-    List<CourseAssignPromotion> getByPromotionId(Long promotionId);
+    /** Call this after the prices in the cached lists have changed. */
+    void clearCachedLists();
 
     List<CourseListGetVM> getCoursesByCategory(String categoryName, int pageNum, int pageSize);
 

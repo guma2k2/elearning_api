@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.service.CoursePromotions;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
@@ -23,7 +24,6 @@ import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
 import com.backend.elearning.order.model.OrderDetailPostDto;
 import com.backend.elearning.order.model.OrderPostDto;
-import com.backend.elearning.order.service.CouponService;
 import com.backend.elearning.order.service.OrderService;
 import com.backend.elearning.payment.service.PaymentService;
 import java.util.ArrayList;
@@ -44,7 +44,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 public class OrderServiceTest {
 
     @Mock
-    private CouponRepository couponRepository;
+    private CoursePromotions coursePromotions;
 
     @Mock
     private StudentService studentService;
@@ -62,7 +62,7 @@ public class OrderServiceTest {
     private CartRepository cartRepository;
 
     @Mock
-    private CouponService couponService;
+    private CouponUses couponUses;
 
     @Mock
     private PaymentService paymentService;
@@ -79,9 +79,9 @@ public class OrderServiceTest {
                 orderDetailRepository,
                 studentService,
                 courseService,
-                couponRepository,
+                coursePromotions,
                 cartRepository,
-                couponService,
+                couponUses,
                 paymentService,
                 enrollmentLookup,
                 new EarlierOrders(paymentService));
@@ -107,6 +107,7 @@ public class OrderServiceTest {
         OrderPostDto orderPostDto = new OrderPostDto(couponCode, List.of(new OrderDetailPostDto(1L)));
 
         Student student = new Student();
+        student.setId(5L);
         student.setEmail("student@example.com");
 
         Order order = new Order();
@@ -114,7 +115,7 @@ public class OrderServiceTest {
         OrderDetail orderDetail = new OrderDetail();
         orderDetail.setId(1L);
 
-        when(couponRepository.findByCode(couponCode)).thenReturn(Optional.of(coupon));
+        when(couponUses.findUsableForUpdate(couponCode, 5L)).thenReturn(coupon);
         when(studentService.findEntityByEmailForUpdate("student@example.com")).thenReturn(Optional.of(student));
         when(orderRepository.saveAndFlush(Mockito.any(Order.class))).thenReturn(order);
         when(courseService.getCourseOnSale(anyLong())).thenReturn(paidCourse());
@@ -127,8 +128,7 @@ public class OrderServiceTest {
         assertNotNull(orderId);
         verify(orderRepository, times(1)).saveAndFlush(any(Order.class));
         verify(orderDetailRepository, times(1)).saveAll(anyList());
-        verify(couponService).getByCode(couponCode);
-        verify(paymentService).createPendingPayment(1L, "student@example.com", 180L);
+        verify(paymentService).createPayment(1L, "student@example.com", 180L);
     }
 
     @Test
@@ -154,7 +154,7 @@ public class OrderServiceTest {
         assertNotNull(orderId);
         verify(orderRepository, times(1)).saveAndFlush(any(Order.class));
         verify(orderDetailRepository, times(1)).saveAll(anyList());
-        verify(paymentService).createPendingPayment(1L, "student@example.com", 200L);
+        verify(paymentService).createPayment(1L, "student@example.com", 200L);
     }
 
     @Test

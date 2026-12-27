@@ -17,6 +17,7 @@ public class OrderUseCheck implements ContentUseCheck {
 
     OrderDetailRepository orderDetailRepository;
     CartRepository cartRepository;
+    PromotionRepository promotionRepository;
 
     @Override
     public void requireCourseUnused(Long courseId) {
@@ -25,6 +26,9 @@ public class OrderUseCheck implements ContentUseCheck {
         }
         if (cartRepository.existsByCourseId(courseId)) {
             throw new ApplicationException(ErrorCode.COURSE_HAS_CARTS, courseId);
+        }
+        if (promotionRepository.existsByCoursesId(courseId)) {
+            throw new ApplicationException(ErrorCode.COURSE_IN_PROMOTION, courseId);
         }
     }
 }

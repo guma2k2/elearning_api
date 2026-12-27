@@ -86,13 +86,13 @@ public class CouponRepositoryTest {
     }
 
     @Test
-    void testFindByIdCustom_WithExistingId() {
+    void testFindByIdForUpdate_WithExistingId() {
         // Given
         Coupon coupon = couponRepository.findAll().get(0);
         Long id = coupon.getId();
 
         // When
-        Optional<Coupon> result = couponRepository.findByIdCustom(id);
+        Optional<Coupon> result = couponRepository.findByIdForUpdate(id);
 
         // Then
         assertTrue(result.isPresent(), "Coupon should be found with the given ID");
@@ -100,12 +100,12 @@ public class CouponRepositoryTest {
     }
 
     @Test
-    void testFindByIdCustom_WithNonExistingId() {
+    void testFindByIdForUpdate_WithNonExistingId() {
         // Given
         Long id = 999L; // Non-existing ID
 
         // When
-        Optional<Coupon> result = couponRepository.findByIdCustom(id);
+        Optional<Coupon> result = couponRepository.findByIdForUpdate(id);
 
         // Then
         assertFalse(result.isPresent(), "No coupon should be found with a non-existing ID");

@@ -2,6 +2,7 @@ package com.backend.elearning.order.internal;
 
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -14,6 +15,28 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
+
+    boolean existsByCouponId(Long couponId);
+
+    /** Coupons without any use are left out. */
+    @Query("""
+        select new com.backend.elearning.order.internal.CouponUseCount(o.coupon.id, count(o))
+        from Order o
+        where o.coupon.id in :couponIds and o.status in ('SUCCESS', 'PENDING')
+        group by o.coupon.id
+    """)
+    List<CouponUseCount> countCouponUses(@Param("couponIds") Collection<Long> couponIds);
+
+    /** The orders of one student can be left out. */
+    @Query("""
+        select count(o)
+        from Order o
+        where o.coupon.id = :couponId and o.status in ('SUCCESS', 'PENDING')
+          and (:exceptStudentId is null or o.student.id <> :exceptStudentId)
+    """)
+    long countCouponUses(@Param("couponId") Long couponId, @Param("exceptStudentId") Long exceptStudentId);
+
+    List<Order> findByStudentIdAndCouponId(Long studentId, Long couponId);
 
     @Query("select o.student.id from Order o where o.id = :orderId")
     Optional<Long> findStudentId(@Param("orderId") Long orderId);

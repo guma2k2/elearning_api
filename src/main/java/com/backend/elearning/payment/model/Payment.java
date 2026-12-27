@@ -48,4 +48,7 @@ public class Payment {
     private Long refundAmount;
 
     private LocalDateTime refundedAt;
+
+    /** Null when nothing had to be paid. */
+    private LocalDateTime expiresAt;
 }

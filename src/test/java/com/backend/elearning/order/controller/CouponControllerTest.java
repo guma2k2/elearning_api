@@ -15,9 +15,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.common.security.TokenSessions;
+import com.backend.elearning.order.model.AdminCouponVM;
 import com.backend.elearning.order.model.CouponPostVM;
 import com.backend.elearning.order.model.CouponVM;
 import com.backend.elearning.order.service.CouponService;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +39,9 @@ import tools.jackson.databind.ObjectMapper;
         controllers = CouponController.class,
         excludeAutoConfiguration = {UserDetailsServiceAutoConfiguration.class, SecurityAutoConfiguration.class})
 public class CouponControllerTest {
+    private static final LocalDateTime START = LocalDateTime.of(2024, 9, 1, 0, 0);
+    private static final LocalDateTime END = LocalDateTime.of(2024, 9, 30, 23, 59, 59);
+
     @MockitoBean
     private JWTUtil jwtUtil;
 
@@ -58,8 +63,9 @@ public class CouponControllerTest {
     @Test
     void createCoupon_ShouldReturnCreated_WhenCouponIsCreated() throws Exception {
         // Given
-        CouponPostVM couponPostVM = new CouponPostVM("DISCOUNT20", 20, "2024-09-01T00:00:00", "2024-09-30T23:59:59");
-        CouponVM couponVM = new CouponVM(1L, 20, "DISCOUNT20", "2024-09-01T00:00:00", "2024-09-30T23:59:59");
+        CouponPostVM couponPostVM = new CouponPostVM("DISCOUNT20", 20, null, START, END);
+        AdminCouponVM couponVM =
+                new AdminCouponVM(1L, 20, "DISCOUNT20", "2024-09-01T00:00:00", "2024-09-30T23:59:59", null, 0);
 
         when(couponService.createCoupon(any(CouponPostVM.class))).thenReturn(couponVM);
 
@@ -77,9 +83,9 @@ public class CouponControllerTest {
     void updateCoupon_ShouldReturnOk_WhenCouponIsUpdated() throws Exception {
         // Given
         Long couponId = 1L;
-        CouponPostVM couponPostVM = new CouponPostVM("DISCOUNT25", 25, "2024-09-01T00:00:00", "2024-09-30T23:59:59");
-        CouponVM updatedCouponVM =
-                new CouponVM(couponId, 25, "DISCOUNT25", "2024-09-01T00:00:00", "2024-09-30T23:59:59");
+        CouponPostVM couponPostVM = new CouponPostVM("DISCOUNT25", 25, null, START, END);
+        AdminCouponVM updatedCouponVM =
+                new AdminCouponVM(couponId, 25, "DISCOUNT25", "2024-09-01T00:00:00", "2024-09-30T23:59:59", null, 0);
 
         when(couponService.updateCoupon(any(CouponPostVM.class), eq(couponId))).thenReturn(updatedCouponVM);
 
@@ -96,12 +102,13 @@ public class CouponControllerTest {
     @Test
     void getPageableCategory_ShouldReturnPageableCoupons_WhenValidRequest() throws Exception {
         // Given
-        PageResponse<CouponVM> pageableCoupons = new PageResponse<>(
+        PageResponse<AdminCouponVM> pageableCoupons = new PageResponse<>(
                 1,
                 10,
                 10,
                 100,
-                List.of(new CouponVM(1L, 20, "DISCOUNT20", "2024-09-01T00:00:00", "2024-09-30T23:59:59")));
+                List.of(new AdminCouponVM(
+                        1L, 20, "DISCOUNT20", "2024-09-01T00:00:00", "2024-09-30T23:59:59", null, 0)));
 
         when(couponService.getPageableCoupons(anyInt(), anyInt())).thenReturn(pageableCoupons);
 

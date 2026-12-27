@@ -195,31 +195,37 @@ sequenceDiagram
     Cart-->>Student: ApiResponse(CartListGetVM)
 
     Student->>Order: POST /api/v1/orders (coupon_code, order_details)
-    Order->>Order: validate Coupon, compute discounted prices, save Order (PENDING)
+    Order->>Order: apply promotions, then the coupon, and save Order (PENDING) with final prices
+    Order->>Order: cancel unpaid orders with a same course or the same coupon
+    Order->>Pay: create Payment (PENDING, expires in 15 minutes)
     Order-->>Student: ApiResponse(order_id)
+    Note over Student,VNPay: A total of 0 skips VNPay: the Payment is COMPLETED at once and the event is published
 
-    Student->>Pay: POST /api/v1/payments/vn-pay (amount, bank_code, order_id)
+    Student->>Pay: POST /api/v1/payments/vn-pay (order_id, bank_code)
     Pay->>Pay: HMAC-SHA512 sign parameters with VNPayConfig
     Pay-->>Student: ApiResponse(payment_url)
 
     Student->>VNPay: Complete payment in browser/mobile
     VNPay-->>Student: Redirect with vnp_ResponseCode
 
-    Student->>Pay: GET /api/v1/payments/vn-pay-callback?vnp_ResponseCode=00
+    Student->>Pay: GET /api/v1/payments/vn-pay-callback (all vnp_* parameters)
+    Pay->>Pay: Verify signature and amount, set Payment to COMPLETED
+    Pay->>Outbox: Publish PaymentCompletedEvent(orderId, amount)
     Pay-->>Student: ApiResponse(VNPayResponse)
-
-    Student->>Pay: POST /api/v1/payments/vn-pay-success (PaymentPostVM)
-    Pay->>Pay: Save Payment (scalar order_id)
-    Pay->>Outbox: Publish PaymentCompletedEvent(orderId, studentEmail, amount)
-    Pay-->>Student: ApiResponse(204, success)
 
     Outbox-->>OL: @ApplicationModuleListener PaymentCompletedEvent
     OL->>OL: Update Order.status = SUCCESS
-    OL->>Outbox: Publish OrderCompletedEvent(orderId, studentEmail, courseIds)
+    OL->>Outbox: Publish OrderCompletedEvent(orderId, studentId, courseIds)
 
     Outbox-->>LL: @ApplicationModuleListener OrderCompletedEvent
     LL->>LL: Create LearningCourse enrollments (idempotent)
 ```
+
+- **Prices:** for each course, the running promotion comes off first, then the coupon. Both are rounded down to a whole VND. `order_detail` stores the original and the final price, and totals, refunds and instructor revenue use the final price.
+- **Coupons:** a student can use a coupon once, and `max_uses` limits all students together. `PENDING` and `SUCCESS` orders count as uses.
+- **Expiry:** `OrderExpiry` runs every minute. An order that was not paid within 15 minutes becomes `FAILURE` with the reason `Expired`, its payment becomes `FAILED`, and its coupon use is released.
+- **Late payments:** money that arrives for an expired or replaced order still completes it, at the stored price.
+- **VNPay's servers** confirm a payment through `GET /api/v1/payments/vn-pay-ipn`, in the same way as the callback.
 
 ---
 
@@ -265,7 +271,7 @@ sequenceDiagram
 | Endpoint | `ROLE_ADMIN` | `ROLE_INSTRUCTOR` |
 |---|---|---|
 | `GET /api/v1/statistic/dashboard` | Global total orders, reviews, courses, students | Instructor-scoped totals via `OrderDetailService`, `ReviewService`, `CourseService`, `LearningCourseService` |
-| `GET /api/v1/statistic/time` | Global revenue from `PaymentService` (`payment` table) by year/month | Instructor revenue from `OrderDetailService` (`order_detail` table) by year/month |
+| `GET /api/v1/statistic/time` | Global revenue from `PaymentService` (`payment` table) by year/month | Instructor revenue from `OrderDetailService` (`order_detail.final_price` of `SUCCESS` orders) by year/month |
 | `GET /api/v1/statistic/course` | All courses revenue in date range | Instructor courses revenue in date range |
 | `POST /api/v1/statistic/time/export` | Generates Apache POI `.xlsx` byte stream | Same format (`byte[]`, not wrapped in `ApiResponse`) |
 | `POST /api/v1/statistic/course/export` | Generates Apache POI `.xlsx` byte stream | Same format (`byte[]`, not wrapped in `ApiResponse`) |

@@ -13,7 +13,11 @@ import java.util.Map;
 import java.util.Set;
 
 public interface PaymentService {
-    void createPendingPayment(Long orderId, String studentEmail, long amount);
+    /** An amount of 0 is completed at once. Anything else has to be paid within 15 minutes. */
+    void createPayment(Long orderId, String studentEmail, long amount);
+
+    /** Returns the orders that can no longer be paid, but whose payment is still open. */
+    List<Long> findExpiredOrderIds();
 
     /** Until the current transaction ends, none of these payments can be confirmed. */
     Set<Long> findPaidOrderIdsForUpdate(Collection<Long> orderIds);

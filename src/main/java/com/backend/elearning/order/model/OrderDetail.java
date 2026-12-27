@@ -36,5 +36,9 @@ public class OrderDetail {
     @JoinColumn(name = "course_id")
     private Course course;
 
+    /** The price of the course when the order was placed. */
     private Long price;
+
+    /** What the student pays for the course, after the promotion and the coupon. */
+    private Long finalPrice;
 }

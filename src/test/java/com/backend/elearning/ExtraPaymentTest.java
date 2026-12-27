@@ -118,7 +118,7 @@ class ExtraPaymentTest extends CourseApiTest {
 
     @Test
     void refundOfAMixedOrderIncludesTheCoupon_evenIfItChangesLater() throws Exception {
-        String code = "TEN-" + student;
+        String code = "TEN-" + courseA;
         saveCoupon(code, 10);
         Long mixedOrder = placeOrder(code, courseA, courseB);
         pay(placeOrder(null, courseA), PAID);

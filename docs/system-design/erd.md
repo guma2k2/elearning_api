@@ -147,8 +147,9 @@ erDiagram
 
     coupon {
         bigint id PK
-        int discount_percent
-        varchar code UK
+        int discount_percent "1 to 100"
+        varchar code UK "upper case"
+        int max_uses "null = no limit"
         timestamp start_time
         timestamp end_time
     }
@@ -156,7 +157,7 @@ erDiagram
     promotion {
         bigint id PK
         varchar name
-        int discount_percent "NOT NULL"
+        int discount_percent "NOT NULL, 1 to 100"
         timestamp start_time "NOT NULL"
         timestamp end_time "NOT NULL"
     }
@@ -178,7 +179,8 @@ erDiagram
         bigint id PK
         bigint order_id FK
         bigint course_id FK
-        bigint price
+        bigint price "original price"
+        bigint final_price "after promotion and coupon"
     }
 
     payment {
@@ -189,6 +191,12 @@ erDiagram
         varchar card_type
         timestamp pay_date
         bigint order_id "scalar ref to orders.id"
+        varchar status "EPaymentStatus"
+        varchar student_email
+        varchar txn_ref UK
+        bigint refund_amount "null = nothing to refund"
+        timestamp refunded_at
+        timestamp expires_at "null = nothing to pay"
     }
 
     event_publication {

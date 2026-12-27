@@ -40,10 +40,10 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | `common` (`OPEN`) | L0 | Auditing base entity, `ApiResponse` / `PageResponse`, `GlobalExceptionHandler`, `AuthEntryPointException`, JWT security filter/config, OpenAPI, CORS, WebSocket config |
 | `notification` | L1 | SMTP email dispatch (`MailService`) |
 | `media` | L1 | Cloudinary file upload/update/delete, URL lookup, binary download |
-| `payment` | L1 | VNPay web/mobile checkout URL generation, callback handling, payment persistence, `PaymentCompletedEvent` |
+| `payment` | L1 | VNPay web/mobile checkout URL generation, callback handling, payment persistence and expiry, payments of 0 without VNPay, `PaymentCompletedEvent` |
 | `identity` | L2 | Login, register, email OTP verification & resend, Google OAuth2 (web/mobile), forgot/update password, user & student management |
 | `course` | L3 | Categories, courses, sections, lectures, quizzes, questions, answers, submission and admin review, search & suggestions, user profile with courses (`GET /api/v1/users/{id}`) |
-| `order` | L4 | Shopping cart (`buy_later`), coupons, time-bounded promotions, orders & order details, best-sellers, `OrderCompletedEvent` |
+| `order` | L4 | Shopping cart (`buy_later`), coupons with use limits, time-bounded promotions, orders with discounted prices, expiry of unpaid orders, best-sellers, `OrderCompletedEvent` |
 | `review` | L5 | Course ratings & reviews, student CRUD, admin moderation (`PUBLISHED` / `UNPUBLISHED` / `UNDER_REVIEW`), star breakdown |
 | `learning` | L6 | Course enrollments (event-driven + manual), lecture video progress, quiz completion, timestamped notes |
 | `discussion` | L7 | Lecture Q&A threads, student/instructor answers, real-time STOMP WebSocket chat broadcast |

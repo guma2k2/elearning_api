@@ -5,6 +5,7 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.common.util.DateTimeUtils;
+import com.backend.elearning.common.util.VietnamClock;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.api.PaymentFailedEvent;
 import com.backend.elearning.payment.api.PaymentStatisticDto;
@@ -41,18 +42,31 @@ public class PaymentServiceImpl implements PaymentService {
     private final VNPayConfig vnPayConfig;
     private final PaymentRepository paymentRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final VietnamClock clock;
 
     @Override
     @Transactional
-    public void createPendingPayment(Long orderId, String studentEmail, long amount) {
-        Payment payment = Payment.builder()
+    public void createPayment(Long orderId, String studentEmail, long amount) {
+        LocalDateTime now = clock.now();
+        boolean nothingToPay = amount == 0;
+        paymentRepository.save(Payment.builder()
                 .orderId(orderId)
                 .studentEmail(studentEmail)
                 .amount(amount)
-                .status(EPaymentStatus.PENDING)
+                .status(nothingToPay ? EPaymentStatus.COMPLETED : EPaymentStatus.PENDING)
+                .payDate(nothingToPay ? now : null)
+                .expiresAt(nothingToPay ? null : now.plus(PaymentConstant.TIME_TO_PAY))
                 .txnRef(UUID.randomUUID().toString().replace("-", ""))
-                .build();
-        paymentRepository.save(payment);
+                .build());
+        if (nothingToPay) {
+            eventPublisher.publishEvent(new PaymentCompletedEvent(orderId, amount));
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findExpiredOrderIds() {
+        return paymentRepository.findExpiredOrderIds(clock.now());
     }
 
     @Override
@@ -108,6 +122,9 @@ public class PaymentServiceImpl implements PaymentService {
         Payment payment = paymentRepository
                 .findByOrderIdAndStudentEmail(request.orderId(), SecurityUtils.currentUserEmail())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.PAYMENT_NOT_FOUND, request.orderId()));
+        if (payment.getStatus() != EPaymentStatus.COMPLETED && isExpired(payment)) {
+            throw new ApplicationException(ErrorCode.ORDER_EXPIRED, request.orderId());
+        }
         if (payment.getStatus() != EPaymentStatus.PENDING) {
             throw new ApplicationException(ErrorCode.PAYMENT_ALREADY_PROCESSED, request.orderId());
         }
@@ -127,6 +144,11 @@ public class PaymentServiceImpl implements PaymentService {
                 .message("success")
                 .paymentUrl(paymentUrl)
                 .build();
+    }
+
+    private boolean isExpired(Payment payment) {
+        // Payments that were closed before orders could expire have no time.
+        return payment.getExpiresAt() != null && !clock.now().isBefore(payment.getExpiresAt());
     }
 
     @Override

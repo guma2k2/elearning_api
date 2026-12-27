@@ -4,9 +4,9 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.util.ConvertTitleToSlug;
+import com.backend.elearning.common.util.Discounts;
 import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.Course;
-import com.backend.elearning.course.model.CourseAssignPromotion;
 import com.backend.elearning.course.model.CourseLearningVm;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.model.CoursePostVM;
@@ -21,6 +21,7 @@ import com.backend.elearning.course.model.SectionVM;
 import com.backend.elearning.course.model.StaffCourseVM;
 import com.backend.elearning.course.service.ContentUseCheck;
 import com.backend.elearning.course.service.CourseAccess;
+import com.backend.elearning.course.service.CoursePromotions;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.identity.model.ERole;
@@ -61,6 +62,7 @@ public class CourseServiceImpl implements CourseService {
     private final UserService userService;
     private final CourseEdits courseEdits;
     private final List<ContentUseCheck> contentUseChecks;
+    private final CoursePromotions coursePromotions;
     private static final String LECTURE_TYPE = "lecture";
     private static final String QUIZ_TYPE = "quiz";
     private static final String sortBy = "updatedAt";
@@ -77,7 +79,8 @@ public class CourseServiceImpl implements CourseService {
             LectureRepository lectureRepository,
             UserService userService,
             CourseEdits courseEdits,
-            List<ContentUseCheck> contentUseChecks) {
+            List<ContentUseCheck> contentUseChecks,
+            CoursePromotions coursePromotions) {
         this.courseRepository = courseRepository;
         this.categoryRepository = categoryRepository;
         this.sectionService = sectionService;
@@ -86,6 +89,7 @@ public class CourseServiceImpl implements CourseService {
         this.userService = userService;
         this.courseEdits = courseEdits;
         this.contentUseChecks = contentUseChecks;
+        this.coursePromotions = coursePromotions;
     }
 
     @Override
@@ -279,7 +283,7 @@ public class CourseServiceImpl implements CourseService {
 
         boolean learning = false;
 
-        Long discountedPrice = course.isFree() ? null : course.getPrice();
+        long discountedPrice = discountedPrice(course, coursePromotions.findRunningDiscounts(List.of(course.getId())));
 
         return CourseVM.fromModel(
                 course,
@@ -465,11 +469,11 @@ public class CourseServiceImpl implements CourseService {
     }
 
     @Override
-    public List<CourseAssignPromotion> getByPromotionId(Long promotionId) {
-        List<Course> courses = courseRepository.findCoursesNotInPromotionToday(promotionId);
-        return courses.stream()
-                .map(course -> CourseAssignPromotion.fromModel(course, false))
-                .toList();
+    @CacheEvict(
+            cacheNames = {CourseCacheConfig.COURSE_SEARCH, CourseCacheConfig.COURSES_BY_CATEGORY},
+            allEntries = true)
+    public void clearCachedLists() {
+        log.info("clearing the cached course lists");
     }
 
     @Override
@@ -510,6 +514,7 @@ public class CourseServiceImpl implements CourseService {
         Map<Long, CourseRating> ratings = byCourse(courseRepository.findRatings(ids), CourseRating::courseId);
         Map<Long, LectureTotals> lectures = byCourse(lectureRepository.findTotals(ids), LectureTotals::courseId);
         Map<Long, QuizTotals> quizzes = byCourse(quizRepository.findTotals(ids), QuizTotals::courseId);
+        Map<Long, Integer> discounts = coursePromotions.findRunningDiscounts(ids);
         return courses.stream()
                 .map(course -> {
                     Long id = course.getId();
@@ -523,9 +528,16 @@ public class CourseServiceImpl implements CourseService {
                             (int) items,
                             rating.average(),
                             (int) rating.count(),
-                            course.isFree() ? null : course.getPrice());
+                            discountedPrice(course, discounts));
                 })
                 .toList();
+    }
+
+    private static long discountedPrice(Course course, Map<Long, Integer> discounts) {
+        // A draft from before prices were required can have none.
+        return course.isFree() || course.getPrice() == null
+                ? 0
+                : Discounts.apply(course.getPrice(), discounts.getOrDefault(course.getId(), 0));
     }
 
     private static <T> Map<Long, T> byCourse(List<T> rows, Function<T, Long> courseId) {
