@@ -14,7 +14,8 @@ public record ReviewGetListVM(
         CourseGetVM course,
         String createdAt,
         String updatedAt,
-        String status) {
+        String status,
+        String reason) {
 
     public static ReviewGetListVM fromModel(Review review) {
         Student student = review.getStudent();
@@ -24,6 +25,7 @@ public record ReviewGetListVM(
                 review.getCreatedAt() != null ? DateTimeUtils.convertLocalDateTimeToString(review.getCreatedAt()) : "";
         String updatedAt =
                 review.getUpdatedAt() != null ? DateTimeUtils.convertLocalDateTimeToString(review.getUpdatedAt()) : "";
+        String reason = review.getReasonRefused() != null ? review.getReasonRefused() : "";
         return new ReviewGetListVM(
                 review.getId(),
                 review.getContent(),
@@ -32,6 +34,7 @@ public record ReviewGetListVM(
                 courseGetVM,
                 createdAt,
                 updatedAt,
-                review.getStatus().name());
+                review.getStatus().name(),
+                reason);
     }
 }

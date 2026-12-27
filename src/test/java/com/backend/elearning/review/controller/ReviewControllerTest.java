@@ -16,6 +16,7 @@ import com.backend.elearning.course.model.CourseGetVM;
 import com.backend.elearning.identity.model.UserGetVM;
 import com.backend.elearning.review.model.ReviewGetListVM;
 import com.backend.elearning.review.model.ReviewPostVM;
+import com.backend.elearning.review.model.ReviewPutVM;
 import com.backend.elearning.review.model.ReviewStatus;
 import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
@@ -91,7 +92,7 @@ public class ReviewControllerTest {
 
     @Test
     void updateReview_ShouldReturnUpdatedReview_WhenReviewUpdated() throws Exception {
-        ReviewPostVM request = new ReviewPostVM(1L, "Updated review content", 4);
+        ReviewPutVM request = new ReviewPutVM("Updated review content", 4);
         when(reviewService.updateReview(request, 1L)).thenReturn(review("Updated review content", 4));
 
         mockMvc.perform(put("/api/v1/reviews/{id}", 1L)
@@ -108,7 +109,15 @@ public class ReviewControllerTest {
         CourseGetVM course =
                 new CourseGetVM(1L, "Course Title", "Course Headline", "Course Description", "Beginner", "imageUrl");
         ReviewGetListVM review = new ReviewGetListVM(
-                1L, "Great course!", 5, STUDENT, course, "2024-08-29 10:00:00", "2024-08-29 10:00:00", "PUBLISHED");
+                1L,
+                "Great course!",
+                5,
+                STUDENT,
+                course,
+                "2024-08-29 10:00:00",
+                "2024-08-29 10:00:00",
+                "PUBLISHED",
+                "Rude");
         when(reviewService.getPageableReviews(0, 10, "course", ReviewStatus.PUBLISHED))
                 .thenReturn(new PageResponse<>(0, 10, 1, 1L, List.of(review)));
 
@@ -123,7 +132,8 @@ public class ReviewControllerTest {
                 .andExpect(jsonPath("$.data.content[0].content").value("Great course!"))
                 .andExpect(jsonPath("$.data.content[0].student.email").value("john.doe@example.com"))
                 .andExpect(jsonPath("$.data.content[0].course.title").value("Course Title"))
-                .andExpect(jsonPath("$.data.content[0].status").value("PUBLISHED"));
+                .andExpect(jsonPath("$.data.content[0].status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.data.content[0].reason").value("Rude"));
     }
 
     @Test

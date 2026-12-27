@@ -3321,7 +3321,7 @@ The id goes in the body, not in the path. The lecture cannot be changed.
 }
 ```
 
-`student` is a [UserSummary](#usersummary). `reason` is why an admin refused the review.
+`student` is a [UserSummary](#usersummary). `reason` is why an admin last refused the review. It stays when the student edits or submits the review again, and is `""` after an approval.
 
 ### GET `/api/v1/reviews/search/{courseId}`
 
@@ -3380,8 +3380,8 @@ Only `PUBLISHED` reviews are returned and counted in the percentages. To recogni
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `course_id` | integer | Yes | Existing course |
-| `content` | string | No | Max 255 |
+| `course_id` | integer | Yes | Existing course that the student is enrolled in |
+| `content` | string | Yes | Not blank, max 2000 |
 | `rating_star` | integer | Yes | 1 to 5 |
 
 ```json
@@ -3414,9 +3414,9 @@ Only `PUBLISHED` reviews are returned and counted in the percentages. To recogni
 }
 ```
 
-**Errors:** `bad_request`. An unknown course, or a caller who is not a student, returns `internal_error`.
+**Errors:** `bad_request`, `course_not_found`, `course_not_enrolled`, `unauthorized` (not a student), `review_already_exists`
 
-The server does not prevent a second review of the same course, and all approved ones count in the rating. `review` in `GET /learning-course/student` is the newest one. Check it first, and update it if it exists.
+A student has one review per course, whatever its status. A second one returns `review_already_exists`. `review` in `GET /learning-course/student` is the existing one. Check it first, and update it if it exists.
 
 ### PUT `/api/v1/reviews/{id}`
 
@@ -3424,7 +3424,7 @@ The server does not prevent a second review of the same course, and all approved
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `content` | string | No | Max 255. Omitting it clears the text |
+| `content` | string | Yes | Not blank, max 2000 |
 | `rating_star` | integer | Yes | 1 to 5 |
 
 ```json
@@ -3457,7 +3457,7 @@ The server does not prevent a second review of the same course, and all approved
 }
 ```
 
-**Errors:** `bad_request`, `unauthorized` (another student's review). An unknown id returns `internal_error`.
+**Errors:** `bad_request`, `review_not_found`, `unauthorized` (another student's review), `course_not_enrolled`
 
 ### PUT `/api/v1/admin/reviews/{id}/status`
 
@@ -3466,7 +3466,7 @@ The server does not prevent a second review of the same course, and all approved
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `status` | enum | Yes | Review status |
-| `reason` | string | No | Only stored when `status` is `UNPUBLISHED` |
+| `reason` | string | For `UNPUBLISHED` | Not blank, max 255. Ignored for other statuses |
 
 ```json
 { "status": "UNPUBLISHED", "reason": "Inappropriate language" }
@@ -3478,15 +3478,13 @@ The server does not prevent a second review of the same course, and all approved
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `review_not_found`, `unauthorized`, `invalid_enum_value`
+**Errors:** `bad_request` (missing `status`, or an invalid `reason`), `review_not_found`, `unauthorized`, `course_not_enrolled`, `invalid_enum_value`
 
 ### GET `/api/v1/admin/reviews/paging`
 
-**Not usable now:** always returns `internal_error`. See [Known issues](#21-known-issues). The intended contract is:
+**Access:** Admin. **Query:** `pageNum`, `pageSize` (default `20`, at most `50`), `keyword` (optional, content), `status` (optional)
 
-**Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional, content), `status` (optional)
-
-**Response:** Page of reviews
+**Response:** Page of reviews, last updated first. `reason` is why the review was last refused, or `""`
 
 ```json
 {
@@ -3520,7 +3518,8 @@ The server does not prevent a second review of the same course, and all approved
         },
         "created_at": "23/12/2026 22:21:41",
         "updated_at": "23/12/2026 22:21:41",
-        "status": "UNDER_REVIEW"
+        "status": "UNDER_REVIEW",
+        "reason": ""
       }
     ]
   }
@@ -4106,7 +4105,6 @@ Current server behaviour that affects the UI.
 |---|---|---|
 | New course without `level` | Every course list that includes it returns `internal_error`: search, category, best sellers, profile | Set `level` with an update right after creating a course |
 | `GET /courses/{slug}/learn` | Does not return saved progress | `percent_finished` in `GET /learning-course/student` is the only progress available |
-| `GET /admin/reviews/paging` | Always returns `internal_error` | None |
 | `PUT /admin/sections/{id}` | Returns `bad_request` when the course id is above 127 | None |
 | `PUT /admin/questions/{id}` | Returns `bad_request` when the quiz id is above 127 | None |
 | Login with an unverified or deactivated account | Returns `internal_error`, not a specific code | Offer "resend code" when login fails with `internal_error` |

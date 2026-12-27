@@ -17,6 +17,7 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewPostVM;
+import com.backend.elearning.review.model.ReviewPutVM;
 import com.backend.elearning.review.model.ReviewStatus;
 import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
@@ -103,7 +104,7 @@ public class ReviewServiceTest {
         when(authentication.getName()).thenReturn(email);
         when(studentService.findEntityByEmail(email)).thenReturn(Optional.of(student));
         when(courseService.findEntityById(reviewPostVM.courseId())).thenReturn(Optional.of(course));
-        when(reviewRepository.save(Mockito.any(Review.class))).thenReturn(savedReview);
+        when(reviewRepository.saveAndFlush(Mockito.any(Review.class))).thenReturn(savedReview);
 
         // when
         ReviewVM result = reviewService.createReviewForProduct(reviewPostVM);
@@ -112,21 +113,18 @@ public class ReviewServiceTest {
         assertEquals(savedReview.getId(), result.id());
         assertEquals(savedReview.getContent(), result.content());
         assertEquals(savedReview.getRatingStar(), result.ratingStar());
-        verify(reviewRepository, times(1)).save(ArgumentMatchers.any(Review.class));
+        verify(reviewRepository, times(1)).saveAndFlush(ArgumentMatchers.any(Review.class));
     }
 
     @Test
     void updateReview_shouldReturnUpdatedReviewVM_whenReviewIsUpdatedSuccessfully() {
         // given
         Long reviewId = 1L;
-        ReviewPostVM reviewPostVM = new ReviewPostVM(1L, "Updated content", 4);
+        ReviewPutVM reviewPutVM = new ReviewPutVM("Updated content", 4);
 
         Student student = Student.builder().id(1L).email("email").build();
 
-        Course course = Course.builder()
-                .id(reviewPostVM.courseId())
-                .title("Sample Course")
-                .build();
+        Course course = Course.builder().id(1L).title("Sample Course").build();
         Review existingReview = Review.builder()
                 .id(reviewId)
                 .content("Original content")
@@ -141,16 +139,16 @@ public class ReviewServiceTest {
                 .student(student)
                 .course(course)
                 .status(ReviewStatus.UNDER_REVIEW)
-                .content(reviewPostVM.content())
-                .ratingStar(reviewPostVM.ratingStar())
+                .content(reviewPutVM.content())
+                .ratingStar(reviewPutVM.ratingStar())
                 .build();
 
         authenticateAs("email", ERole.ROLE_STUDENT);
-        when(reviewRepository.findById(reviewId)).thenReturn(Optional.of(existingReview));
+        when(reviewRepository.findByIdForUpdate(reviewId)).thenReturn(Optional.of(existingReview));
         when(reviewRepository.save(any(Review.class))).thenReturn(updatedReview);
 
         // when
-        ReviewVM result = reviewService.updateReview(reviewPostVM, reviewId);
+        ReviewVM result = reviewService.updateReview(reviewPutVM, reviewId);
 
         // then
         assertEquals(updatedReview.getId(), result.id());
@@ -164,8 +162,7 @@ public class ReviewServiceTest {
         unpublishedReview();
         authenticateAs("other@example.com", ERole.ROLE_STUDENT);
 
-        assertThrows(
-                ApplicationException.class, () -> reviewService.updateReview(new ReviewPostVM(1L, "Changed", 1), 1L));
+        assertThrows(ApplicationException.class, () -> reviewService.updateReview(new ReviewPutVM("Changed", 1), 1L));
         verify(reviewRepository, never()).save(any(Review.class));
     }
 
@@ -217,7 +214,7 @@ public class ReviewServiceTest {
                 .course(Course.builder().id(1L).build())
                 .student(Student.builder().email("student@example.com").build())
                 .build();
-        when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));
+        when(reviewRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(review));
         return review;
     }
 

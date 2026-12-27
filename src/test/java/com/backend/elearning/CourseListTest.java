@@ -20,15 +20,12 @@ import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.order.model.Cart;
 import com.backend.elearning.order.model.EOrderStatus;
-import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewStatus;
 import com.jayway.jsonpath.JsonPath;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -315,25 +312,6 @@ class CourseListTest extends CourseApiTest {
                 .andExpect(jsonPath(course + ".rating_count").value(count));
     }
 
-    private List<Long> countStatements(List<MockHttpServletRequestBuilder> requests) throws Exception {
-        Statistics statistics = entityManager
-                .getEntityManagerFactory()
-                .unwrap(SessionFactory.class)
-                .getStatistics();
-        statistics.setStatisticsEnabled(true);
-        try {
-            List<Long> counts = new ArrayList<>();
-            for (MockHttpServletRequestBuilder request : requests) {
-                statistics.clear();
-                mockMvc.perform(request).andExpect(jsonPath("$.status").value("200"));
-                counts.add(statistics.getPrepareStatementCount());
-            }
-            return counts;
-        } finally {
-            statistics.setStatisticsEnabled(false);
-        }
-    }
-
     private Long saveCourse(String title, Consumer<Course> change) {
         return transaction.execute(_ -> {
             User instructor = entityManager.find(Course.class, courseId).getUser();
@@ -416,12 +394,7 @@ class CourseListTest extends CourseApiTest {
     }
 
     private void saveReview(Long id, int stars, ReviewStatus status) {
-        transaction.executeWithoutResult(_ -> entityManager.persist(Review.builder()
-                .course(entityManager.getReference(Course.class, id))
-                .student(findStudent(otherStudent))
-                .ratingStar(stars)
-                .status(status)
-                .build()));
+        saveReview(newStudent(), id, stars, status);
     }
 
     private void addToCart(Long id) {

@@ -875,17 +875,17 @@ For `GET /api/v1/question-lecture/8`, `data` is one item of `content` above.
 
 #### C. Course reviews
 
-- [ ] A student whose review is waiting, approved or refused gets `review_already_exists` when creating another, and the old review does not change.
-- [ ] That student can still review another course, and another student can still review this one.
-- [ ] A student who is not enrolled gets `course_not_enrolled`, and an unknown course returns `course_not_found`, as before.
-- [ ] Two create requests at the same time: the database has one row, and the other request gets `review_already_exists` (tested on PostgreSQL).
-- [ ] A `content` that is null, `""`, only spaces or 2,001 characters long returns `bad_request`, when creating and editing. 2,000 characters are saved in full, also on an old database.
-- [ ] Creating without `course_id` returns `bad_request`. Editing without it succeeds.
-- [ ] A missing `status`, or a refusal with a reason that is null, blank or 256 characters long, returns `bad_request`, and the review does not change.
-- [ ] A second refusal shows the new reason. After an approval, "my courses" returns a `reason` of `""`. After the student submits again, the old reason is still there, also in the moderation list.
-- [ ] A student edits while an admin approves: the new content is kept, and neither request returns `internal_error`.
-- [ ] The moderation list has the review that was just updated at the top. Paging repeats and skips nothing, also with equal `updated_at`. A `pageSize` of 0 and 51, and `pageNum=-1`, return `bad_request`.
-- [ ] The public list repeats and skips nothing when many reviews have the same `created_at`, in both sort directions.
+- [x] A student whose review is waiting, approved or refused gets `review_already_exists` when creating another, and the old review does not change.
+- [x] That student can still review another course, and another student can still review this one.
+- [x] A student who is not enrolled gets `course_not_enrolled`, and an unknown course returns `course_not_found`, as before.
+- [x] Two create requests at the same time: the database has one row, and the other request gets `review_already_exists` (tested on PostgreSQL).
+- [x] A `content` that is null, `""`, only spaces or 2,001 characters long returns `bad_request`, when creating and editing. 2,000 characters are saved in full, also on an old database.
+- [x] Creating without `course_id` returns `bad_request`. Editing without it succeeds.
+- [x] A missing `status`, or a refusal with a reason that is null, blank or 256 characters long, returns `bad_request`, and the review does not change.
+- [x] A second refusal shows the new reason. After an approval, "my courses" returns a `reason` of `""`. After the student submits again, the old reason is still there, also in the moderation list.
+- [x] A student edits while an admin approves: the new content is kept, and neither request returns `internal_error`.
+- [x] The moderation list has the review that was just updated at the top. Paging repeats and skips nothing, also with equal `updated_at`. A `pageSize` of 0 and 51, and `pageNum=-1`, return `bad_request`.
+- [x] The public list repeats and skips nothing when many reviews have the same `created_at`, in both sort directions.
 
 #### D. Q&A
 

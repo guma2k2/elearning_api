@@ -1,5 +1,6 @@
 package com.backend.elearning;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,15 +24,22 @@ import com.backend.elearning.learning.model.LearningCourse;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
+import com.backend.elearning.review.model.Review;
+import com.backend.elearning.review.model.ReviewStatus;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,6 +49,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -205,6 +214,27 @@ abstract class CourseApiTest {
                 .build());
     }
 
+    /** A student has one review per course, so tests with several reviews need several students. */
+    protected String newStudent() {
+        String email = "reviewer-" + UUID.randomUUID();
+        transaction.executeWithoutResult(_ -> entityManager.persist(student(email)));
+        return email;
+    }
+
+    protected Long saveReview(String email, Long course, int stars, ReviewStatus status) {
+        return transaction.execute(_ -> {
+            Review review = Review.builder()
+                    .student(findStudent(email))
+                    .course(entityManager.getReference(Course.class, course))
+                    .content("Before")
+                    .ratingStar(stars)
+                    .status(status)
+                    .build();
+            entityManager.persist(review);
+            return review.getId();
+        });
+    }
+
     protected void sell(Long id, int times) {
         saveOrderOf(id, times, EOrderStatus.SUCCESS, false);
     }
@@ -241,6 +271,41 @@ abstract class CourseApiTest {
                         return response;
                     })
                     .get();
+        }
+    }
+
+    /** Makes the change in an open transaction, and checks that the request waits for it. */
+    protected ResultActions sendWhileLocked(Runnable change, Callable<ResultActions> request) throws Exception {
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            return transaction
+                    .execute(_ -> {
+                        change.run();
+                        entityManager.flush();
+                        Future<ResultActions> sent = executor.submit(request);
+                        assertThatThrownBy(() -> sent.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+                        return sent;
+                    })
+                    .get();
+        }
+    }
+
+    /** Returns the number of SQL queries of each request. */
+    protected List<Long> countStatements(List<MockHttpServletRequestBuilder> requests) throws Exception {
+        Statistics statistics = entityManager
+                .getEntityManagerFactory()
+                .unwrap(SessionFactory.class)
+                .getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            List<Long> counts = new ArrayList<>();
+            for (MockHttpServletRequestBuilder request : requests) {
+                statistics.clear();
+                mockMvc.perform(request).andExpect(jsonPath("$.status").value("200"));
+                counts.add(statistics.getPrepareStatementCount());
+            }
+            return counts;
+        } finally {
+            statistics.setStatisticsEnabled(false);
         }
     }
 

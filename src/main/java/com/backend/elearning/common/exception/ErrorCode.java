@@ -76,6 +76,7 @@ public enum ErrorCode {
     LEARNING_QUIZ_NOT_FOUND("learning_quiz_not_found", "Learning quiz %s not found"),
     NOTE_NOT_FOUND("note_not_found", "Note %s not found"),
     REVIEW_NOT_FOUND("review_not_found", "Review %s not found"),
+    REVIEW_ALREADY_EXISTS("review_already_exists", "You have already reviewed course %s"),
     CART_NOT_FOUND("cart_not_found", "Cart %s not found"),
     COUPON_NOT_FOUND("coupon_not_found", "Coupon %s not found"),
     COUPON_CODE_DUPLICATED("coupon_code_duplicated", "Coupon code %s already exists"),

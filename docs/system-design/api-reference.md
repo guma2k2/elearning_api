@@ -200,11 +200,11 @@ Complete catalog of all **26 controllers** (**111 REST endpoints**, including 3 
 ### `ReviewController` — `/api/v1`
 | Method | Path | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/reviews` | Public / Student | Create review |
+| `POST` | `/api/v1/reviews` | Public / Student | Create review, one per student and course |
 | `PUT` | `/api/v1/reviews/{id}` | Public / Student | Update review. An approved one waits for approval again |
 | `GET` | `/api/v1/reviews/search/{courseId}` | Public | Paginated approved reviews + star breakdown |
-| `GET` | `/api/v1/admin/reviews/paging` | Admin | Paginated admin review moderation list |
-| `PUT` | `/api/v1/admin/reviews/{id}/status` | Admin | Moderate review status |
+| `GET` | `/api/v1/admin/reviews/paging` | Admin | Paginated review moderation list with the refusal `reason`, last updated first |
+| `PUT` | `/api/v1/admin/reviews/{id}/status` | Admin | Moderate review status. A refusal needs a `reason` |
 
 ---
 

@@ -310,12 +310,12 @@ erDiagram
 
     review {
         bigint id PK
-        varchar content
+        text content "max 2000"
         int rating_star
-        varchar reason_refused
+        varchar reason_refused "null once approved"
         varchar status "ReviewStatus"
         bigint course_id FK
-        bigint student_id FK
+        bigint student_id FK "UK with course_id"
     }
 
     notification {

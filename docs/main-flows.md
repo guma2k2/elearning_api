@@ -292,7 +292,7 @@ The system never sends money back by itself. A failed step after a payment is re
 2. **Track Video Lecture**: `POST /api/v1/learning-lectures` records `watching_second`, `finished`, and `access_time`.
 3. **Track Quiz**: `POST /api/v1/learning-quizzes` marks a quiz `finished` and updates `access_time`.
 4. **Timestamped Notes**: Students create, update, delete, and filter lecture notes by section (`/api/v1/notes/section/{sectionId}`) or course (`/api/v1/notes/course/{courseId}`).
-5. **Course Reviews**: Students submit/update reviews (`POST/PUT /api/v1/reviews`). Admins moderate via `PUT /api/v1/admin/reviews/{id}/status`. Editing an approved review sends it back for approval. Public search `GET /api/v1/reviews/search/{courseId}` returns only approved reviews, without the student's email, and the percentage per star. The ratings of a course count only approved reviews.
+5. **Course Reviews**: A student writes one review per course (`POST /api/v1/reviews`) and edits it later (`PUT /api/v1/reviews/{id}`). A second one returns `review_already_exists`, also for two requests at the same time (`uk_review_student_course`). Admins moderate via `PUT /api/v1/admin/reviews/{id}/status`. A refusal needs a reason, which the student sees until the review is approved. Editing an approved review sends it back for approval. Public search `GET /api/v1/reviews/search/{courseId}` returns only approved reviews, without the student's email, and the percentage per star. The ratings of a course count only approved reviews.
 
 ---
 

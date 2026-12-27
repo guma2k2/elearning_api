@@ -2,9 +2,7 @@ package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.backend.elearning.course.model.Course;
 import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewStatus;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -97,12 +95,6 @@ class DashboardTest extends StatisticApiTest {
     }
 
     private void saveReview(ReviewStatus status) {
-        transaction.executeWithoutResult(_ -> entityManager.persist(Review.builder()
-                .course(entityManager.getReference(Course.class, courseId))
-                .student(findStudent(student))
-                .content("Good")
-                .ratingStar(5)
-                .status(status)
-                .build()));
+        saveReview(newStudent(), courseId, 5, status);
     }
 }
