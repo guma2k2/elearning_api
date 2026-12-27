@@ -52,8 +52,16 @@ public class Payment {
     /** Null when nothing had to be paid. */
     private LocalDateTime expiresAt;
 
-    /** When VNPay reported the outcome. Null without a result. */
+    /** When the first payment link was created. VNPay needs it to find the transaction. Null without a link. */
+    private LocalDateTime linkCreatedAt;
+
+    /** When the outcome arrived, or when the system stopped asking VNPay for it. Null before that. */
     private LocalDateTime resultAt;
+
+    private LocalDateTime lastCheckAt;
+
+    /** How often VNPay was asked for the outcome. */
+    private int checkCount;
 
     /** Kept after the review, to tell that there was one. */
     @Enumerated(EnumType.STRING)

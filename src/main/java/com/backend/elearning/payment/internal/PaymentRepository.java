@@ -19,10 +19,22 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Payment> findByOrderIdAndStudentEmail(UUID orderId, String studentEmail);
 
     @Query("select p.orderId from Payment p where p.status = 'PENDING' and p.expiresAt <= :now order by p.id")
     List<UUID> findExpiredOrderIds(@Param("now") LocalDateTime now);
+
+    /** Payments that a student may have paid on VNPay's page, whatever happened to their order. */
+    @Query("""
+        select p
+        from Payment p
+        where p.linkCreatedAt is not null and p.resultAt is null and p.expiresAt <= :now
+            and (p.lastCheckAt is null or p.lastCheckAt <= :lastCheckUntil)
+        order by p.expiresAt, p.id
+    """)
+    List<Payment> findWithoutResult(
+            @Param("now") LocalDateTime now, @Param("lastCheckUntil") LocalDateTime lastCheckUntil);
 
     // Locked because VNPay's IPN and the student's callback can confirm the same payment at once.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

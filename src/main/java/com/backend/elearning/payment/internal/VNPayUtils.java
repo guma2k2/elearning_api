@@ -6,7 +6,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import javax.crypto.Mac;
@@ -30,6 +32,13 @@ public class VNPayUtils {
         } catch (NoSuchAlgorithmException | InvalidKeyException _) {
             throw new ApplicationException(ErrorCode.UNCATEGORIZED);
         }
+    }
+
+    public static boolean isSameHash(String expected, String received) {
+        return received != null
+                && MessageDigest.isEqual(
+                        expected.getBytes(StandardCharsets.UTF_8),
+                        received.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
     }
 
     public static String getIpAddress(HttpServletRequest request) {

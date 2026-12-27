@@ -1,4 +1,4 @@
--- Spec 012, parts A, C and F: reviews of payments, and why an order failed.
+-- Spec 012: reviews of payments, checks with VNPay, and why an order failed.
 -- Run it after change_order_ids_to_uuid.sql. Run it before the deployment, and again right after it, to fill the
 -- failure_code of orders that failed in between. Running it again is safe.
 --
@@ -13,7 +13,10 @@
 
 BEGIN;
 
+ALTER TABLE public.payment ADD COLUMN IF NOT EXISTS link_created_at timestamp(6);
 ALTER TABLE public.payment ADD COLUMN IF NOT EXISTS result_at timestamp(6);
+ALTER TABLE public.payment ADD COLUMN IF NOT EXISTS last_check_at timestamp(6);
+ALTER TABLE public.payment ADD COLUMN IF NOT EXISTS check_count integer NOT NULL DEFAULT 0;
 ALTER TABLE public.payment ADD COLUMN IF NOT EXISTS review_reason varchar(30);
 ALTER TABLE public.payment ADD COLUMN IF NOT EXISTS reviewed_at timestamp(6);
 ALTER TABLE public.payment ADD COLUMN IF NOT EXISTS reviewed_by bigint;

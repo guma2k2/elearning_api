@@ -40,6 +40,13 @@ public interface PaymentService {
 
     boolean isUnderReview(UUID orderId);
 
+    /**
+     * Uses VNPay's answer about a payment without a result.
+     *
+     * @param answer empty when VNPay gave no answer that can be trusted
+     */
+    void applyCheck(UUID paymentId, Map<String, String> answer);
+
     PaymentVM.VNPayResponse createVNPayPayment(PaymentRequestVM request, HttpServletRequest httpServletRequest);
 
     PaymentConfirmation confirmPayment(Map<String, String> vnpParams);

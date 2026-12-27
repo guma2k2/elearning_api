@@ -23,12 +23,9 @@ import com.backend.elearning.payment.model.PaymentVM;
 import com.backend.elearning.payment.model.RefundVM;
 import com.backend.elearning.payment.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -156,7 +153,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public PaymentVM.VNPayResponse createVNPayPayment(PaymentRequestVM request, HttpServletRequest httpServletRequest) {
         Payment payment = paymentRepository
                 .findByOrderIdAndStudentEmail(request.orderId(), SecurityUtils.currentUserEmail())
@@ -168,6 +165,10 @@ public class PaymentServiceImpl implements PaymentService {
             throw new ApplicationException(ErrorCode.PAYMENT_ALREADY_PROCESSED, request.orderId());
         }
 
+        // Later links repeat this time, so VNPay can be asked about all of them at once.
+        if (payment.getLinkCreatedAt() == null) {
+            payment.setLinkCreatedAt(clock.now());
+        }
         String bankCode = request.bankCode();
         Map<String, String> vnpParamsMap = vnPayConfig.getVNPayConfig(payment);
         if (bankCode != null && !bankCode.isEmpty()) {
@@ -202,6 +203,40 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElse(PaymentConfirmation.NOT_FOUND);
     }
 
+    @Override
+    @Transactional
+    public void applyCheck(UUID paymentId, Map<String, String> answer) {
+        Payment payment = paymentRepository
+                .findByIdForUpdate(paymentId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.PAYMENT_NOT_FOUND, paymentId));
+        // The IPN or the callback can arrive while VNPay is being asked.
+        if (payment.getResultAt() != null) {
+            return;
+        }
+        payment.setLastCheckAt(clock.now());
+        payment.setCheckCount(payment.getCheckCount() + 1);
+        boolean lastCheck = payment.getCheckCount() >= PaymentConstant.MAX_CHECKS;
+
+        String responseCode = answer.get(VNPayParam.RESPONSE_CODE);
+        // Without a successful request, there is no transaction status.
+        String status =
+                PaymentConstant.SUCCESS_CODE.equals(responseCode) ? answer.get(VNPayParam.TRANSACTION_STATUS) : null;
+        if (PaymentConstant.SUCCESS_CODE.equals(status)
+                || PaymentConstant.REVERSED_CODE.equals(status)
+                || PaymentConstant.SUSPECTED_FRAUD_CODE.equals(status)) {
+            if (applyResult(payment, answer) == PaymentConfirmation.AMOUNT_MISMATCH) {
+                startReview(payment, answer, EReviewReason.AMOUNT_MISMATCH);
+            }
+        } else if (PaymentConstant.NOT_FOUND_CODE.equals(responseCode)
+                || PaymentConstant.FAILED_CODE.equals(status)
+                || (lastCheck && PaymentConstant.NOT_FINISHED_CODE.equals(status))) {
+            // Not paid. The order expires in its own job, if it is still open.
+            payment.setResultAt(clock.now());
+        } else if (lastCheck) {
+            startReview(payment, answer, EReviewReason.NO_ANSWER);
+        }
+    }
+
     private PaymentConfirmation applyResult(Payment payment, Map<String, String> vnpParams) {
         String expectedAmount = String.valueOf(payment.getAmount() * PaymentConstant.AMOUNT_MULTIPLIER);
         if (!expectedAmount.equals(vnpParams.get(VNPayParam.AMOUNT))) {
@@ -216,31 +251,33 @@ public class PaymentServiceImpl implements PaymentService {
         if (paid) {
             payment.setResultAt(clock.now());
             setBankDetails(payment, vnpParams);
-            complete(
-                    payment,
-                    DateTimeUtils.convertStringToLocalDateTime(
-                            vnpParams.get(VNPayParam.PAY_DATE), DateTimeUtils.PAYMENT_TYPE));
+            complete(payment, findPayDate(vnpParams));
             return PaymentConfirmation.COMPLETED;
         }
         if (payment.isUnderReview()) {
             return PaymentConfirmation.UNDER_REVIEW;
         }
 
-        payment.setResultAt(clock.now());
         Optional<EReviewReason> reviewReason = findReviewReason(vnpParams);
         // An admin's decision is final, unless VNPay reports a success.
         if (reviewReason.isPresent() && payment.getReviewedAt() == null) {
-            setBankDetails(payment, vnpParams);
-            payment.setStatus(EPaymentStatus.FAILED);
-            payment.setReviewReason(reviewReason.get());
-            eventPublisher.publishEvent(new PaymentReviewEvent(payment.getOrderId()));
+            startReview(payment, vnpParams, reviewReason.get());
             return PaymentConfirmation.UNDER_REVIEW;
         }
+        payment.setResultAt(clock.now());
         if (payment.getStatus() == EPaymentStatus.PENDING) {
             payment.setStatus(EPaymentStatus.FAILED);
             eventPublisher.publishEvent(new PaymentFailedEvent(payment.getOrderId()));
         }
         return PaymentConfirmation.FAILED;
+    }
+
+    private void startReview(Payment payment, Map<String, String> vnpParams, EReviewReason reason) {
+        payment.setResultAt(clock.now());
+        setBankDetails(payment, vnpParams);
+        payment.setStatus(EPaymentStatus.FAILED);
+        payment.setReviewReason(reason);
+        eventPublisher.publishEvent(new PaymentReviewEvent(payment.getOrderId()));
     }
 
     private static Optional<EReviewReason> findReviewReason(Map<String, String> vnpParams) {
@@ -250,6 +287,14 @@ public class PaymentServiceImpl implements PaymentService {
             return Optional.of(EReviewReason.SUSPECTED_FRAUD);
         }
         return PaymentConstant.REVERSED_CODE.equals(status) ? Optional.of(EReviewReason.REVERSED) : Optional.empty();
+    }
+
+    /** VNPay may leave out the time of the payment. */
+    private LocalDateTime findPayDate(Map<String, String> vnpParams) {
+        String payDate = vnpParams.get(VNPayParam.PAY_DATE);
+        return payDate == null || payDate.isEmpty()
+                ? clock.now()
+                : DateTimeUtils.convertStringToLocalDateTime(payDate, DateTimeUtils.PAYMENT_TYPE);
     }
 
     private static void setBankDetails(Payment payment, Map<String, String> vnpParams) {
@@ -265,10 +310,6 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     private boolean hasValidSignature(Map<String, String> vnpParams) {
-        String receivedHash = vnpParams.get(VNPayParam.SECURE_HASH);
-        if (receivedHash == null) {
-            return false;
-        }
         Map<String, String> signedParams = vnpParams.entrySet().stream()
                 .filter(entry -> entry.getKey().startsWith(VNPayParam.PREFIX))
                 .filter(entry -> !VNPayParam.SECURE_HASH.equals(entry.getKey())
@@ -276,9 +317,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
         String expectedHash =
                 VNPayUtils.hmacSHA512(vnPayConfig.getSecretKey(), VNPayUtils.getPaymentURL(signedParams, false));
-        return MessageDigest.isEqual(
-                expectedHash.getBytes(StandardCharsets.UTF_8),
-                receivedHash.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
+        return VNPayUtils.isSameHash(expectedHash, vnpParams.get(VNPayParam.SECURE_HASH));
     }
 
     @Override

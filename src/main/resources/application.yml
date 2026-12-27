@@ -135,6 +135,8 @@ oauth2:
 payment:
   vnPay:
     url: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
+    # Must be in the same environment as the url above, sandbox or production.
+    queryUrl: "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction"
     tmnCode: ${PAYMENT_VNPAY_TMN_CODE}
     secretKey: ${PAYMENT_VNPAY_SECRET_KEY}
     returnUrl: "http://localhost:3000/vn-pay-callback"
@@ -156,6 +158,10 @@ purchase-retry:
 
 # Closes orders that were not paid in time.
 order-expiry:
+  interval: 1m
+
+# Asks VNPay about expired payments whose result never arrived.
+payment-reconciliation:
   interval: 1m
 
 # Deletes expired login sessions. The first run is soon after startup, so daily restarts cannot skip it.

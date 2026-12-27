@@ -13,8 +13,15 @@ public final class PaymentConstant {
     /** The money was taken, but VNPay suspects a fraud. */
     public static final String SUSPECTED_FRAUD_CODE = "07";
 
+    public static final String NOT_FINISHED_CODE = "01";
+    public static final String FAILED_CODE = "02";
+    /** VNPay knows no such transaction, for example because the student never opened the link. */
+    public static final String NOT_FOUND_CODE = "91";
+
     public static final long AMOUNT_MULTIPLIER = 100L;
     public static final Duration TIME_TO_PAY = Duration.ofMinutes(15);
+    public static final Duration TIME_BETWEEN_CHECKS = Duration.ofMinutes(10);
+    public static final int MAX_CHECKS = 7;
     public static final String HMAC_ALGORITHM = "HmacSHA512";
 
     @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -24,6 +31,8 @@ public final class PaymentConstant {
         public static final String BANK_CODE = "vnp_BankCode";
         public static final String BANK_TRAN_NO = "vnp_BankTranNo";
         public static final String CARD_TYPE = "vnp_CardType";
+        public static final String COMMAND = "vnp_Command";
+        public static final String CREATE_DATE = "vnp_CreateDate";
         public static final String IP_ADDRESS = "vnp_IpAddr";
         public static final String ORDER_INFO = "vnp_OrderInfo";
         public static final String PAY_DATE = "vnp_PayDate";
@@ -33,5 +42,6 @@ public final class PaymentConstant {
         public static final String TMN_CODE = "vnp_TmnCode";
         public static final String TRANSACTION_STATUS = "vnp_TransactionStatus";
         public static final String TXN_REF = "vnp_TxnRef";
+        public static final String VERSION = "vnp_Version";
     }
 }
