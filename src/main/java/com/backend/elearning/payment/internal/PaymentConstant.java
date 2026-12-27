@@ -22,6 +22,9 @@ public final class PaymentConstant {
     public static final Duration TIME_TO_PAY = Duration.ofMinutes(15);
     public static final Duration TIME_BETWEEN_CHECKS = Duration.ofMinutes(10);
     public static final int MAX_CHECKS = 7;
+    /** A transfer that takes longer needs an admin. */
+    public static final Duration TIME_TO_PROCESS = Duration.ofMinutes(15);
+
     public static final String HMAC_ALGORITHM = "HmacSHA512";
 
     @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -41,6 +44,7 @@ public final class PaymentConstant {
         public static final String SECURE_HASH_TYPE = "vnp_SecureHashType";
         public static final String TMN_CODE = "vnp_TmnCode";
         public static final String TRANSACTION_STATUS = "vnp_TransactionStatus";
+        public static final String TRANSACTION_NO = "vnp_TransactionNo";
         public static final String TXN_REF = "vnp_TxnRef";
         public static final String VERSION = "vnp_Version";
     }

@@ -97,6 +97,7 @@ public enum ErrorCode {
     PAYMENT_INVALID("payment_invalid", "Payment could not be verified: %s"),
     PAYMENT_FAILED("payment_failed", "Transaction unsuccessful"),
     PAYMENT_UNDER_REVIEW("payment_under_review", "Your payment is being checked. Please do not pay again"),
+    TRANSACTION_NOT_FOUND("transaction_not_found", "Transaction %s not found"),
     PAYMENT_NOT_IN_REVIEW("payment_not_in_review", "Payment %s is not waiting for a review"),
     MEDIA_UPLOAD_FAILED("media_upload_failed", "Media operation failed: %s"),
     MEDIA_TYPE_NOT_ALLOWED("media_type_not_allowed", "File type %s is not allowed"),

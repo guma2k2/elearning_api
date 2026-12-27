@@ -18,7 +18,7 @@ Backend REST & WebSocket API for an Udemy-style e-learning platform built as a *
 - **Transactional Outbox Event Flows** — `spring-modulith-starter-jpa` reliably delivers `PaymentCompletedEvent` → `OrderCompletedEvent` across `payment`, `order`, and `learning` via the `event_publication` table.
 - **Java 25 Virtual Threads** — Enabled globally (`spring.threads.virtual.enabled: true`) so blocking JDBC, SMTP, Cloudinary, and Google OAuth2 (`RestClient`) calls run without platform-thread bottlenecks.
 - **Unified API Contract & Global `snake_case`** — Standardized `ApiResponse<T>`, `PageResponse<T>`, and `GlobalExceptionHandler` with Jackson 3 `SNAKE_CASE` naming across 25 REST controllers (111 endpoints), plus 3 binary `byte[]` endpoints.
-- **Rich Platform Integrations** — Stateless JWT (`jjwt 0.12.6`) + Google OAuth2, VNPay v2.1.0 checkout, Cloudinary media storage, SMTP OTP/password-reset emails, real-time STOMP/SockJS lecture Q&A, and Apache POI `.xlsx` analytics exports.
+- **Rich Platform Integrations** — Stateless JWT (`jjwt 0.12.6`) + Google OAuth2, VNPay v2.1.0 checkout, bank transfers through SePay, Cloudinary media storage, SMTP OTP/password-reset emails, real-time STOMP/SockJS lecture Q&A, and Apache POI `.xlsx` analytics exports.
 
 ---
 
@@ -32,7 +32,7 @@ flowchart TD
 
     notification["notification (L1): SMTP Mail"]
     media["media (L1): Cloudinary"]
-    payment["payment (L1): VNPay"]
+    payment["payment (L3): VNPay & SePay"]
 
     identity["identity (L2): Auth, User, Student"]
     course["course (L3): Catalog & Curriculum"]
@@ -51,6 +51,8 @@ flowchart TD
     order --> identity
     order --> course
     order --> payment
+
+    payment --> identity
 
     review --> identity
     review --> course
@@ -93,7 +95,7 @@ Explore the full documentation suite:
 - [Documentation Index](./docs/README.md) — Tech stack, module overview, API conventions, and RBAC matrix.
 - [Architecture](./docs/system-design/architecture.md) — Layer/boundary matrix, package layout, outbox pattern, and verification rules.
 - [ERD & Database Schema](./docs/system-design/erd.md) — Mermaid ER diagrams for all 25 JPA entities, join tables, outbox table, and enums.
-- [Main Business Flows](./docs/main-flows.md) — Sequence & workflow diagrams for auth, publishing, VNPay checkout, learning, Q&A, and exports.
+- [Main Business Flows](./docs/main-flows.md) — Sequence & workflow diagrams for auth, publishing, checkout, learning, Q&A, and exports.
 - [API Reference](./docs/system-design/api-reference.md) — Complete catalog of all 26 controllers (111 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
 
 ---
@@ -171,6 +173,7 @@ docker exec -i elearning-db psql -U root -d elearning < elearning_data.sql
 | `SPRING_CLOUDINARY_NAME`, `SPRING_CLOUDINARY_API_KEY`, `SPRING_CLOUDINARY_API_SECRET` | Cloudinary account for media uploads |
 | `OUTBOUND_IDENTITY_CLIENT_ID`, `OUTBOUND_IDENTITY_CLIENT_SECRET` | Google OAuth2 client |
 | `PAYMENT_VNPAY_TMN_CODE`, `PAYMENT_VNPAY_SECRET_KEY` | VNPay merchant code and signing key |
+| `PAYMENT_SEPAY_API_KEY`, `PAYMENT_SEPAY_BANK`, `PAYMENT_SEPAY_ACCOUNT_NUMBER`, `PAYMENT_SEPAY_ACCOUNT_NAME` | Key that SePay sends with its webhook, and the bank account for transfers |
 | `LOG_FILE` | Optional. Also writes logs to this file, for example `logs/elearning.log` |
 
 > **Security Note:** Never commit `.env`. Only `.env.example`, which holds placeholders, belongs in Git.

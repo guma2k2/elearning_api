@@ -143,6 +143,14 @@ payment:
     version: "2.1.0"
     command: "pay"
     orderType: "bill"
+  sePay:
+    apiKey: ${PAYMENT_SEPAY_API_KEY}
+    qrUrl: "https://vietqr.app/img"
+    bank: ${PAYMENT_SEPAY_BANK}
+    accountNumber: ${PAYMENT_SEPAY_ACCOUNT_NUMBER}
+    accountName: ${PAYMENT_SEPAY_ACCOUNT_NAME}
+    # Must be the same as the payment code structure on SePay's website.
+    codePrefix: "EL"
 
 jwt:
   secret: ${JWT_SECRET}

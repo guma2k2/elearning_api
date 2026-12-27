@@ -6,6 +6,8 @@ import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.payment.model.PaymentConfirmation;
 import com.backend.elearning.payment.model.PaymentRequestVM;
 import com.backend.elearning.payment.model.PaymentVM;
+import com.backend.elearning.payment.model.SePayQrVM;
+import com.backend.elearning.payment.model.SePayRequestVM;
 import com.backend.elearning.payment.model.VNPayIpnResponse;
 import com.backend.elearning.payment.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,6 +37,11 @@ public class PaymentController {
     public ResponseEntity<ApiResponse<PaymentVM.VNPayResponse>> pay(
             @Valid @RequestBody PaymentRequestVM request, HttpServletRequest httpServletRequest) {
         return ResponseEntity.ok(ApiResponse.success(paymentService.createVNPayPayment(request, httpServletRequest)));
+    }
+
+    @PostMapping("/sepay")
+    public ResponseEntity<ApiResponse<SePayQrVM>> payByBankTransfer(@Valid @RequestBody SePayRequestVM request) {
+        return ResponseEntity.ok(ApiResponse.success(paymentService.createSePayPayment(request)));
     }
 
     @GetMapping("/vn-pay-callback")

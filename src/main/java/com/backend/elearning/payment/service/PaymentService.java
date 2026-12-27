@@ -8,6 +8,8 @@ import com.backend.elearning.payment.model.PaymentRequestVM;
 import com.backend.elearning.payment.model.PaymentReviewVM;
 import com.backend.elearning.payment.model.PaymentVM;
 import com.backend.elearning.payment.model.RefundVM;
+import com.backend.elearning.payment.model.SePayQrVM;
+import com.backend.elearning.payment.model.SePayRequestVM;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collection;
 import java.util.List;
@@ -48,6 +50,9 @@ public interface PaymentService {
     void applyCheck(UUID paymentId, Map<String, String> answer);
 
     PaymentVM.VNPayResponse createVNPayPayment(PaymentRequestVM request, HttpServletRequest httpServletRequest);
+
+    /** Returns the same payment code each time. */
+    SePayQrVM createSePayPayment(SePayRequestVM request);
 
     PaymentConfirmation confirmPayment(Map<String, String> vnpParams);
 

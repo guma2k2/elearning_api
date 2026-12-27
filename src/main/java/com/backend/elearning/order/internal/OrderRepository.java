@@ -2,6 +2,7 @@ package com.backend.elearning.order.internal;
 
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
+import com.backend.elearning.order.model.OrderStatusVM;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +42,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     @Query("select o.student.id from Order o where o.id = :orderId")
     Optional<Long> findStudentId(@Param("orderId") UUID orderId);
+
+    @Query("""
+        select new com.backend.elearning.order.model.OrderStatusVM(o.status, o.failureCode)
+        from Order o
+        where o.id = :orderId and o.student.email = :email
+    """)
+    Optional<OrderStatusVM> findStatus(@Param("orderId") UUID orderId, @Param("email") String email);
 
     @Query("""
         update Order o

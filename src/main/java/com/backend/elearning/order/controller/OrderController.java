@@ -8,6 +8,7 @@ import com.backend.elearning.order.model.AdminOrderVM;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.model.OrderStatusPostVM;
+import com.backend.elearning.order.model.OrderStatusVM;
 import com.backend.elearning.order.model.OrderVM;
 import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.order.service.OrderService;
@@ -72,6 +73,11 @@ public class OrderController {
     public ResponseEntity<ApiResponse<List<OrderVM>>> findAllByUserId(@PathVariable("status") EOrderStatus status) {
         List<OrderVM> orders = orderService.findAllByUserIdAndStatus(status);
         return ResponseEntity.ok(ApiResponse.success(orders));
+    }
+
+    @GetMapping("/orders/{orderId}/status")
+    public ResponseEntity<ApiResponse<OrderStatusVM>> getOrderStatus(@PathVariable("orderId") UUID orderId) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.getOrderStatus(orderId)));
     }
 
     @GetMapping("/orders/beseller-courses")

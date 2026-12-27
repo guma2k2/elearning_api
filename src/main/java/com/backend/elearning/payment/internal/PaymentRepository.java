@@ -52,11 +52,16 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
         select p
         from Payment p
         where p.reviewReason is not null and p.reviewedAt is null and p.status <> 'COMPLETED'
-        order by p.resultAt, p.id
+        order by coalesce(
+            p.resultAt,
+            (select min(t.receivedAt) from PaymentTransaction t where t.payment = p and t.status = 'MISMATCHED')), p.id
     """)
     Page<Payment> findUnderReview(Pageable pageable);
 
     List<Payment> findByOrderId(UUID orderId);
+
+    @Query("select p.id from Payment p where p.paymentCode in :codes")
+    List<UUID> findIdsByPaymentCodes(@Param("codes") Collection<String> codes);
 
     Page<Payment> findByRefundAmountNotNullAndRefundedAtNullOrderByPayDateAscIdAsc(Pageable pageable);
 

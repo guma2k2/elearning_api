@@ -3,6 +3,7 @@ package com.backend.elearning.payment.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -43,6 +44,9 @@ class PaymentServiceTest {
     private PaymentRepository paymentRepository;
 
     @Mock
+    private PaymentTransactionRepository transactionRepository;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     @Mock
@@ -57,7 +61,16 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         paymentService = new PaymentServiceImpl(
-                vnPayConfig, paymentRepository, eventPublisher, new VietnamClock(), userService, studentService);
+                vnPayConfig,
+                mock(SePayConfig.class),
+                new PaymentCodes("EL"),
+                paymentRepository,
+                transactionRepository,
+                new PaymentOutcome(transactionRepository, eventPublisher),
+                eventPublisher,
+                new VietnamClock(),
+                userService,
+                studentService);
         payment = Payment.builder()
                 .id(UUID.randomUUID())
                 .orderId(ORDER_ID)

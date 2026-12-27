@@ -3,6 +3,7 @@ package com.backend.elearning.order.internal;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.common.util.Discounts;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseGetVM;
@@ -21,6 +22,7 @@ import com.backend.elearning.order.model.OrderDetailPostDto;
 import com.backend.elearning.order.model.OrderDetailVM;
 import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.model.OrderStatusPostVM;
+import com.backend.elearning.order.model.OrderStatusVM;
 import com.backend.elearning.order.model.OrderVM;
 import com.backend.elearning.order.service.OrderService;
 import com.backend.elearning.payment.service.PaymentService;
@@ -143,6 +145,14 @@ public class OrderServiceImpl implements OrderService {
         List<Order> orders = orderRepository.findAllByStudent(email);
         List<OrderVM> orderVMS = orders.stream().map(this::toVM).toList();
         return orderVMS;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OrderStatusVM getOrderStatus(UUID orderId) {
+        return orderRepository
+                .findStatus(orderId, SecurityUtils.currentUserEmail())
+                .orElseThrow(() -> new ApplicationException(ErrorCode.ORDER_NOT_FOUND, orderId));
     }
 
     @Override

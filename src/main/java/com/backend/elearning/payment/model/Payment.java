@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -16,7 +17,9 @@ import lombok.Setter;
 import org.hibernate.annotations.UuidGenerator;
 
 @Entity
-@Table(name = "payment")
+@Table(
+        name = "payment",
+        uniqueConstraints = @UniqueConstraint(name = "uk_payment_payment_code", columnNames = "payment_code"))
 @AllArgsConstructor
 @NoArgsConstructor
 @Setter
@@ -41,6 +44,15 @@ public class Payment {
 
     private Long studentId;
 
+    /** Null until it is paid, or when nothing had to be paid. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private EPaymentMethod method;
+
+    /** What the student writes in a bank transfer. Null until the first QR code. */
+    @Column(length = 20)
+    private String paymentCode;
+
     @Column(unique = true)
     private String txnRef;
 
@@ -55,7 +67,7 @@ public class Payment {
     /** When the first payment link was created. VNPay needs it to find the transaction. Null without a link. */
     private LocalDateTime linkCreatedAt;
 
-    /** When the outcome arrived, or when the system stopped asking VNPay for it. Null before that. */
+    /** When the outcome arrived from VNPay, or when the system stopped asking VNPay for it. Null before that. */
     private LocalDateTime resultAt;
 
     private LocalDateTime lastCheckAt;

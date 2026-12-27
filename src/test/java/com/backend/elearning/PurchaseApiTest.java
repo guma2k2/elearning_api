@@ -180,6 +180,7 @@ abstract class PurchaseApiTest extends CourseApiTest {
                 responseCode,
                 "vnp_TransactionStatus",
                 transactionStatus));
+        params.put("vnp_TransactionNo", payment.getTxnRef().substring(0, 15));
         params.put("vnp_SecureHash", VNPayUtils.hmacSHA512("test-secret", VNPayUtils.getPaymentURL(params, false)));
         MockHttpServletRequestBuilder request = get(url);
         params.forEach(request::param);
