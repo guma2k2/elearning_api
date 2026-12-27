@@ -40,4 +40,4 @@ Write idiomatic **Java 25** and **Spring Boot 4.0 / Spring Framework 7 / Spring 
 ## 5. Testing Standards
 - **Unit tests**: Use `@ExtendWith(MockitoExtension.class)`, AssertJ (`assertThat`, `assertThatThrownBy`), and `@Nested` / `@DisplayName` for clear grouping.
 - **Integration tests**: Use Testcontainers (`@SpringBootTest` + Docker) for repository/end-to-end verification.
-- **Architecture check**: Always run `ModulithStructureTest` (via `.\mvnw.cmd test`) after any cross-module or package change.
+- **Architecture check**: Always run `ModulithStructureTest` (via `.\mvnw.cmd test "-Dtest=ModulithStructureTest"`) after any cross-module or package change.
