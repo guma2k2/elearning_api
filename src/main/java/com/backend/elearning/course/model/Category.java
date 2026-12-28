@@ -53,4 +53,9 @@ public class Category extends AbstractAuditEntity {
     public Category(String name) {
         this.name = name;
     }
+
+    /** Everyone sees a visible category. Only admins see the others. */
+    public boolean isVisible() {
+        return publish && (parent == null || parent.isPublish());
+    }
 }

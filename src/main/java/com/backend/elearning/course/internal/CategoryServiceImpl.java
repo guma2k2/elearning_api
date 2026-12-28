@@ -40,8 +40,7 @@ public class CategoryServiceImpl implements CategoryService {
     public PageResponse<CategoryVM> getPageableCategories(int pageNum, int pageSize, String keyword) {
         log.info("received pageNum: {}, pageSize: {}, keyword: {}", pageNum, pageSize, keyword);
         List<CategoryVM> categoryGetVms = new ArrayList<>();
-        Sort sort = Sort.by(SORT_BY);
-        sort.descending();
+        Sort sort = Sort.by(Sort.Direction.DESC, SORT_BY, "id");
         Pageable pageable = PageRequest.of(pageNum, pageSize, sort);
         Page<Category> categoryPage = categoryRepository.findAllCustom(pageable, keyword);
         List<Category> categories = categoryPage.getContent();
@@ -86,9 +85,19 @@ public class CategoryServiceImpl implements CategoryService {
         log.info("received categoryId: {}", categoryId);
         Category category = categoryRepository
                 .findByIdWithParent(categoryId)
+                .filter(Category::isVisible)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
         CategoryVM categoryVM = CategoryVM.fromModel(category);
         return categoryVM;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CategoryVM getCategoryForAdmin(Integer categoryId) {
+        return categoryRepository
+                .findByIdWithParent(categoryId)
+                .map(CategoryVM::fromModel)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
     }
 
     @Override
@@ -200,9 +209,11 @@ public class CategoryServiceImpl implements CategoryService {
         log.info("received categoryName: {}", name);
         Category category = categoryRepository
                 .findByNameCustom(name)
+                .filter(Category::isVisible)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, name));
         ;
-        List<Category> childrenList = category.getChildrenList();
+        List<Category> childrenList =
+                category.getChildrenList().stream().filter(Category::isVisible).toList();
         if (childrenList.size() > 0) {
             List<CategoryGetVM> childVMs = childrenList.stream()
                     .map(cat -> CategoryGetVM.fromModel(cat, new ArrayList<>()))

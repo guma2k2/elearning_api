@@ -327,6 +327,7 @@ public class CategoryServiceTest {
         String categoryName = "TestCategory";
         Category category = new Category();
         category.setName(categoryName);
+        category.setPublish(true);
         category.setChildrenList(new ArrayList<>());
 
         when(categoryRepository.findByNameCustom(categoryName)).thenReturn(Optional.of(category));
@@ -345,9 +346,11 @@ public class CategoryServiceTest {
         // given
         String categoryName = "ParentCategory";
         Category childCategory = new Category();
+        childCategory.setPublish(true);
         childCategory.setName("ChildCategory");
         Category category = new Category();
         category.setName(categoryName);
+        category.setPublish(true);
         category.setChildrenList(List.of(childCategory));
 
         when(categoryRepository.findByNameCustom(categoryName)).thenReturn(Optional.of(category));

@@ -2,6 +2,7 @@ package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -10,6 +11,7 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
+import com.jayway.jsonpath.JsonPath;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -201,6 +203,113 @@ class CategoryManagementTest extends CourseApiTest {
                 () -> create(body("New " + suffix, deleted)));
 
         expectError(creation, "400", ErrorCode.CATEGORY_NOT_FOUND);
+    }
+
+    @Test
+    void hiddenCategoriesAreNotPublic() throws Exception {
+        Integer hiddenChild = save("Hidden child " + suffix, false, parent);
+        expectVisible(parent, "Parent " + suffix, "Child " + suffix);
+        expectVisible(child, "Child " + suffix);
+        expectHidden(hiddenChild, "Hidden child " + suffix);
+
+        publish(parent, false);
+        expectHidden(parent, "Parent " + suffix);
+        expectHidden(child, "Child " + suffix);
+        assertThat(CategoryManagementTest.<List<String>>read(parents(), "$.data[*].name"))
+                .doesNotContain("Parent " + suffix);
+        assertThat(row(child)).containsEntry("publish", true);
+
+        publish(parent, true);
+        expectVisible(parent, "Parent " + suffix, "Child " + suffix);
+        expectVisible(child, "Child " + suffix);
+    }
+
+    @Test
+    void adminsSeeHiddenCategories() throws Exception {
+        publish(parent, false);
+
+        for (Integer hidden : List.of(parent, child)) {
+            asAdmin(get(ADMIN_CATEGORY + "/{id}", hidden))
+                    .andExpect(jsonPath("$.data.id").value(hidden));
+        }
+        asAdmin(get(ADMIN_CATEGORY + "/{id}", parent))
+                .andExpect(jsonPath("$.data.is_publish").value(false))
+                .andExpect(jsonPath("$.data.parent_id").value(-1));
+        asAdmin(get(ADMIN_CATEGORY + "/paging").param("keyword", suffix))
+                .andExpect(jsonPath("$.data.total_elements").value(2));
+        expectError(asAdmin(get(ADMIN_CATEGORY + "/{id}", UNKNOWN_ID)), "400", ErrorCode.CATEGORY_NOT_FOUND);
+    }
+
+    @Test
+    void onlyAdminsMayUseTheAdminApi() throws Exception {
+        for (String role : List.of("INSTRUCTOR", "STUDENT")) {
+            expectError(
+                    mockMvc.perform(get(ADMIN_CATEGORY + "/{id}", parent).with(as(owner, role))),
+                    "403",
+                    ErrorCode.UNAUTHORIZED);
+        }
+        expectError(mockMvc.perform(get(ADMIN_CATEGORY + "/{id}", parent)), "401", ErrorCode.UNAUTHENTICATED);
+    }
+
+    @Test
+    void theCategoryUpdatedLastIsOnTop() throws Exception {
+        for (Integer updated : List.of(child, parent)) {
+            String name = (String) row(updated).get("name");
+            update(updated, body(name, (Integer) row(updated).get("parent_id")));
+            // Without a change, the time of the update stays the same.
+            jdbcTemplate.update("update category set updated_at = now() at time zone 'utc' where id = ?", updated);
+            asAdmin(get(ADMIN_CATEGORY + "/paging"))
+                    .andExpect(jsonPath("$.data.content[0].name").value(name));
+        }
+        jdbcTemplate.update("update category set updated_at = '2100-01-01' where id in (?, ?)", parent, child);
+        asAdmin(get(ADMIN_CATEGORY + "/paging").param("keyword", suffix))
+                .andExpect(jsonPath("$.data.content[0].id").value(child))
+                .andExpect(jsonPath("$.data.content[1].id").value(parent));
+        jdbcTemplate.update("update category set updated_at = created_at where id in (?, ?)", parent, child);
+    }
+
+    @Test
+    void pagesHaveFrom1To50Entries() throws Exception {
+        for (int pageSize : List.of(1, 50)) {
+            asAdmin(get(ADMIN_CATEGORY + "/paging").param("pageSize", String.valueOf(pageSize)))
+                    .andExpect(jsonPath("$.data.page_size").value(pageSize));
+        }
+        for (String page : List.of("pageSize=0", "pageSize=51", "pageNum=-1")) {
+            expectError(asAdmin(get(ADMIN_CATEGORY + "/paging?" + page)), "400", ErrorCode.BAD_REQUEST);
+        }
+    }
+
+    private void publish(Integer id, boolean published) throws Exception {
+        Map<String, Object> body = body((String) row(id).get("name"), (Integer) row(id).get("parent_id"));
+        body.put("is_publish", published);
+        update(id, body).andExpect(jsonPath("$.status").value("204"));
+    }
+
+    private void expectVisible(Integer id, String name, String... children) throws Exception {
+        mockMvc.perform(get("/api/v1/category/{id}", id))
+                .andExpect(jsonPath("$.data.name").value(name));
+        ResultActions byName = mockMvc.perform(get("/api/v1/category/name/{name}", name))
+                .andExpect(jsonPath("$.data.id").value(id));
+        assertThat(CategoryManagementTest.<List<String>>read(byName, "$.data.childrens[*].name"))
+                .containsExactly(children);
+        if (children.length > 0) {
+            assertThat(CategoryManagementTest.<List<String>>read(
+                            parents(), "$.data[?(@.id == " + id + ")].childrens[*].name"))
+                    .containsExactly(children);
+        }
+    }
+
+    private void expectHidden(Integer id, String name) throws Exception {
+        expectError(mockMvc.perform(get("/api/v1/category/{id}", id)), "400", ErrorCode.CATEGORY_NOT_FOUND);
+        expectError(mockMvc.perform(get("/api/v1/category/name/{name}", name)), "400", ErrorCode.CATEGORY_NOT_FOUND);
+    }
+
+    private ResultActions parents() throws Exception {
+        return mockMvc.perform(get("/api/v1/category/parents"));
+    }
+
+    private static <T> T read(ResultActions result, String path) throws Exception {
+        return JsonPath.read(result.andReturn().getResponse().getContentAsString(), path);
     }
 
     private void rename(Integer id, String name) {

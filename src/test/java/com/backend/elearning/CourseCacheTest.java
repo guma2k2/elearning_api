@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
 import java.util.List;
@@ -71,6 +73,35 @@ class CourseCacheTest extends CourseApiTest {
                 .andExpect(jsonPath("$.status").value("204"));
 
         expectListed(category, 0);
+        assertThat(cacheManager.clearedInTransaction).isNotEmpty().containsOnly(false);
+    }
+
+    @Test
+    void hiddenCategoryLeavesTheCachedCategoriesAfterTheCommit() throws Exception {
+        Category category = transaction.execute(_ -> {
+            Category saved = entityManager.find(Course.class, courseId).getCategory();
+            saved.setPublish(true);
+            return saved;
+        });
+        String path = "$.data[?(@.id == %d)]".formatted(category.getId());
+        mockMvc.perform(get("/api/v1/category/parents"))
+                .andExpect(jsonPath(path).isNotEmpty());
+        mockMvc.perform(get("/api/v1/category/name/{name}", category.getName()))
+                .andExpect(jsonPath("$.data.id").value(category.getId()));
+        cacheManager.clearedInTransaction.clear();
+
+        mockMvc.perform(put("/api/v1/admin/category/{id}", category.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"%s\", \"is_publish\": false}".formatted(category.getName()))
+                        .with(as("admin", "ADMIN")))
+                .andExpect(jsonPath("$.status").value("204"));
+
+        mockMvc.perform(get("/api/v1/category/parents"))
+                .andExpect(jsonPath(path).isEmpty());
+        expectError(
+                mockMvc.perform(get("/api/v1/category/name/{name}", category.getName())),
+                "400",
+                ErrorCode.CATEGORY_NOT_FOUND);
         assertThat(cacheManager.clearedInTransaction).isNotEmpty().containsOnly(false);
     }
 
