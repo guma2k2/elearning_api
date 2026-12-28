@@ -15,6 +15,7 @@ import com.backend.elearning.review.model.PublicReviewVM;
 import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewGetListVM;
 import com.backend.elearning.review.model.ReviewPostVM;
+import com.backend.elearning.review.model.ReviewPutVM;
 import com.backend.elearning.review.model.ReviewStatus;
 import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
@@ -23,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -46,6 +48,9 @@ public class ReviewServiceImpl implements ReviewService {
     private static final int twoStar = 2;
     private static final int oneStar = 1;
     private static final String sortField = "createdAt";
+    private static final String ID_FIELD = "id";
+    private static final Sort LAST_UPDATED_FIRST =
+            Sort.by("updatedAt", ID_FIELD).descending();
 
     public ReviewServiceImpl(
             ReviewRepository reviewRepository,
@@ -67,6 +72,9 @@ public class ReviewServiceImpl implements ReviewService {
         enrollmentLookup.requireEnrolled(course.getId());
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         Student student = studentService.findEntityByEmail(email).orElseThrow();
+        if (reviewRepository.existsByStudentIdAndCourseId(student.getId(), course.getId())) {
+            throw new ApplicationException(ErrorCode.REVIEW_ALREADY_EXISTS, course.getId());
+        }
         Review review = Review.builder()
                 .student(student)
                 .status(ReviewStatus.UNDER_REVIEW)
@@ -75,14 +83,19 @@ public class ReviewServiceImpl implements ReviewService {
                 .ratingStar(reviewPost.ratingStar())
                 .build();
 
-        Review savedReview = reviewRepository.save(review);
-        return ReviewVM.fromModel(savedReview);
+        try {
+            return ReviewVM.fromModel(reviewRepository.saveAndFlush(review));
+        } catch (DataIntegrityViolationException _) {
+            // Another request created a review after the check above.
+            throw new ApplicationException(ErrorCode.REVIEW_ALREADY_EXISTS, course.getId());
+        }
     }
 
     @Override
     public PageableDataReview<PublicReviewVM> getByMultiQuery(
             Long courseId, Integer pageNum, int pageSize, Integer ratingStar, String sortDir) {
-        Sort sort = Sort.by(sortField);
+        // Many reviews have the same time, so the id gives them a fixed order across pages.
+        Sort sort = Sort.by(sortField, ID_FIELD);
         sort = sortDir.equals("desc") ? sort.descending() : sort.ascending();
         Pageable pageable = PageRequest.of(pageNum, pageSize, sort);
 
@@ -131,14 +144,12 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional
-    public ReviewVM updateReview(ReviewPostVM reviewPostVM, Long reviewId) {
-        Review review = reviewRepository
-                .findById(reviewId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.REVIEW_NOT_FOUND, reviewId));
+    public ReviewVM updateReview(ReviewPutVM reviewPutVM, Long reviewId) {
+        Review review = findForUpdate(reviewId);
         SecurityUtils.requireCurrentUser(review.getStudent().getEmail());
         enrollmentLookup.requireEnrolled(review.getCourse().getId());
-        review.setRatingStar(reviewPostVM.ratingStar());
-        review.setContent(reviewPostVM.content());
+        review.setRatingStar(reviewPutVM.ratingStar());
+        review.setContent(reviewPutVM.content());
         review.setUpdatedAt(LocalDateTime.now());
         if (review.getStatus() == ReviewStatus.PUBLISHED) {
             review.setStatus(ReviewStatus.UNDER_REVIEW);
@@ -156,7 +167,7 @@ public class ReviewServiceImpl implements ReviewService {
     public PageResponse<ReviewGetListVM> getPageableReviews(
             int pageNum, int pageSize, String keyword, ReviewStatus status) {
         List<ReviewGetListVM> reviewVMS = new ArrayList<>();
-        Pageable pageable = PageRequest.of(pageNum, pageSize);
+        Pageable pageable = PageRequest.of(pageNum, pageSize, LAST_UPDATED_FIRST);
         Specification<Review> spec = Specification.unrestricted();
 
         if (keyword != null && !keyword.isEmpty()) {
@@ -178,9 +189,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional
     public void updateStatusReview(ReviewStatusPostVM statusPostVM, Long reviewId) {
-        Review review = reviewRepository
-                .findById(reviewId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.REVIEW_NOT_FOUND, reviewId));
+        Review review = findForUpdate(reviewId);
         boolean resubmittingOwnReview = statusPostVM.status() == ReviewStatus.UNDER_REVIEW
                 && review.getStudent().getEmail().equals(SecurityUtils.currentUserEmail());
         if (!SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name())) {
@@ -189,11 +198,20 @@ public class ReviewServiceImpl implements ReviewService {
             }
             enrollmentLookup.requireEnrolled(review.getCourse().getId());
         }
-        if (statusPostVM.status().equals(ReviewStatus.UNPUBLISHED) && statusPostVM.reason() != null) {
+        if (statusPostVM.status() == ReviewStatus.UNPUBLISHED) {
             review.setReasonRefused(statusPostVM.reason());
+        } else if (statusPostVM.status() == ReviewStatus.PUBLISHED) {
+            review.setReasonRefused(null);
         }
         review.setStatus(statusPostVM.status());
         reviewRepository.saveAndFlush(review);
+    }
+
+    /** Locked, so an edit and a change of the status cannot overwrite each other. */
+    private Review findForUpdate(Long reviewId) {
+        return reviewRepository
+                .findByIdForUpdate(reviewId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.REVIEW_NOT_FOUND, reviewId));
     }
 
     @Override

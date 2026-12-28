@@ -41,7 +41,7 @@ public interface LearningCourseRepository extends JpaRepository<LearningCourse, 
     boolean existsByStudentIdAndCourseId(Long studentId, Long courseId);
 
     @Query("""
-        select count(1)
+        select count(distinct lc.student.id)
         from LearningCourse lc
         join lc.course c
         join c.user u

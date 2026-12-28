@@ -4,9 +4,11 @@ import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.service.LectureService;
+import com.backend.elearning.media.model.VideoLinkVM;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -34,6 +36,11 @@ public class LectureController {
             @Valid @RequestBody LecturePostVM lecturePutVM, @PathVariable("id") Long lectureId) {
         LectureVm lectureVm = lectureService.update(lecturePutVM, lectureId);
         return ResponseEntity.ok(ApiResponse.success(lectureVm));
+    }
+
+    @GetMapping("/lectures/{id}/video")
+    public ResponseEntity<ApiResponse<VideoLinkVM>> createWatchLink(@PathVariable("id") Long lectureId) {
+        return ResponseEntity.ok(ApiResponse.success(lectureService.createWatchLink(lectureId)));
     }
 
     @DeleteMapping("/admin/lectures/{id}")

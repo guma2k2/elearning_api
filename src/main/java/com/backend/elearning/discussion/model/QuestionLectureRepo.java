@@ -1,7 +1,12 @@
 package com.backend.elearning.discussion.model;
 
-import java.util.List;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -9,34 +14,20 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface QuestionLectureRepo extends JpaRepository<QuestionLecture, Long> {
 
-    @Query("""
-        select ql
-        from QuestionLecture ql
-        join ql.lecture l
-        join ql.student s
-        join l.section se
-        where l.id = :lectureId and l.deletedAt is null
-    """)
-    List<QuestionLecture> getByLectureId(@Param("lectureId") Long lectureId);
+    @EntityGraph(attributePaths = {"student", "lecture"})
+    Page<QuestionLecture> findByLectureIdAndLectureDeletedAtIsNull(Long lectureId, Pageable pageable);
 
-    @Query("""
-        select ql
-        from QuestionLecture ql
-        join ql.lecture l
-        join ql.student s
-        join l.section se
-        join se.course c
-        where c.id = :courseId and l.deletedAt is null
-    """)
-    List<QuestionLecture> getByCourse(@Param("courseId") Long courseId);
+    @EntityGraph(attributePaths = {"student", "lecture"})
+    Page<QuestionLecture> findByLectureSectionIdAndLectureDeletedAtIsNull(Long sectionId, Pageable pageable);
 
-    @Query("""
-        select ql
-        from QuestionLecture ql
-        join ql.lecture l
-        join ql.student s
-        join l.section se
-        where se.id = :sectionId and l.deletedAt is null
-    """)
-    List<QuestionLecture> getBySection(@Param("sectionId") Long sectionId);
+    @EntityGraph(attributePaths = {"student", "lecture"})
+    Page<QuestionLecture> findByLectureSectionCourseIdAndLectureDeletedAtIsNull(Long courseId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"student", "lecture"})
+    Optional<QuestionLecture> findByIdAndLectureDeletedAtIsNull(Long id);
+
+    /** Keeps the question from being deleted while it gets an answer, and the other way around. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select q from QuestionLecture q where q.id = :id")
+    Optional<QuestionLecture> findByIdForUpdate(@Param("id") Long id);
 }

@@ -1,5 +1,6 @@
 package com.backend.elearning;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -20,15 +21,27 @@ import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.learning.model.LearningCourse;
+import com.backend.elearning.media.model.Video;
+import com.backend.elearning.order.model.EOrderStatus;
+import com.backend.elearning.order.model.Order;
+import com.backend.elearning.order.model.OrderDetail;
+import com.backend.elearning.review.model.Review;
+import com.backend.elearning.review.model.ReviewStatus;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,6 +51,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -57,10 +71,11 @@ import org.springframework.transaction.support.TransactionOperations;
         spring.mail.host=localhost
         spring.mail.username=test
         spring.mail.password=test
-        spring.cloudinary.name=test
-        spring.cloudinary.api.key=test
-        spring.cloudinary.api.secret=test
-        media.storage=cloudinary
+        media.s3.region=ap-southeast-1
+        media.s3.bucket=test-bucket
+        media.s3.public-base-url=https://cdn.example.com
+        media.cloudfront.key-pair-id=placeholder
+        media.cloudfront.private-key=placeholder
         oauth2.google.client-id=test
         oauth2.google.client-secret=test
         oauth2.github.client-id=test
@@ -78,6 +93,7 @@ import org.springframework.transaction.support.TransactionOperations;
         purchase-retry.interval=1h
         order-expiry.interval=1h
         payment-reconciliation.interval=1h
+        unused-video-removal.initial-delay=1h
         """)
 abstract class CourseApiTest {
 
@@ -103,6 +119,10 @@ abstract class CourseApiTest {
     protected Long sectionId;
     protected Long lectureId;
     protected Long quizId;
+
+    /** Uploaded by the owner of the course. */
+    protected UUID videoId;
+
     protected Long questionId;
 
     @BeforeEach
@@ -137,10 +157,12 @@ abstract class CourseApiTest {
                     .course(course)
                     .build();
             entityManager.persist(section);
+            Video video = video(instructor);
+            entityManager.persist(video);
             Lecture lecture = Lecture.builder()
                     .title("First lecture")
                     .number(1.1f)
-                    .videoId("secret-video")
+                    .video(video)
                     .lectureDetails("secret-details")
                     .duration(125)
                     .section(section)
@@ -174,6 +196,7 @@ abstract class CourseApiTest {
             sectionId = section.getId();
             lectureId = lecture.getId();
             quizId = quiz.getId();
+            videoId = video.getId();
             questionId = question.getId();
         });
     }
@@ -202,6 +225,51 @@ abstract class CourseApiTest {
                 .build());
     }
 
+    /** A student has one review per course, so tests with several reviews need several students. */
+    protected String newStudent() {
+        String email = "reviewer-" + UUID.randomUUID();
+        transaction.executeWithoutResult(_ -> entityManager.persist(student(email)));
+        return email;
+    }
+
+    protected Long saveReview(String email, Long course, int stars, ReviewStatus status) {
+        return transaction.execute(_ -> {
+            Review review = Review.builder()
+                    .student(findStudent(email))
+                    .course(entityManager.getReference(Course.class, course))
+                    .content("Before")
+                    .ratingStar(stars)
+                    .status(status)
+                    .build();
+            entityManager.persist(review);
+            return review.getId();
+        });
+    }
+
+    protected void sell(Long id, int times) {
+        saveOrderOf(id, times, EOrderStatus.SUCCESS, false);
+    }
+
+    /** An order that holds the course several times, to save time. */
+    protected void saveOrderOf(Long id, int times, EOrderStatus status, boolean alreadyOwned) {
+        transaction.executeWithoutResult(_ -> {
+            Order order = Order.builder()
+                    .student(findStudent(otherStudent))
+                    .status(status)
+                    .build();
+            entityManager.persist(order);
+            for (int i = 0; i < times; i++) {
+                entityManager.persist(OrderDetail.builder()
+                        .order(order)
+                        .course(entityManager.getReference(Course.class, id))
+                        .price(0L)
+                        .finalPrice(0L)
+                        .alreadyOwned(alreadyOwned)
+                        .build());
+            }
+        });
+    }
+
     /** Sends the request while the student's enrollment is written but not committed yet. */
     protected ResultActions sendDuringEnrollment(String email, Callable<ResultActions> request) throws Exception {
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -215,6 +283,57 @@ abstract class CourseApiTest {
                     })
                     .get();
         }
+    }
+
+    /** Makes the change in an open transaction, and checks that the request waits for it. */
+    protected ResultActions sendWhileLocked(Runnable change, Callable<ResultActions> request) throws Exception {
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            return transaction
+                    .execute(_ -> {
+                        change.run();
+                        entityManager.flush();
+                        Future<ResultActions> sent = executor.submit(request);
+                        assertThatThrownBy(() -> sent.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+                        return sent;
+                    })
+                    .get();
+        }
+    }
+
+    /** Returns the number of SQL queries of each request. */
+    protected List<Long> countStatements(List<MockHttpServletRequestBuilder> requests) throws Exception {
+        Statistics statistics = entityManager
+                .getEntityManagerFactory()
+                .unwrap(SessionFactory.class)
+                .getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            List<Long> counts = new ArrayList<>();
+            for (MockHttpServletRequestBuilder request : requests) {
+                statistics.clear();
+                mockMvc.perform(request).andExpect(jsonPath("$.status").value("200"));
+                counts.add(statistics.getPrepareStatementCount());
+            }
+            return counts;
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+    }
+
+    /** Saves an uploaded video that is in no lecture yet. */
+    protected UUID saveVideo(String uploader) {
+        return transaction.execute(_ -> {
+            Video video = video(findStaff(uploader));
+            entityManager.persist(video);
+            return video.getId();
+        });
+    }
+
+    protected User findStaff(String email) {
+        return entityManager
+                .createQuery("select u from User u where u.email = :email", User.class)
+                .setParameter("email", email)
+                .getSingleResult();
     }
 
     protected Student findStudent(String email) {
@@ -251,6 +370,22 @@ abstract class CourseApiTest {
                 .active(true)
                 .role(ERole.ROLE_INSTRUCTOR)
                 .build();
+    }
+
+    private static Video video(User uploader) {
+        return Video.builder()
+                .id(UUID.randomUUID())
+                .uploadedBy(uploader)
+                .fileName("lecture.mp4")
+                .contentType("video/mp4")
+                .sizeBytes(1000)
+                .uploadedAt(LocalDateTime.of(2026, 1, 1, 0, 0))
+                .build();
+    }
+
+    /** With the saved account, which videos need, because they belong to its id. */
+    protected RequestPostProcessor asStaff(String email) {
+        return user(findStaff(email));
     }
 
     protected static RequestPostProcessor as(String email, String role) {

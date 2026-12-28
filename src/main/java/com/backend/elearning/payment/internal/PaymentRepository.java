@@ -1,6 +1,5 @@
 package com.backend.elearning.payment.internal;
 
-import com.backend.elearning.payment.api.PaymentStatisticDto;
 import com.backend.elearning.payment.model.Payment;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
@@ -64,28 +63,4 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     List<UUID> findIdsByPaymentCodes(@Param("codes") Collection<String> codes);
 
     Page<Payment> findByRefundAmountNotNullAndRefundedAtNullOrderByPayDateAscIdAsc(Pageable pageable);
-
-    @Query("""
-        SELECT new com.backend.elearning.payment.api.PaymentStatisticDto(
-                      EXTRACT(MONTH FROM p.payDate),
-                      SUM(p.amount)
-                  )
-        FROM Payment p
-        WHERE
-            (EXTRACT(YEAR FROM p.payDate) = :year)
-        GROUP BY EXTRACT(MONTH FROM p.payDate)
-    """)
-    List<PaymentStatisticDto> findByYear(@Param("year") int year);
-
-    @Query("""
-        SELECT new com.backend.elearning.payment.api.PaymentStatisticDto(
-                      EXTRACT(DAY FROM p.payDate),
-                      SUM(p.amount)
-                  )
-        FROM Payment p
-        WHERE EXTRACT(MONTH FROM p.payDate) = :month
-            AND EXTRACT(YEAR FROM p.payDate) = :year
-        GROUP BY EXTRACT(DAY FROM p.payDate)
-    """)
-    List<PaymentStatisticDto> findByMonthAndYear(@Param("month") int month, @Param("year") int year);
 }

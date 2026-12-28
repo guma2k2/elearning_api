@@ -3,6 +3,8 @@ package com.backend.elearning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
@@ -17,16 +19,13 @@ import com.backend.elearning.course.model.Section;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.order.model.Cart;
-import com.backend.elearning.order.model.OrderDetail;
-import com.backend.elearning.review.model.Review;
+import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.review.model.ReviewStatus;
 import com.jayway.jsonpath.JsonPath;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -253,6 +252,22 @@ class CourseListTest extends CourseApiTest {
     }
 
     @Test
+    void onlySalesCountForTheBestSellers() throws Exception {
+        Long unpaid = saveCourse("Unpaid", _ -> {});
+        Long refunded = saveCourse("Refunded", _ -> {});
+        saveOrderOf(unpaid, 500, EOrderStatus.FAILURE, false);
+        saveOrderOf(unpaid, 500, EOrderStatus.PENDING, false);
+        saveOrderOf(refunded, 500, EOrderStatus.SUCCESS, true);
+        // Fewer than in the test of the order, which shares the database.
+        sell(courseId, 100);
+
+        mockMvc.perform(get(BEST_SELLERS))
+                .andExpect(jsonPath("$.data[*].id", hasItem(courseId.intValue())))
+                .andExpect(jsonPath("$.data[*].id", not(hasItem(unpaid.intValue()))))
+                .andExpect(jsonPath("$.data[*].id", not(hasItem(refunded.intValue()))));
+    }
+
+    @Test
     void bestSellersKeepTheirOrder() throws Exception {
         Long second = saveCourse("Second", _ -> {});
         Long first = saveCourse("First", _ -> {});
@@ -295,25 +310,6 @@ class CourseListTest extends CourseApiTest {
                 .andExpect(jsonPath(course + ".id").value(courseId.intValue()))
                 .andExpect(jsonPath(course + ".average_rating").value(average))
                 .andExpect(jsonPath(course + ".rating_count").value(count));
-    }
-
-    private List<Long> countStatements(List<MockHttpServletRequestBuilder> requests) throws Exception {
-        Statistics statistics = entityManager
-                .getEntityManagerFactory()
-                .unwrap(SessionFactory.class)
-                .getStatistics();
-        statistics.setStatisticsEnabled(true);
-        try {
-            List<Long> counts = new ArrayList<>();
-            for (MockHttpServletRequestBuilder request : requests) {
-                statistics.clear();
-                mockMvc.perform(request).andExpect(jsonPath("$.status").value("200"));
-                counts.add(statistics.getPrepareStatementCount());
-            }
-            return counts;
-        } finally {
-            statistics.setStatisticsEnabled(false);
-        }
     }
 
     private Long saveCourse(String title, Consumer<Course> change) {
@@ -398,12 +394,7 @@ class CourseListTest extends CourseApiTest {
     }
 
     private void saveReview(Long id, int stars, ReviewStatus status) {
-        transaction.executeWithoutResult(_ -> entityManager.persist(Review.builder()
-                .course(entityManager.getReference(Course.class, id))
-                .student(findStudent(otherStudent))
-                .ratingStar(stars)
-                .status(status)
-                .build()));
+        saveReview(newStudent(), id, stars, status);
     }
 
     private void addToCart(Long id) {
@@ -411,15 +402,5 @@ class CourseListTest extends CourseApiTest {
                 .course(entityManager.getReference(Course.class, id))
                 .student(findStudent(enrolledStudent))
                 .build()));
-    }
-
-    private void sell(Long id, int times) {
-        transaction.executeWithoutResult(_ -> {
-            for (int i = 0; i < times; i++) {
-                entityManager.persist(OrderDetail.builder()
-                        .course(entityManager.getReference(Course.class, id))
-                        .build());
-            }
-        });
     }
 }

@@ -2,17 +2,19 @@ package com.backend.elearning.order.internal;
 
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.course.service.CourseService;
-import com.backend.elearning.order.api.OrderCourseStatisticDto;
-import com.backend.elearning.order.api.OrderStatisticDto;
+import com.backend.elearning.order.api.CourseRevenueDto;
+import com.backend.elearning.order.api.DailyRevenueDto;
 import com.backend.elearning.order.service.OrderDetailService;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class OrderDetailServiceImpl implements OrderDetailService {
@@ -39,23 +41,23 @@ public class OrderDetailServiceImpl implements OrderDetailService {
     }
 
     @Override
-    public long countByInstructor(String email) {
-        return orderDetailRepository.countByInstructor(email);
+    @Transactional(readOnly = true)
+    public long countOrdersWithSales(@Nullable String instructorEmail) {
+        return orderDetailRepository.countOrdersWithSales(instructorEmail);
     }
 
     @Override
-    public List<OrderStatisticDto> findStatisticByYearAndEmail(int year, String email) {
-        return orderDetailRepository.findByYearAndEmail(year, email);
+    @Transactional(readOnly = true)
+    public List<DailyRevenueDto> findDailyRevenue(
+            LocalDateTime start, LocalDateTime end, @Nullable String instructorEmail) {
+        return orderDetailRepository.findDailyRevenue(start, end, instructorEmail);
     }
 
     @Override
-    public List<OrderStatisticDto> findStatisticByMonthAndYearAndEmail(int month, int year, String email) {
-        return orderDetailRepository.findByMonthAndYearAndEmail(month, year, email);
-    }
-
-    @Override
-    public List<OrderCourseStatisticDto> getStatisticByTime(LocalDateTime from, LocalDateTime to, String email) {
-        return orderDetailRepository.getStatisticByTime(from, to, email);
+    @Transactional(readOnly = true)
+    public List<CourseRevenueDto> findCourseRevenue(
+            LocalDateTime start, LocalDateTime end, @Nullable String instructorEmail) {
+        return orderDetailRepository.findCourseRevenue(start, end, instructorEmail);
     }
 
     @Override

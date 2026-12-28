@@ -17,14 +17,13 @@ import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
 import com.backend.elearning.course.service.SectionService;
+import com.backend.elearning.discussion.model.AnswerPutVM;
 import com.backend.elearning.discussion.model.QuestionLecture;
-import com.backend.elearning.discussion.model.QuestionLecturePostVM;
+import com.backend.elearning.discussion.model.QuestionLecturePutVM;
 import com.backend.elearning.discussion.model.QuestionLectureRepo;
 import com.backend.elearning.discussion.model.StudentAnswer;
-import com.backend.elearning.discussion.model.StudentAnswerPostVM;
 import com.backend.elearning.discussion.model.StudentAnswerRepo;
 import com.backend.elearning.discussion.model.UserAnswer;
-import com.backend.elearning.discussion.model.UserAnswerPostVM;
 import com.backend.elearning.discussion.model.UserAnswerRepo;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
@@ -106,30 +105,30 @@ class DiscussionOwnershipTest {
 
         @Test
         void update_shouldChangeOwnQuestionLecture() {
-            when(repo.findById(1L)).thenReturn(Optional.of(entity));
+            when(repo.findByIdForUpdate(1L)).thenReturn(Optional.of(entity));
             when(repo.saveAndFlush(entity)).thenReturn(entity);
             authenticateAs(OWNER, ERole.ROLE_STUDENT);
 
-            service.update(new QuestionLecturePostVM("changed", "", 1L), 1L);
+            service.update(new QuestionLecturePutVM("changed", ""), 1L);
 
             assertThat(entity.getTitle()).isEqualTo("changed");
         }
 
         @Test
         void update_shouldRejectEveryoneElse() {
-            when(repo.findById(1L)).thenReturn(Optional.of(entity));
+            when(repo.findByIdForUpdate(1L)).thenReturn(Optional.of(entity));
 
             authenticateAs(OTHER, ERole.ROLE_STUDENT);
-            assertUnauthorized(() -> service.update(new QuestionLecturePostVM("changed", "", 1L), 1L));
+            assertUnauthorized(() -> service.update(new QuestionLecturePutVM("changed", ""), 1L));
             authenticateAs(OTHER, ERole.ROLE_ADMIN);
-            assertUnauthorized(() -> service.update(new QuestionLecturePostVM("changed", "", 1L), 1L));
+            assertUnauthorized(() -> service.update(new QuestionLecturePutVM("changed", ""), 1L));
 
             assertThat(entity.getTitle()).isEqualTo("original");
         }
 
         @Test
         void delete_shouldRejectAnotherNonAdmin() {
-            when(repo.findById(1L)).thenReturn(Optional.of(entity));
+            when(repo.findByIdForUpdate(1L)).thenReturn(Optional.of(entity));
             authenticateAs(OTHER, ERole.ROLE_STUDENT);
 
             assertUnauthorized(() -> service.delete(1L));
@@ -140,7 +139,7 @@ class DiscussionOwnershipTest {
 
         @Test
         void delete_shouldAllowOwnerAndAdmin() {
-            when(repo.findById(1L)).thenReturn(Optional.of(entity));
+            when(repo.findByIdForUpdate(1L)).thenReturn(Optional.of(entity));
 
             authenticateAs(OWNER, ERole.ROLE_STUDENT);
             service.delete(1L);
@@ -182,7 +181,7 @@ class DiscussionOwnershipTest {
             when(repo.saveAndFlush(entity)).thenReturn(entity);
             authenticateAs(OWNER, ERole.ROLE_STUDENT);
 
-            service.update(new StudentAnswerPostVM(1L, "changed", 1L), 1L);
+            service.update(new AnswerPutVM("changed"), 1L);
 
             assertThat(entity.getContent()).isEqualTo("changed");
         }
@@ -192,9 +191,9 @@ class DiscussionOwnershipTest {
             when(repo.findById(1L)).thenReturn(Optional.of(entity));
 
             authenticateAs(OTHER, ERole.ROLE_STUDENT);
-            assertUnauthorized(() -> service.update(new StudentAnswerPostVM(1L, "changed", 1L), 1L));
+            assertUnauthorized(() -> service.update(new AnswerPutVM("changed"), 1L));
             authenticateAs(OTHER, ERole.ROLE_ADMIN);
-            assertUnauthorized(() -> service.update(new StudentAnswerPostVM(1L, "changed", 1L), 1L));
+            assertUnauthorized(() -> service.update(new AnswerPutVM("changed"), 1L));
 
             assertThat(entity.getContent()).isEqualTo("original");
         }
@@ -251,7 +250,7 @@ class DiscussionOwnershipTest {
             when(repo.saveAndFlush(entity)).thenReturn(entity);
             authenticateAs(OWNER, ERole.ROLE_INSTRUCTOR);
 
-            service.update(new UserAnswerPostVM(1L, "changed", 1L), 1L);
+            service.update(new AnswerPutVM("changed"), 1L);
 
             assertThat(entity.getContent()).isEqualTo("changed");
         }
@@ -261,9 +260,9 @@ class DiscussionOwnershipTest {
             when(repo.findById(1L)).thenReturn(Optional.of(entity));
 
             authenticateAs(OTHER, ERole.ROLE_INSTRUCTOR);
-            assertUnauthorized(() -> service.update(new UserAnswerPostVM(1L, "changed", 1L), 1L));
+            assertUnauthorized(() -> service.update(new AnswerPutVM("changed"), 1L));
             authenticateAs(OTHER, ERole.ROLE_ADMIN);
-            assertUnauthorized(() -> service.update(new UserAnswerPostVM(1L, "changed", 1L), 1L));
+            assertUnauthorized(() -> service.update(new AnswerPutVM("changed"), 1L));
 
             assertThat(entity.getContent()).isEqualTo("original");
         }

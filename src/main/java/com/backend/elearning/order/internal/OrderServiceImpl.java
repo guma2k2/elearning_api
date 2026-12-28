@@ -210,11 +210,6 @@ public class OrderServiceImpl implements OrderService {
         return new PageResponse<>(pageNum, pageSize, orderPage.getTotalPages(), orderPage.getTotalElements(), orderVMS);
     }
 
-    @Override
-    public long findTotalOrders() {
-        return orderRepository.findTotalOrders();
-    }
-
     private OrderVM toVM(Order order) {
         List<OrderDetail> orderDetails = orderDetailRepository.findByOrderId(order.getId());
         List<OrderDetailVM> orderDetailVMS = orderDetails.stream()

@@ -1,6 +1,5 @@
 package com.backend.elearning.media.internal;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,8 +9,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 /** Credentials come from the AWS default chain: a local profile, or an IAM role on a server. */
 @Configuration
-@EnableConfigurationProperties(S3Properties.class)
-@ConditionalOnProperty(name = MediaConstant.STORAGE_PROPERTY, havingValue = MediaConstant.S3.STORAGE)
+@EnableConfigurationProperties({S3Properties.class, CloudFrontProperties.class, VideoProperties.class})
 public class S3Config {
 
     @Bean

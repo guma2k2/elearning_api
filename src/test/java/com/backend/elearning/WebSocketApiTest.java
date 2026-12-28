@@ -173,13 +173,6 @@ abstract class WebSocketApiTest extends CourseApiTest {
         transaction.executeWithoutResult(_ -> findStaff(email).setRole(ERole.ROLE_ADMIN));
     }
 
-    protected User findStaff(String email) {
-        return entityManager
-                .createQuery("select u from User u where u.email = :email", User.class)
-                .setParameter("email", email)
-                .getSingleResult();
-    }
-
     protected static String topic(Long questionId) {
         return "/topic/questions/" + questionId;
     }

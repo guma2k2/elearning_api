@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.learning.model.Note;
@@ -46,10 +45,11 @@ class NoteAndReviewChangeTest extends CourseApiTest {
                 .andExpect(jsonPath("$.data.content").value("Changed"));
         send(put(REVIEW_STATUS, reviewId), statusBody(ReviewStatus.UNDER_REVIEW), student)
                 .andExpect(jsonPath("$.status").value("204"));
-        send(post(REVIEWS), reviewBody(courseId), student)
-                .andExpect(jsonPath("$.data.status").value("UNDER_REVIEW"));
+        assertThat(reviews(enrolledStudent)).containsExactly("Changed 1 UNDER_REVIEW");
 
-        assertThat(reviews(enrolledStudent)).containsExactly("Changed 1 UNDER_REVIEW", "Changed 1 UNDER_REVIEW");
+        transaction.executeWithoutResult(_ -> enroll(otherStudent));
+        send(post(REVIEWS), reviewBody(courseId), as(otherStudent, "STUDENT"))
+                .andExpect(jsonPath("$.data.status").value("UNDER_REVIEW"));
     }
 
     @Test
@@ -224,15 +224,16 @@ class NoteAndReviewChangeTest extends CourseApiTest {
     }
 
     @Test
-    void myCoursesShowsTheNewestOwnReview_evenBeforeItIsApproved() throws Exception {
-        approve(saveReview(enrolledStudent));
-        Long newest = saveReview(enrolledStudent);
-        send(put(REVIEW_STATUS, newest), """
+    void myCoursesShowsTheOwnReview_evenWhenItIsRefused() throws Exception {
+        Long reviewId = saveReview(enrolledStudent);
+        approve(reviewId);
+        saveReview(otherStudent, courseId, 4, ReviewStatus.PUBLISHED);
+        send(put(REVIEW_STATUS, reviewId), """
                 {"status": "UNPUBLISHED", "reason": "Rude"}""", as("admin", "ADMIN"));
 
         mockMvc.perform(get("/api/v1/learning-course/student").with(as(enrolledStudent, "STUDENT")))
                 .andExpect(jsonPath("$.status").value("200"))
-                .andExpect(jsonPath("$.data[0].review.id").value(newest.intValue()))
+                .andExpect(jsonPath("$.data[0].review.id").value(reviewId.intValue()))
                 .andExpect(jsonPath("$.data[0].review.status").value("UNPUBLISHED"))
                 .andExpect(jsonPath("$.data[0].review.reason").value("Rude"))
                 .andExpect(jsonPath("$.data[0].course.rating_count").value(1));
@@ -290,7 +291,7 @@ class NoteAndReviewChangeTest extends CourseApiTest {
 
     private static String statusBody(ReviewStatus status) {
         return """
-                {"status": "%s"}""".formatted(status);
+                {"status": "%s", "reason": "Rude"}""".formatted(status);
     }
 
     private Long saveNote(String student) {
@@ -306,17 +307,7 @@ class NoteAndReviewChangeTest extends CourseApiTest {
     }
 
     private Long saveReview(String student) {
-        return transaction.execute(_ -> {
-            Review review = Review.builder()
-                    .student(findStudent(student))
-                    .course(entityManager.getReference(Course.class, courseId))
-                    .content("Before")
-                    .ratingStar(5)
-                    .status(ReviewStatus.UNPUBLISHED)
-                    .build();
-            entityManager.persist(review);
-            return review.getId();
-        });
+        return saveReview(student, courseId, 5, ReviewStatus.UNPUBLISHED);
     }
 
     private String noteContent(Long noteId) {

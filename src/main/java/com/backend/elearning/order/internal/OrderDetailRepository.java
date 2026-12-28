@@ -1,12 +1,13 @@
 package com.backend.elearning.order.internal;
 
-import com.backend.elearning.order.api.OrderCourseStatisticDto;
-import com.backend.elearning.order.api.OrderStatisticDto;
+import com.backend.elearning.order.api.CourseRevenueDto;
+import com.backend.elearning.order.api.DailyRevenueDto;
 import com.backend.elearning.order.model.OrderDetail;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,20 +20,24 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
 
     boolean existsByCourseId(Long courseId);
 
+    /** Counts each order once. Without an email, the courses of everyone count. */
     @Query("""
-        select count(1)
-        from OrderDetail  od
+        select count(distinct o.id)
+        from OrderDetail od
+        join od.order o
         join od.course c
-        join c.user
-        where c.user.email = :email
+        left join c.user u
+        where o.status = 'SUCCESS' and od.alreadyOwned = false
+            and (:email is null or u.email = :email)
     """)
-    long countByInstructor(@Param("email") String email);
+    long countOrdersWithSales(@Param("email") @Nullable String email);
 
     @Query("""
             select c.id
             from OrderDetail od
+            join od.order o
             join od.course c
-            WHERE c.status = 'PUBLISHED'
+            WHERE c.status = 'PUBLISHED' and o.status = 'SUCCESS' and od.alreadyOwned = false
             GROUP BY c.id
             ORDER BY COUNT(c.id) DESC
         """)
@@ -56,54 +61,41 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
     List<OrderDetail> findByStudentIdAndCourseIds(
             @Param("studentId") Long studentId, @Param("courseIds") Collection<Long> courseIds);
 
+    /** Days without sales are left out. Without an email, the courses of everyone count. */
     @Query("""
-        SELECT new com.backend.elearning.order.api.OrderStatisticDto(
-                      EXTRACT(MONTH FROM o.createdAt),
-                      SUM(od.finalPrice)
-                  )
-        FROM OrderDetail od
-        join od.order o
-        join od.course c
-        join c.user u
-        WHERE
-            (EXTRACT(YEAR FROM o.createdAt) = :year)
-            AND u.email = :email
-            and o.status = 'SUCCESS'
-        GROUP BY EXTRACT(MONTH FROM o.createdAt)
-    """)
-    List<OrderStatisticDto> findByYearAndEmail(@Param("year") int year, @Param("email") String email);
-
-    @Query("""
-        SELECT new com.backend.elearning.order.api.OrderStatisticDto(
-                      EXTRACT(DAY FROM o.createdAt),
-                      SUM(od.finalPrice)
-                  )
-        FROM OrderDetail od
-        join od.order o
-        join od.course c
-        join c.user u
-        WHERE EXTRACT(MONTH FROM o.createdAt) = :month
-            AND EXTRACT(YEAR FROM o.createdAt) = :year
-            AND u.email = :email
-            and o.status = 'SUCCESS'
-        GROUP BY EXTRACT(DAY FROM o.createdAt)
-    """)
-    List<OrderStatisticDto> findByMonthAndYearAndEmail(
-            @Param("month") int month, @Param("year") int year, @Param("email") String email);
-
-    @Query("""
-        select new com.backend.elearning.order.api.OrderCourseStatisticDto(od.course.title, count(*), sum(od.finalPrice))
+        select new com.backend.elearning.order.api.DailyRevenueDto(
+            cast(o.completedAt as LocalDate), sum(od.finalPrice))
         from OrderDetail od
         join od.order o
         join od.course c
-        join c.user s
-        where (:email is null or s.email = :email)
-            and o.createdAt between :from and :to
-            and o.status = 'SUCCESS'
-        group by c.title
+        left join c.user u
+        where o.status = 'SUCCESS' and od.alreadyOwned = false
+            and o.completedAt >= :start and o.completedAt < :end
+            and (:email is null or u.email = :email)
+        group by cast(o.completedAt as LocalDate)
     """)
-    List<OrderCourseStatisticDto> getStatisticByTime(
-            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("email") String email);
+    List<DailyRevenueDto> findDailyRevenue(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("email") @Nullable String email);
+
+    /** Highest revenue first. Without an email, the courses of everyone count. */
+    @Query("""
+        select new com.backend.elearning.order.api.CourseRevenueDto(c.id, c.title, count(od), sum(od.finalPrice))
+        from OrderDetail od
+        join od.order o
+        join od.course c
+        left join c.user u
+        where o.status = 'SUCCESS' and od.alreadyOwned = false
+            and o.completedAt >= :start and o.completedAt < :end
+            and (:email is null or u.email = :email)
+        group by c.id, c.title
+        order by sum(od.finalPrice) desc, c.id
+    """)
+    List<CourseRevenueDto> findCourseRevenue(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("email") @Nullable String email);
 
     @Query("""
         select c

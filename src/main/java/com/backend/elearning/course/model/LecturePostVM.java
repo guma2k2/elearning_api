@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.UUID;
 
 public record LecturePostVM(
         Long id,
@@ -21,14 +22,13 @@ public record LecturePostVM(
         @Min(value = 0, message = "duration must be at least 0")
         int duration,
 
-        @Size(max = 255, message = "video must have at most 255 characters")
-        String video,
+        UUID video,
 
         @NotNull(message = "section_id must not be null") Long sectionId) {
 
     /** Students could finish a video without a duration themselves. */
     @AssertTrue(message = "duration must be at least 1 for a lecture with a video")
     public boolean isVideoDurationGiven() {
-        return video == null || video.isBlank() || duration > 0;
+        return video == null || duration > 0;
     }
 }

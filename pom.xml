@@ -15,7 +15,6 @@
 	<description>Demo project for Spring Boot</description>
     <properties>
         <java.version>25</java.version>
-        <cloudinary.version>1.35.0</cloudinary.version>
         <awssdk.version>2.61.6</awssdk.version>
         <bucket4j.version>8.23.0</bucket4j.version>
         <jjwt.version>0.12.6</jjwt.version>
@@ -131,13 +130,12 @@
 			<optional>true</optional>
 		</dependency>
 		<dependency>
-			<groupId>com.cloudinary</groupId>
-			<artifactId>cloudinary-http44</artifactId>
-			<version>${cloudinary.version}</version>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>software.amazon.awssdk</groupId>
-			<artifactId>s3</artifactId>
+			<artifactId>cloudfront</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>

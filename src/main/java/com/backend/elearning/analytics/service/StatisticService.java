@@ -1,29 +1,31 @@
 package com.backend.elearning.analytics.service;
 
 import com.backend.elearning.analytics.model.Dashboard;
-import com.backend.elearning.analytics.model.Statistic;
 import com.backend.elearning.analytics.model.StatisticCourse;
 import com.backend.elearning.analytics.model.StatisticTime;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.common.util.DateTimeUtils;
+import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.identity.model.ERole;
-import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.service.StudentService;
-import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.learning.service.LearningCourseService;
+import com.backend.elearning.order.api.DailyRevenueDto;
 import com.backend.elearning.order.service.OrderDetailService;
-import com.backend.elearning.order.service.OrderService;
-import com.backend.elearning.payment.service.PaymentService;
 import com.backend.elearning.review.service.ReviewService;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.YearMonth;
-import java.util.ArrayList;
+import java.time.Month;
 import java.util.List;
-import lombok.extern.slf4j.Slf4j;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Font;
@@ -31,168 +33,90 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@Slf4j
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class StatisticService {
 
-    private final PaymentService paymentService;
-
     private static final String MONTH_PATTERN = "Th %d";
-
     private static final String DAY_PATTERN = "Day %d";
 
-    private final OrderService orderService;
-    private final ReviewService reviewService;
-    private final CourseService courseService;
-    private final StudentService studentService;
-    private final OrderDetailService orderDetailService;
-    private final LearningCourseService learningCourseService;
-    private final UserService userService;
+    ReviewService reviewService;
+    CourseService courseService;
+    StudentService studentService;
+    OrderDetailService orderDetailService;
+    LearningCourseService learningCourseService;
 
-    public StatisticService(
-            PaymentService paymentService,
-            OrderService orderService,
-            ReviewService reviewService,
-            CourseService courseService,
-            StudentService studentService,
-            OrderDetailService orderDetailService,
-            LearningCourseService learningCourseService,
-            UserService userService) {
-        this.paymentService = paymentService;
-        this.orderService = orderService;
-        this.reviewService = reviewService;
-        this.courseService = courseService;
-        this.studentService = studentService;
-        this.orderDetailService = orderDetailService;
-        this.learningCourseService = learningCourseService;
-        this.userService = userService;
+    @Transactional(readOnly = true)
+    public Dashboard getDashboard() {
+        String instructorEmail = currentInstructorEmail();
+        long totalStudents = instructorEmail == null
+                ? studentService.findTotalStudents()
+                : learningCourseService.countStudentByInstructorEmail(instructorEmail);
+        return new Dashboard(
+                orderDetailService.countOrdersWithSales(instructorEmail),
+                reviewService.findTotalReviews(instructorEmail),
+                courseService.findTotalCourses(instructorEmail),
+                totalStudents);
     }
 
-    public List<StatisticCourse> getByTime(String from, String to) {
-        LocalDateTime fromTime = DateTimeUtils.convertStringToLocalDateTime(from, DateTimeUtils.NORMAL_TYPE);
-        LocalDateTime toTime = DateTimeUtils.convertStringToLocalDateTime(to, DateTimeUtils.NORMAL_TYPE);
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userService.findEntityByEmail(email).orElseThrow();
-        if (user.getRole().equals(ERole.ROLE_ADMIN)) {
-            return orderDetailService.getStatisticByTime(fromTime, toTime, null).stream()
-                    .map(dto -> new StatisticCourse(dto.course(), dto.quantity(), dto.price()))
-                    .toList();
+    /** Returns every month of the year or, with a month, every day of it. */
+    @Transactional(readOnly = true)
+    public List<StatisticTime> getByTime(int year, @Nullable Integer month) {
+        if (month == null) {
+            LocalDate start = LocalDate.of(year, Month.JANUARY, 1);
+            return getRevenue(
+                    start, start.plusYears(1), LocalDate::getMonthValue, Month.values().length, MONTH_PATTERN);
         }
-        return orderDetailService.getStatisticByTime(fromTime, toTime, email).stream()
-                .map(dto -> new StatisticCourse(dto.course(), dto.quantity(), dto.price()))
+        if (month < 1 || month > Month.values().length) {
+            throw new ApplicationException(ErrorCode.INVALID_MONTH);
+        }
+        LocalDate start = LocalDate.of(year, month, 1);
+        return getRevenue(start, start.plusMonths(1), LocalDate::getDayOfMonth, start.lengthOfMonth(), DAY_PATTERN);
+    }
+
+    private List<StatisticTime> getRevenue(
+            LocalDate start, LocalDate end, Function<LocalDate, Integer> periodOf, int periods, String namePattern) {
+        Map<Integer, Long> totals =
+                orderDetailService
+                        .findDailyRevenue(start.atStartOfDay(), end.atStartOfDay(), currentInstructorEmail())
+                        .stream()
+                        .collect(Collectors.groupingBy(
+                                day -> periodOf.apply(day.date()), Collectors.summingLong(DailyRevenueDto::total)));
+        return IntStream.rangeClosed(1, periods)
+                .mapToObj(period -> new StatisticTime(namePattern.formatted(period), totals.getOrDefault(period, 0L)))
                 .toList();
     }
 
-    public Dashboard getDashboard() {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userService.findEntityByEmail(email).orElseThrow();
-
-        if (user.getRole().equals(ERole.ROLE_ADMIN)) {
-            long totalReviews = reviewService.findTotalReviews(null);
-            long totalCourses = courseService.findTotalCourses(null);
-            long totalOrders = orderService.findTotalOrders();
-            long totalStudents = studentService.findTotalStudents();
-            return new Dashboard(totalOrders, totalReviews, totalCourses, totalStudents);
+    @Transactional(readOnly = true)
+    public List<StatisticCourse> getByCourse(LocalDateTime from, LocalDateTime to) {
+        if (from.isAfter(to)) {
+            throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
-        Long totalReviews = reviewService.findTotalReviews(email);
-        Long totalCourses = courseService.findTotalCourses(email);
-        Long totalOrders = orderDetailService.countByInstructor(email);
-        Long totalStudents = learningCourseService.countStudentByInstructorEmail(email);
-        return new Dashboard(totalOrders, totalReviews, totalCourses, totalStudents);
+        // The whole last second counts, because the time of an order has microseconds.
+        return orderDetailService.findCourseRevenue(from, to.plusSeconds(1), currentInstructorEmail()).stream()
+                .map(dto -> new StatisticCourse(dto.courseId(), dto.course(), dto.quantity(), dto.price()))
+                .toList();
     }
 
-    public List<StatisticTime> findByYear(int year) {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userService.findEntityByEmail(email).orElseThrow();
-
-        if (user.getRole().equals(ERole.ROLE_ADMIN)) {
-            email = null;
-        }
-        int numberMonthOfYear = 12;
-        List<StatisticTime> statisticTimes = new ArrayList<>();
-        List<Statistic> statistics = email != null
-                ? orderDetailService.findStatisticByYearAndEmail(year, email).stream()
-                        .map(dto -> new Statistic(dto.time(), dto.total()))
-                        .toList()
-                : paymentService.findStatisticByYear(year).stream()
-                        .map(dto -> new Statistic(dto.time(), dto.total()))
-                        .toList();
-        for (Statistic statistic : statistics) {
-            String name = String.format(MONTH_PATTERN, statistic.getTime());
-            Long total = statistic.getTotal() / 100;
-            StatisticTime statisticTime = new StatisticTime(name, total);
-            statisticTimes.add(statisticTime);
-        }
-        for (int month = 1; month <= numberMonthOfYear; month++) {
-            String name = String.format(MONTH_PATTERN, month);
-            StatisticTime statisticTime = new StatisticTime(name);
-            if (!statisticTimes.contains(statisticTime)) {
-                statisticTimes.add(new StatisticTime(name, 0L));
-            }
-        }
-        statisticTimes.sort((o1, o2) -> {
-            int number1 = extractNumber(o1.getName());
-            int number2 = extractNumber(o2.getName());
-            return Integer.compare(number1, number2);
-        });
-        return statisticTimes;
+    public byte[] exportByTime(int year, @Nullable Integer month) {
+        return toExcelByTime(getByTime(year, month));
     }
 
-    public List<StatisticTime> findByMonth(int month, int year) {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userService.findEntityByEmail(email).orElseThrow();
-
-        if (user.getRole().equals(ERole.ROLE_ADMIN)) {
-            email = null;
-        }
-        int numberOfDayInMonth = getNumberOfDaysInMonth(year, month);
-        log.info(numberOfDayInMonth + "");
-        List<StatisticTime> statisticTimes = new ArrayList<>();
-        List<Statistic> statistics = email != null
-                ? orderDetailService.findStatisticByMonthAndYearAndEmail(month, year, email).stream()
-                        .map(dto -> new Statistic(dto.time(), dto.total()))
-                        .toList()
-                : paymentService.findStatisticByMonthAndYear(month, year).stream()
-                        .map(dto -> new Statistic(dto.time(), dto.total()))
-                        .toList();
-        for (Statistic statistic : statistics) {
-            String name = String.format(DAY_PATTERN, statistic.getTime());
-            Long total = statistic.getTotal() / 100;
-            StatisticTime statisticTime = new StatisticTime(name, total);
-            statisticTimes.add(statisticTime);
-        }
-        for (int day = 1; day <= numberOfDayInMonth; day++) {
-            String name = String.format(DAY_PATTERN, day);
-            StatisticTime statisticTime = new StatisticTime(name);
-            if (!statisticTimes.contains(statisticTime)) {
-                statisticTimes.add(new StatisticTime(name, 0L));
-            }
-        }
-        statisticTimes.sort((o1, o2) -> {
-            int number1 = extractNumber(o1.getName());
-            int number2 = extractNumber(o2.getName());
-            return Integer.compare(number1, number2);
-        });
-        return statisticTimes;
+    public byte[] exportByCourse(LocalDateTime from, LocalDateTime to) {
+        return toExcelByCourse(getByCourse(from, to));
     }
 
-    public int getNumberOfDaysInMonth(int year, int month) {
-        if (month < 1 || month > 12) {
-            throw new ApplicationException(ErrorCode.INVALID_MONTH);
-        }
-        YearMonth yearMonth = YearMonth.of(year, month);
-        return yearMonth.lengthOfMonth();
+    /** Null for an admin, who sees the courses of everyone. */
+    private static @Nullable String currentInstructorEmail() {
+        return SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name()) ? null : SecurityUtils.currentUserEmail();
     }
 
-    private int extractNumber(String name) {
-        String numberString = name.replaceAll("\\D+", ""); // Remove all non-digit characters
-        return Integer.parseInt(numberString); // Convert the remaining string to an integer
-    }
-
-    public byte[] export(List<StatisticTime> datas) {
+    private static byte[] toExcelByTime(List<StatisticTime> datas) {
 
         Workbook workbook = new XSSFWorkbook();
         Sheet sheet = workbook.createSheet("Statistics");
@@ -221,8 +145,8 @@ public class StatisticService {
         for (StatisticTime stat : datas) {
             Row row = sheet.createRow(rowIdx);
             row.createCell(0).setCellValue(rowIdx);
-            row.createCell(1).setCellValue(stat.getName());
-            row.createCell(2).setCellValue(stat.getTotal() / 100);
+            row.createCell(1).setCellValue(stat.name());
+            row.createCell(2).setCellValue(stat.total());
             rowIdx++;
         }
 
@@ -242,7 +166,7 @@ public class StatisticService {
         return outputStream.toByteArray();
     }
 
-    public byte[] exportByCourse(List<StatisticCourse> datas) {
+    private static byte[] toExcelByCourse(List<StatisticCourse> datas) {
         Workbook workbook = new XSSFWorkbook();
         Sheet sheet = workbook.createSheet("Statistics");
 
@@ -274,9 +198,9 @@ public class StatisticService {
         for (StatisticCourse stat : datas) {
             Row row = sheet.createRow(rowIdx);
             row.createCell(0).setCellValue(rowIdx);
-            row.createCell(1).setCellValue(stat.getCourse());
-            row.createCell(2).setCellValue(stat.getQuantity());
-            row.createCell(3).setCellValue(stat.getPrice());
+            row.createCell(1).setCellValue(stat.course());
+            row.createCell(2).setCellValue(stat.quantity());
+            row.createCell(3).setCellValue(stat.price());
             rowIdx++;
         }
 

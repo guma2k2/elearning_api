@@ -136,13 +136,6 @@ abstract class NotificationApiTest extends SePayApiTest {
 
     // --- What people received
 
-    protected User findStaff(String email) {
-        return entityManager
-                .createQuery("select u from User u where u.email = :email", User.class)
-                .setParameter("email", email)
-                .getSingleResult();
-    }
-
     protected User admin() {
         return entityManager.find(User.class, adminId);
     }

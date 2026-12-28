@@ -11,12 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
+import com.backend.elearning.order.api.DailyRevenueDto;
 import com.backend.elearning.order.model.EFailureCode;
 import com.backend.elearning.order.model.EOrderStatus;
-import com.backend.elearning.payment.api.PaymentStatisticDto;
+import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.payment.model.PaymentTransaction;
 import com.backend.elearning.payment.service.PaymentService;
 import com.jayway.jsonpath.JsonPath;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -44,6 +46,9 @@ abstract class SePayApiTest extends PurchaseApiTest {
 
     @Autowired
     protected PaymentService paymentService;
+
+    @Autowired
+    private OrderDetailService orderDetailService;
 
     protected Long adminId;
     protected RequestPostProcessor admin;
@@ -191,8 +196,9 @@ abstract class SePayApiTest extends PurchaseApiTest {
     }
 
     protected long revenue() {
-        return paymentService.findStatisticByYear(NOW.getYear()).stream()
-                .mapToLong(PaymentStatisticDto::total)
+        LocalDateTime start = NOW.toLocalDate().withDayOfYear(1).atStartOfDay();
+        return orderDetailService.findDailyRevenue(start, start.plusYears(1), null).stream()
+                .mapToLong(DailyRevenueDto::total)
                 .sum();
     }
 

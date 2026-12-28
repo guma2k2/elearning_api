@@ -16,9 +16,9 @@ Backend REST & WebSocket API for an Udemy-style e-learning platform built as a *
 
 - **11-Module Acyclic Modular Monolith** — Enforced by `spring-modulith-starter-core` and verified automatically by `ModulithStructureTest` (zero dependency cycles, zero `internal/` package leakage).
 - **Transactional Outbox Event Flows** — `spring-modulith-starter-jpa` reliably delivers `PaymentCompletedEvent` → `OrderCompletedEvent` across `payment`, `order`, and `learning` via the `event_publication` table.
-- **Java 25 Virtual Threads** — Enabled globally (`spring.threads.virtual.enabled: true`) so blocking JDBC, SMTP, Cloudinary, and Google OAuth2 (`RestClient`) calls run without platform-thread bottlenecks.
+- **Java 25 Virtual Threads** — Enabled globally (`spring.threads.virtual.enabled: true`) so blocking JDBC, SMTP, S3, and Google OAuth2 (`RestClient`) calls run without platform-thread bottlenecks.
 - **Unified API Contract & Global `snake_case`** — Standardized `ApiResponse<T>`, `PageResponse<T>`, and `GlobalExceptionHandler` with Jackson 3 `SNAKE_CASE` naming across 25 REST controllers (111 endpoints), plus 3 binary `byte[]` endpoints.
-- **Rich Platform Integrations** — Stateless JWT (`jjwt 0.12.6`) + Google OAuth2, VNPay v2.1.0 checkout, bank transfers through SePay, Cloudinary media storage, SMTP OTP/password-reset emails, real-time STOMP/SockJS lecture Q&A, and Apache POI `.xlsx` analytics exports.
+- **Rich Platform Integrations** — Stateless JWT (`jjwt 0.12.6`) + Google OAuth2, VNPay v2.1.0 checkout, bank transfers through SePay, images and private lecture videos on S3 and CloudFront, SMTP OTP/password-reset emails, real-time STOMP/SockJS lecture Q&A, and Apache POI `.xlsx` analytics exports.
 
 ---
 
@@ -31,10 +31,10 @@ flowchart TD
     common["common (OPEN)"]
 
     notification["notification (L8): Bell, Realtime & Email"]
-    media["media (L1): Cloudinary"]
+    media["media (L2): S3 & CloudFront"]
     payment["payment (L3): VNPay & SePay"]
 
-    identity["identity (L2): Auth, User, Student"]
+    identity["identity (L1): Auth, User, Student"]
     course["course (L3): Catalog & Curriculum"]
     order["order (L4): Cart, Coupon, Promotion, Order"]
 
@@ -70,7 +70,6 @@ flowchart TD
     analytics --> identity
     analytics --> course
     analytics --> order
-    analytics --> payment
     analytics --> review
     analytics --> learning
 
@@ -102,7 +101,7 @@ Explore the full documentation suite:
 - [Architecture](./docs/system-design/architecture.md) — Layer/boundary matrix, package layout, outbox pattern, and verification rules.
 - [ERD & Database Schema](./docs/system-design/erd.md) — Mermaid ER diagrams for all 25 JPA entities, join tables, outbox table, and enums.
 - [Main Business Flows](./docs/main-flows.md) — Sequence & workflow diagrams for auth, publishing, checkout, learning, Q&A, and exports.
-- [API Reference](./docs/system-design/api-reference.md) — Complete catalog of all 26 controllers (111 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
+- [API Reference](./docs/system-design/api-reference.md) — Complete catalog of all 27 controllers (115 REST endpoints, 3 binary endpoints, STOMP WebSocket destinations).
 
 ---
 
@@ -176,7 +175,9 @@ docker exec -i elearning-db psql -U root -d elearning < elearning_data.sql
 | `MFA_ENCRYPTION_KEY` | 32 random bytes in Base64, used to encrypt authenticator app secrets. Back it up: if it is lost, nobody with MFA can log in |
 | `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | PostgreSQL login |
 | `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | SMTP login (Gmail TLS, port `587`) for account emails and notifications |
-| `SPRING_CLOUDINARY_NAME`, `SPRING_CLOUDINARY_API_KEY`, `SPRING_CLOUDINARY_API_SECRET` | Cloudinary account for media uploads |
+| `MEDIA_S3_REGION`, `MEDIA_S3_BUCKET`, `MEDIA_PUBLIC_BASE_URL` | S3 bucket for images, files and videos, and the address of its CloudFront distribution |
+| `MEDIA_CLOUDFRONT_KEY_PAIR_ID`, `MEDIA_CLOUDFRONT_PRIVATE_KEY` | Sign the links for watching videos. The private key (RSA, PKCS#8) is Base64 on one line |
+| `MEDIA_VIDEO_MAX_SIZE`, `MEDIA_VIDEO_LINK_TTL` | Optional. Largest video, default `2GB`, and how long a watch link works, default `4h` |
 | `OUTBOUND_IDENTITY_CLIENT_ID`, `OUTBOUND_IDENTITY_CLIENT_SECRET` | Google OAuth2 client |
 | `PAYMENT_VNPAY_TMN_CODE`, `PAYMENT_VNPAY_SECRET_KEY` | VNPay merchant code and signing key |
 | `PAYMENT_SEPAY_API_KEY`, `PAYMENT_SEPAY_BANK`, `PAYMENT_SEPAY_ACCOUNT_NUMBER`, `PAYMENT_SEPAY_ACCOUNT_NAME` | Key that SePay sends with its webhook, and the bank account for transfers |
@@ -193,6 +194,22 @@ The links in emails can contain placeholders, for example `UI_LINK_STUDENT_QUEST
 | `UI_LINK_INSTRUCTOR_QUESTION` | New question or answer, to the course owner | `{course_id}`, `{lecture_id}`, `{question_id}` |
 | `UI_LINK_INSTRUCTOR_COURSE` | Course reviewed | `{course_id}` |
 | `UI_LINK_ADMIN_PAYMENTS` | Payment needs an admin | `{kind}` |
+
+### Media storage on AWS
+
+[`infra/aws/media-storage.yml`](./infra/aws/media-storage.yml) creates the bucket and the CloudFront distribution. Images and files are public, videos need a signed link. Create the keys and the stack in Bash:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem
+openssl pkey -in private.pem -pubout -out public.pem
+aws cloudformation deploy --stack-name elearning-media --template-file infra/aws/media-storage.yml \
+  --capabilities CAPABILITY_IAM \
+  --parameter-overrides UiOrigin=http://localhost:3000 VideoPublicKey="$(cat public.pem)"
+```
+
+- The outputs of the stack are the values for the variables above. Attach the policy in `ApiPolicyArn` to the user or role that runs the API, which finds its AWS login by itself (a local profile or an IAM role).
+- Value for `MEDIA_CLOUDFRONT_PRIVATE_KEY`: `openssl pkcs8 -topk8 -nocrypt -in private.pem -outform DER | base64 -w0`. Keep `private.pem` out of the repository.
+- **Without an AWS account,** put any text into these variables, and an `https://` address into `MEDIA_PUBLIC_BASE_URL`. The app starts, but uploads and videos do not work.
 
 > **Security Note:** Never commit `.env`. Only `.env.example`, which holds placeholders, belongs in Git.
 

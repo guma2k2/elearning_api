@@ -11,7 +11,7 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | [Architecture](./system-design/architecture.md) | Spring Modulith 2.2 module map, dependency rules, package layout, outbox events, and verification |
 | [ERD & Database Schema](./system-design/erd.md) | Mermaid Entity-Relationship Diagrams for all 24 JPA entities, join tables, outbox table, and enums |
 | [Main Business Flows](./main-flows.md) | End-to-end sequence & workflow diagrams for auth, course publishing, VNPay checkout, learning, WebSocket Q&A, analytics, and media |
-| [API Reference](./system-design/api-reference.md) | Complete catalog of all 26 controllers (111 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
+| [API Reference](./system-design/api-reference.md) | Complete catalog of all 27 controllers (115 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
 
 ---
 
@@ -25,7 +25,7 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | Database | **PostgreSQL** (tests use a Testcontainers PostgreSQL) |
 | Authentication | Stateless JWT (`jjwt 0.12.6`, HS256, `jjwt-orgjson`) + Google OAuth2 (via `RestClient`) |
 | Payments | **VNPay** v2.1.0 (HMAC-SHA512 signed checkout URL & callback) |
-| Media Storage | **Cloudinary** (`cloudinary-http44 1.35.0`) |
+| Media Storage | **Amazon S3** behind **CloudFront** (AWS SDK 2.61.6), with signed links for videos |
 | Email | **Spring Mail** (SMTP Gmail TLS) for OTP verification & password reset |
 | Real-time Messaging | **Spring WebSocket + STOMP / SockJS** (`/ws`, `/sockjs/ws`) |
 | Reporting / Export | **Apache POI 5.3.0** (`.xlsx` statistics export) |
@@ -38,9 +38,9 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | Module | Layer | Key Features |
 |---|---|---|
 | `common` (`OPEN`) | L0 | Auditing base entity, `ApiResponse` / `PageResponse`, `GlobalExceptionHandler`, `AuthEntryPointException`, JWT security filter/config, OpenAPI, CORS, WebSocket config |
-| `media` | L1 | Cloudinary file upload/update/delete, URL lookup, binary download |
 | `payment` | L1 | VNPay web/mobile checkout URL generation, callback handling, payment persistence and expiry, payments of 0 without VNPay, `PaymentCompletedEvent` |
-| `identity` | L2 | Login, register, email OTP verification & resend, Google OAuth2 (web/mobile), forgot/update password, user & student management |
+| `identity` | L1 | Login, register, email OTP verification & resend, Google OAuth2 (web/mobile), forgot/update password, user & student management |
+| `media` | L2 | Public images and files on S3, private lecture videos with upload and watch links, removal of unused videos, binary download |
 | `course` | L3 | Categories, courses, sections, lectures, quizzes, questions, answers, submission and admin review, search & suggestions, user profile with courses (`GET /api/v1/users/{id}`) |
 | `order` | L4 | Shopping cart (`buy_later`), coupons with use limits, time-bounded promotions, orders with discounted prices, expiry of unpaid orders, best-sellers, `OrderCompletedEvent` |
 | `review` | L5 | Course ratings & reviews, student CRUD, admin moderation (`PUBLISHED` / `UNPUBLISHED` / `UNDER_REVIEW`), star breakdown |
@@ -98,7 +98,7 @@ All JSON REST endpoints return `ApiResponse<T>` with HTTP `200 OK`:
   ```
 
 > **Note:** Three binary endpoints intentionally return raw `ResponseEntity<byte[]>` instead of `ApiResponse`:
-> `GET /api/v1/medias/download`, `POST /api/v1/statistic/time/export`, and `POST /api/v1/statistic/course/export`.
+> `GET /api/v1/medias/download`, `GET /api/v1/statistic/time/export`, and `GET /api/v1/statistic/course/export`.
 
 ### 3. Pagination (`PageResponse<T>`)
 Source: [`PageResponse.java`](../src/main/java/com/backend/elearning/common/response/PageResponse.java)
@@ -123,7 +123,7 @@ Source: [`SecurityFilterChainConfig.java`](../src/main/java/com/backend/elearnin
 | Role Requirement | Protected Path Patterns |
 |---|---|
 | `ROLE_ADMIN` | `/api/v1/users/*`, `/api/v1/admin/category/*`, `/api/v1/admin/coupons/*`, `/api/v1/admin/reviews/*`, `/api/v1/admin/students/*`, `/api/v1/admin/orders/*`, `/api/v1/admin/courses/*/status/*` |
-| `ROLE_INSTRUCTOR` or `ROLE_ADMIN` | `/api/v1/admin/courses/*`, `/api/v1/admin/lectures/*`, `/api/v1/admin/quizzes/*`, `/api/v1/statistic/*` |
+| `ROLE_INSTRUCTOR` or `ROLE_ADMIN` | `/api/v1/admin/courses/*`, `/api/v1/admin/lectures/*`, `/api/v1/admin/quizzes/*`, `/api/v1/admin/videos/*`, `/api/v1/statistic/*` |
 | Any login | `/api/v1/notifications/*` |
 | `ROLE_STUDENT` | `/api/v1/payments/*`, `/api/v1/orders`, `/api/v1/orders/*/status/*`, `/api/v1/orders/user`, `/api/v1/notes/*`, `/api/v1/learning-course/*`, `/api/v1/learning-lectures/*`, `/api/v1/learning-quizzes/*`, `/api/v1/carts/*` |
 | Public (`permitAll`) | All other routes (e.g., `/api/v1/auth/**`, public catalog browsing, `/swagger-ui.html`, `/v3/api-docs`, `/ws`, `/sockjs/ws`) |

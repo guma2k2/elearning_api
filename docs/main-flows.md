@@ -143,11 +143,11 @@ sequenceDiagram
 
 ## 2. Course Authoring & Admin Publishing Workflow
 
-Instructors upload media to Cloudinary, build course curriculum (`Course` → `Section` → `Lecture` / `Quiz` → `Question` → `Answer`), and submit courses for admin review.
+Instructors upload images and videos to S3 (section 7), build course curriculum (`Course` → `Section` → `Lecture` / `Quiz` → `Question` → `Answer`), and submit courses for admin review.
 
 ```mermaid
 flowchart LR
-    M["Upload Media via MediaController (Cloudinary)"] --> C["Create Course (POST /api/v1/admin/courses)"]
+    M["Upload images and videos (S3)"] --> C["Create Course (POST /api/v1/admin/courses)"]
     C --> S["Add Sections (POST /api/v1/admin/sections)"]
     S --> L["Add Lectures (POST /api/v1/admin/lectures)"]
     S --> Q["Add Quizzes (POST /api/v1/admin/quizzes)"]
@@ -216,14 +216,15 @@ sequenceDiagram
     Pay-->>Student: ApiResponse(VNPayResponse)
 
     Outbox-->>OL: @ApplicationModuleListener PaymentCompletedEvent
-    OL->>OL: Update Order.status = SUCCESS and remove its courses from the cart
+    OL->>OL: Update Order.status = SUCCESS and completed_at, and remove its courses from the cart
     OL->>Outbox: Publish OrderCompletedEvent(orderId, studentId, courseIds)
 
     Outbox-->>LL: @ApplicationModuleListener OrderCompletedEvent
     LL->>LL: Create LearningCourse enrollments (idempotent)
 ```
 
-- **Prices:** for each course, the running promotion comes off first, then the coupon. Both are rounded down to a whole VND. `order_detail` stores the original and the final price, and totals, refunds and instructor revenue use the final price.
+- **Prices:** for each course, the running promotion comes off first, then the coupon. Both are rounded down to a whole VND. `order_detail` stores the original and the final price, and totals, refunds and revenue use the final price.
+- **Sales:** when an order succeeds, a course that the student already has is marked with `already_owned`. Its money is refunded, so it is not a sale and gives the instructor no earning.
 - **Coupons:** a student can use a coupon once, and `max_uses` limits all students together. `PENDING` and `SUCCESS` orders count as uses.
 - **Expiry:** `OrderExpiry` runs every minute. An order that was not paid within 15 minutes becomes `FAILURE` with the `failure_code` `EXPIRED`, its payment becomes `FAILED`, and its coupon use is released.
 - **Late payments:** money that arrives for an expired, replaced or cancelled order still completes it, at the stored price.
@@ -291,15 +292,18 @@ The system never sends money back by itself. A failed step after a payment is re
 2. **Track Video Lecture**: `POST /api/v1/learning-lectures` records `watching_second`, `finished`, and `access_time`.
 3. **Track Quiz**: `POST /api/v1/learning-quizzes` marks a quiz `finished` and updates `access_time`.
 4. **Timestamped Notes**: Students create, update, delete, and filter lecture notes by section (`/api/v1/notes/section/{sectionId}`) or course (`/api/v1/notes/course/{courseId}`).
-5. **Course Reviews**: Students submit/update reviews (`POST/PUT /api/v1/reviews`). Admins moderate via `PUT /api/v1/admin/reviews/{id}/status`. Editing an approved review sends it back for approval. Public search `GET /api/v1/reviews/search/{courseId}` returns only approved reviews, without the student's email, and the percentage per star. The ratings of a course count only approved reviews.
+5. **Course Reviews**: A student writes one review per course (`POST /api/v1/reviews`) and edits it later (`PUT /api/v1/reviews/{id}`). A second one returns `review_already_exists`, also for two requests at the same time (`uk_review_student_course`). Admins moderate via `PUT /api/v1/admin/reviews/{id}/status`. A refusal needs a reason, which the student sees until the review is approved. Editing an approved review sends it back for approval. Public search `GET /api/v1/reviews/search/{courseId}` returns only approved reviews, without the student's email, and the percentage per star. The ratings of a course count only approved reviews.
 
 ---
 
 ## 5. Lecture Q&A & Real-Time WebSocket Messaging
 
 1. **REST Persistence**:
-   - Students post questions on lectures (`POST /api/v1/question-lecture`) and query threads by lecture, section, or course.
+   - Enrolled students post questions on lectures (`POST /api/v1/question-lecture`). The three lists by lecture, section or course are paged, newest question first, each with all its answers, oldest first. `GET /api/v1/question-lecture/{id}` returns one question, for example from a notification.
    - Students reply via `/api/v1/student-answer`; instructors/admins reply via `/api/v1/user-answer`.
+   - No response has the author's email. `id` and `role` together identify an author, because student and staff ids overlap.
+   - Each student can post 10 questions and 30 answers an hour across all courses (`student-question` and `student-answer` under `rate-limit.rules`). Only valid requests with access count. Edits, deletions and staff answers are not limited.
+   - A question with answers cannot be deleted. Deleting a question and answering it both lock its row, so one of them gets `question_already_answered` or `question_lecture_not_found`.
 2. **Real-Time Broadcast (STOMP / SockJS)**:
    - Clients connect to `/ws` (plain WebSocket) or `/sockjs/ws` (SockJS fallback) with their token in the STOMP `CONNECT` command.
    - Clients subscribe to `/topic/questions/{questionId}`. [`StompSecurityInterceptor`](../src/main/java/com/backend/elearning/common/websocket/StompSecurityInterceptor.java) checks their access to the course and refuses every message that a client sends.
@@ -318,7 +322,7 @@ sequenceDiagram
     Author->>API: POST /api/v1/student-answer or /api/v1/user-answer
     API-->>Author: Saved answer
     API->>AB: AnswerCreatedEvent (after commit)
-    AB->>Broker: convertAndSend("/topic/questions/{questionId}", AnswerMessage)
+    AB->>Broker: convertAndSend("/topic/questions/{questionId}", AnswerLecture)
     Broker-->>Sub: New answer
 ```
 
@@ -363,17 +367,57 @@ sequenceDiagram
 
 | Endpoint | `ROLE_ADMIN` | `ROLE_INSTRUCTOR` |
 |---|---|---|
-| `GET /api/v1/statistic/dashboard` | Global total orders, reviews, courses, students | Instructor-scoped totals via `OrderDetailService`, `ReviewService`, `CourseService`, `LearningCourseService` |
-| `GET /api/v1/statistic/time` | Global revenue from `PaymentService` (`payment` table) by year/month | Instructor revenue from `OrderDetailService` (`order_detail.final_price` of `SUCCESS` orders) by year/month |
-| `GET /api/v1/statistic/course` | All courses revenue in date range | Instructor courses revenue in date range |
-| `POST /api/v1/statistic/time/export` | Generates Apache POI `.xlsx` byte stream | Same format (`byte[]`, not wrapped in `ApiResponse`) |
-| `POST /api/v1/statistic/course/export` | Generates Apache POI `.xlsx` byte stream | Same format (`byte[]`, not wrapped in `ApiResponse`) |
+| `GET /api/v1/statistic/dashboard` | Orders with a sale, approved reviews, courses, students with a verified email | The same for their own courses. Students are the different students of these courses |
+| `GET /api/v1/statistic/time` | Revenue of all courses, per month of a year or per day of a month | Revenue of their own courses |
+| `GET /api/v1/statistic/course` | Number of sales and revenue of every course in a period | The same for their own courses |
+| `GET /api/v1/statistic/time/export` | The same numbers as `.xlsx` (`byte[]`, not wrapped in `ApiResponse`) | Same format |
+| `GET /api/v1/statistic/course/export` | The same numbers as `.xlsx` (`byte[]`, not wrapped in `ApiResponse`) | Same format |
+
+- **One definition of a sale:** a course in a `SUCCESS` order that the student did not have yet (`order_detail.already_owned = false`). Revenue is the sum of `final_price`. The dashboard, both reports and the best sellers use it, so their numbers match.
+- **Time:** a sale belongs to the time the order succeeded (`orders.completed_at`, Vietnam time), not to the time it was placed or paid. The instructor's earning has the same time.
 
 ---
 
 ## 7. Media Upload & Binary File Download
 
-- **Upload / Replace** (`POST /api/v1/medias`, `PUT /api/v1/medias/{id}`): Uploads `MultipartFile` to Cloudinary with `resource_type: auto`. For `video` uploads, extracts and returns video `duration`.
-- **Get URL** (`GET /api/v1/medias/{id}`): Generates the Cloudinary delivery URL.
-- **Delete** (`DELETE /api/v1/medias/{id}`): Removes the asset from Cloudinary by `public_id`.
-- **Binary Download** (`GET /api/v1/medias/download?fileUrl=...&fileName=...`): Fetches file bytes via Spring `RestClient` and streams `application/octet-stream` directly as `ResponseEntity<byte[]>`.
+All files are in one private S3 bucket behind CloudFront:
+
+| Folder | Content | Who can open it |
+|---|---|---|
+| `media/` | Images and files | Everyone with the link |
+| `videos/` | Lecture videos | Only with a signed link that is still valid |
+
+### Images and files
+
+- **Upload** (`POST /api/v1/medias`, or `POST /api/v1/medias/presigned-upload` to send the file straight to S3): both refuse videos and have the same limits. Students can upload images up to 5 MB, staff also files up to 100 MB.
+- **Get URL** (`GET /api/v1/medias/{id}`) and **delete** (`DELETE /api/v1/medias/{id}`, admins only).
+- **Binary download** (`GET /api/v1/medias/download?fileUrl=...&fileName=...`): only accepts links to `media/{uuid}` and old Cloudinary links. It fetches file bytes via Spring `RestClient` and streams `application/octet-stream` directly as `ResponseEntity<byte[]>`.
+
+### Lecture videos
+
+```mermaid
+sequenceDiagram
+    participant I as Instructor
+    participant A as API
+    participant S as S3
+    participant C as CloudFront
+    participant W as Student
+
+    I->>A: POST /admin/videos (name, type, size)
+    A-->>I: id and upload link (10 minutes)
+    I->>S: PUT the file
+    I->>A: POST /admin/videos/{id}/complete
+    A->>S: Is the file there?
+    A-->>I: The video is ready
+    I->>A: Save the lecture with the id
+    W->>A: GET /lectures/{id}/video
+    A->>A: Check access, sign the link
+    A-->>W: Watch link (4 hours)
+    W->>C: Play the video
+```
+
+- **Only the uploader and admins** can use a video. A lecture checks this when its `video` changes, not when it stays the same.
+- **Access is checked for every watch link:** enrolled students, the course owner and admins, whatever the status of the course. Other APIs only return the id.
+- **Unused videos are deleted.** `UnusedVideoRemoval` runs every hour and deletes videos that no visible lecture has used for 1 day, including unfinished uploads. Putting the video into a lecture starts the count again.
+- **Locks:** the job and saving a lecture both lock the `video` row before they check it. So a video is never deleted while a lecture takes it. S3 is only called when no transaction is open. If S3 fails, the row keeps `deleted_at`, and the next run tries again.
+- `media` cannot call `course`, so it asks through `VideoUsage`, which `course` implements.

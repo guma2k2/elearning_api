@@ -80,6 +80,19 @@ abstract class PayoutApiTest extends PurchaseApiTest {
         return as(email, "INSTRUCTOR");
     }
 
+    protected Long priced(long price) {
+        updateCourse(course -> course.setPrice(price));
+        return courseId;
+    }
+
+    protected Long newCourseOf(String instructor, long price) {
+        String buyer = student;
+        Long course = newCourse(price);
+        updateCourse(saved -> saved.setUser(entityManager.find(User.class, idOf(instructor))));
+        student = buyer;
+        return course;
+    }
+
     /** An unpaid earning of a course that was sold for twice as much. */
     protected Long earn(String instructor, long amount, LocalDateTime earnedAt) {
         Long detailId = transaction.execute(_ -> {

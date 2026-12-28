@@ -191,6 +191,7 @@ class EarningTest extends PayoutApiTest {
                         "select count(*) from event_publication where status = 'FAILED'", Integer.class)
                 == 1);
         assertThat(order(order).getStatus()).isEqualTo(EOrderStatus.PENDING);
+        assertThat(order(order).getCompletedAt()).isNull();
         assertThat(enrollments(student, courseId)).isZero();
 
         allowEarnings();
@@ -234,19 +235,6 @@ class EarningTest extends PayoutApiTest {
         int percent = (int) earning.get("percent");
         assertThat(percent).isIn(30, 50);
         assertThat(earning).containsEntry("amount", 200_000L * percent / 100);
-    }
-
-    private Long priced(long price) {
-        updateCourse(course -> course.setPrice(price));
-        return courseId;
-    }
-
-    private Long newCourseOf(String instructor, long price) {
-        String buyer = student;
-        Long course = newCourse(price);
-        updateCourse(saved -> saved.setUser(entityManager.find(User.class, idOf(instructor))));
-        student = buyer;
-        return course;
     }
 
     private List<Long> amountsOf(String instructor) {

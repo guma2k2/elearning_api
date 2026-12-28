@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.identity.model.Student;
-import com.backend.elearning.order.model.OrderDetail;
 import com.backend.elearning.order.model.Promotion;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
@@ -160,12 +159,8 @@ class CoursePriceTest extends PurchaseApiTest {
                     .active(true)
                     .emailVerified(true)
                     .build());
-            for (int i = 0; i < ENOUGH_FOR_BEST_SELLERS; i++) {
-                entityManager.persist(OrderDetail.builder()
-                        .course(entityManager.getReference(Course.class, courseId))
-                        .build());
-            }
         });
+        sell(courseId, ENOUGH_FOR_BEST_SELLERS);
         mockMvc.perform(post("/api/v1/carts/add-to-cart/course/{id}", courseId).with(as(cartOwner(), "STUDENT")));
     }
 

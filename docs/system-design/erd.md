@@ -79,11 +79,22 @@ erDiagram
         bigint id PK
         varchar title "NOT NULL, max 80"
         float number
-        varchar video_id
+        uuid video_id FK
         text lecture_details
         int duration "seconds"
         timestamp deleted_at "hidden when set"
         bigint section_id FK
+    }
+
+    video {
+        uuid id PK "also the file name on S3"
+        bigint uploaded_by FK "staff, null after the account is deleted"
+        varchar file_name
+        varchar content_type "max 50"
+        bigint size_bytes
+        timestamp uploaded_at "null: not ready"
+        timestamp unused_since "null: in use"
+        timestamp deleted_at "being deleted"
     }
 
     quiz {
@@ -115,6 +126,8 @@ erDiagram
     category ||--o{ course : "classifies"
     course ||--o{ section : "has"
     section ||--o{ lecture : "contains"
+    video |o--o{ lecture : "shown in"
+    user |o--o{ video : "uploads"
     section ||--o{ quiz : "contains"
     quiz ||--o{ question : "has"
     question ||--o{ answer : "has"
@@ -176,6 +189,7 @@ erDiagram
         varchar status "EOrderStatus"
         varchar reason_failed "admins only"
         varchar failure_code "EFailureCode, null unless FAILURE"
+        timestamp completed_at "Vietnam time, null until SUCCESS"
     }
 
     order_detail {
@@ -184,6 +198,7 @@ erDiagram
         bigint course_id FK
         bigint price "original price"
         bigint final_price "after promotion and coupon"
+        boolean already_owned "the student already had the course, so it is not a sale"
     }
 
     payment {
@@ -308,12 +323,12 @@ erDiagram
 
     review {
         bigint id PK
-        varchar content
+        text content "max 2000"
         int rating_star
-        varchar reason_refused
+        varchar reason_refused "null once approved"
         varchar status "ReviewStatus"
         bigint course_id FK
-        bigint student_id FK
+        bigint student_id FK "UK with course_id"
     }
 
     notification {
@@ -330,21 +345,21 @@ erDiagram
     question_lecture {
         bigint id PK
         varchar title
-        varchar description
+        text description "max 5000"
         bigint lecture_id FK
         bigint student_id FK
     }
 
     student_answer {
         bigint id PK
-        varchar content
+        text content "max 5000"
         bigint question_lecture_id FK
         bigint student_id FK
     }
 
     user_answer {
         bigint id PK
-        varchar content
+        text content "max 5000"
         bigint question_lecture_id FK
         bigint user_id FK
     }

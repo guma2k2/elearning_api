@@ -89,7 +89,7 @@ Paged endpoints accept:
 | `pageNum` | integer | `0` | Starts at 0. Negative values fail |
 | `pageSize` | integer | `20` unless stated | At least 1 |
 
-The course lists (`/courses/search`, `/courses/category/{categoryName}`, `/admin/courses/paging`) and `/reviews/search/{courseId}` accept a `pageSize` of 1 to 50. An invalid page returns `bad_request`. In the other lists it returns `internal_error`.
+The course lists (`/courses/search`, `/courses/category/{categoryName}`, `/admin/courses/paging`), the review lists (`/reviews/search/{courseId}`, `/admin/reviews/paging`) and the three lists of lecture questions (`/question-lecture/...`) accept a `pageSize` of 1 to 50. An invalid page returns `bad_request`. In the other lists it returns `internal_error`.
 
 They return this object in `data`, called **Page of X** below:
 
@@ -164,7 +164,9 @@ Coupon and promotion times are Vietnam time (UTC+7), whatever the time zone of t
 | Login | 10 per email per 15 minutes. Reset by a successful login |
 | Verify code | 5 per email per 15 minutes |
 | Register, resend code, forgot password (shared) | 3 per email per 15 minutes |
-| Upload, presigned upload (shared) | 60 per user per hour |
+| Upload, presigned upload, video upload link (shared) | 60 per user per hour |
+| New lecture question | 10 per student per hour, across all courses |
+| New `student-answer` | 30 per student per hour, across all courses |
 | All `/auth` endpoints | 100 per IP per minute |
 
 The error `message` states the seconds to wait.
@@ -332,7 +334,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "type": "lecture",
   "title": "What is Spring?",
   "number": 1.1,
-  "video_id": "https://example.com/video.mp4",
+  "video_id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
   "lecture_details": "Lecture text",
   "duration": 125.0,
   "formatted_duration": "02:05",
@@ -1370,7 +1372,7 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
               "type": "lecture",
               "title": "What is Spring?",
               "number": 1.1,
-              "video_id": "https://example.com/video.mp4",
+              "video_id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
               "lecture_details": "Lecture text",
               "duration": 125.0,
               "formatted_duration": "02:05",
@@ -1800,7 +1802,7 @@ Every create, update and delete in this section returns `course_under_review` wh
         "type": "lecture",
         "title": "What is Spring?",
         "number": 1.1,
-        "video_id": "https://example.com/video.mp4",
+        "video_id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
         "lecture_details": "Lecture text",
         "duration": 125.0,
         "formatted_duration": "02:05",
@@ -1875,8 +1877,8 @@ Every create, update and delete in this section returns `course_under_review` wh
 |---|---|---|---|
 | `title` | string | Yes | Not blank, max 80 |
 | `number` | number | Yes | |
-| `video` | string | No | Video URL, max 255. Returned as `video_id` |
-| `duration` | integer | Yes | Seconds, 0 or more |
+| `video` | UUID | No | Id of a [video](#lecture-videos) that is ready and that you uploaded. Admins can use every video. Returned as `video_id` |
+| `duration` | integer | Yes | Seconds, 0 or more. At least 1 with a video |
 | `lecture_details` | string | No | Max 20,000 |
 | `section_id` | integer | Yes | Existing section |
 
@@ -1908,7 +1910,7 @@ The video and the text can also be added later with the update endpoint.
 }
 ```
 
-**Errors:** `section_not_found`
+**Errors:** `bad_request` (also for a `video` that is not an id), `section_not_found`, `video_not_found`, `video_not_uploaded`
 
 #### PUT `/api/v1/admin/lectures/{id}`
 
@@ -1916,8 +1918,8 @@ The video and the text can also be added later with the update endpoint.
 |---|---|---|---|
 | `title` | string | Yes | Not blank, max 80 |
 | `number` | number | Yes | |
-| `video` | string | No | Video URL, max 255. Returned as `video_id` |
-| `duration` | integer | Yes | Seconds, 0 or more |
+| `video` | UUID | No | Id of a [video](#lecture-videos) that is ready and that you uploaded. Admins can use every video. Returned as `video_id` |
+| `duration` | integer | Yes | Seconds, 0 or more. At least 1 with a video |
 | `lecture_details` | string | No | Max 20,000 |
 | `section_id` | integer | Yes | Must be the lecture's current section |
 
@@ -1925,14 +1927,14 @@ The video and the text can also be added later with the update endpoint.
 {
   "title": "What is Spring?",
   "number": 1.1,
-  "video": "https://example.com/video.mp4",
+  "video": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
   "duration": 125,
   "lecture_details": "Lecture text",
   "section_id": 1
 }
 ```
 
-This is a full update: omitting `video` or `lecture_details` clears it.
+This is a full update: omitting `video` or `lecture_details` clears it. An unchanged `video` is not checked again, so you can edit a lecture whose video an admin added.
 
 **Response:** [Lecture](#lecture).
 
@@ -1945,7 +1947,7 @@ This is a full update: omitting `video` or `lecture_details` clears it.
     "type": "lecture",
     "title": "What is Spring?",
     "number": 1.1,
-    "video_id": "https://example.com/video.mp4",
+    "video_id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
     "lecture_details": "Lecture text",
     "duration": 125.0,
     "formatted_duration": "",
@@ -1956,7 +1958,7 @@ This is a full update: omitting `video` or `lecture_details` clears it.
 }
 ```
 
-**Errors:** `lecture_not_found`, `lecture_section_mismatch`, `course_not_ready` (it clears the last video of a course on sale)
+**Errors:** `bad_request`, `lecture_not_found`, `lecture_section_mismatch`, `video_not_found`, `video_not_uploaded`, `course_not_ready` (it clears the last video of a course on sale)
 
 #### DELETE `/api/v1/admin/lectures/{id}`
 
@@ -2781,7 +2783,7 @@ For polling while the student pays, for example every 3 seconds. Stop when `stat
 
 ### GET `/api/v1/orders/beseller-courses`
 
-Best-selling courses on sale. A course that was taken down can stay in the list for up to 5 minutes. The path is spelled `beseller`. **Access:** Public
+Best-selling courses on sale, by number of sales. Unpaid and failed orders do not count. A course that was taken down can stay in the list for up to 5 minutes. The path is spelled `beseller`. **Access:** Public
 
 **Response:** list of up to 15 [CourseCard](#coursecard)
 
@@ -3321,7 +3323,7 @@ The id goes in the body, not in the path. The lecture cannot be changed.
 }
 ```
 
-`student` is a [UserSummary](#usersummary). `reason` is why an admin refused the review.
+`student` is a [UserSummary](#usersummary). `reason` is why an admin last refused the review. It stays when the student edits or submits the review again, and is `""` after an approval.
 
 ### GET `/api/v1/reviews/search/{courseId}`
 
@@ -3380,8 +3382,8 @@ Only `PUBLISHED` reviews are returned and counted in the percentages. To recogni
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `course_id` | integer | Yes | Existing course |
-| `content` | string | No | Max 255 |
+| `course_id` | integer | Yes | Existing course that the student is enrolled in |
+| `content` | string | Yes | Not blank, max 2000 |
 | `rating_star` | integer | Yes | 1 to 5 |
 
 ```json
@@ -3414,9 +3416,9 @@ Only `PUBLISHED` reviews are returned and counted in the percentages. To recogni
 }
 ```
 
-**Errors:** `bad_request`. An unknown course, or a caller who is not a student, returns `internal_error`.
+**Errors:** `bad_request`, `course_not_found`, `course_not_enrolled`, `unauthorized` (not a student), `review_already_exists`
 
-The server does not prevent a second review of the same course, and all approved ones count in the rating. `review` in `GET /learning-course/student` is the newest one. Check it first, and update it if it exists.
+A student has one review per course, whatever its status. A second one returns `review_already_exists`. `review` in `GET /learning-course/student` is the existing one. Check it first, and update it if it exists.
 
 ### PUT `/api/v1/reviews/{id}`
 
@@ -3424,7 +3426,7 @@ The server does not prevent a second review of the same course, and all approved
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `content` | string | No | Max 255. Omitting it clears the text |
+| `content` | string | Yes | Not blank, max 2000 |
 | `rating_star` | integer | Yes | 1 to 5 |
 
 ```json
@@ -3457,7 +3459,7 @@ The server does not prevent a second review of the same course, and all approved
 }
 ```
 
-**Errors:** `bad_request`, `unauthorized` (another student's review). An unknown id returns `internal_error`.
+**Errors:** `bad_request`, `review_not_found`, `unauthorized` (another student's review), `course_not_enrolled`
 
 ### PUT `/api/v1/admin/reviews/{id}/status`
 
@@ -3466,7 +3468,7 @@ The server does not prevent a second review of the same course, and all approved
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `status` | enum | Yes | Review status |
-| `reason` | string | No | Only stored when `status` is `UNPUBLISHED` |
+| `reason` | string | For `UNPUBLISHED` | Not blank, max 255. Ignored for other statuses |
 
 ```json
 { "status": "UNPUBLISHED", "reason": "Inappropriate language" }
@@ -3478,15 +3480,13 @@ The server does not prevent a second review of the same course, and all approved
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `review_not_found`, `unauthorized`, `invalid_enum_value`
+**Errors:** `bad_request` (missing `status`, or an invalid `reason`), `review_not_found`, `unauthorized`, `course_not_enrolled`, `invalid_enum_value`
 
 ### GET `/api/v1/admin/reviews/paging`
 
-**Not usable now:** always returns `internal_error`. See [Known issues](#21-known-issues). The intended contract is:
+**Access:** Admin. **Query:** `pageNum`, `pageSize` (default `20`, at most `50`), `keyword` (optional, content), `status` (optional)
 
-**Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional, content), `status` (optional)
-
-**Response:** Page of reviews
+**Response:** Page of reviews, last updated first. `reason` is why the review was last refused, or `""`
 
 ```json
 {
@@ -3520,7 +3520,8 @@ The server does not prevent a second review of the same course, and all approved
         },
         "created_at": "23/12/2026 22:21:41",
         "updated_at": "23/12/2026 22:21:41",
-        "status": "UNDER_REVIEW"
+        "status": "UNDER_REVIEW",
+        "reason": ""
       }
     ]
   }
@@ -3533,7 +3534,9 @@ The server does not prevent a second review of the same course, and all approved
 
 ## 16. Lecture Q&A
 
-Reading needs any logged-in user. Students ask questions and answer with `student-answer`. Admins and instructors answer with `user-answer`. Using the wrong one for your role returns `internal_error`.
+Enrolled students, the course owner and admins can read. Enrolled students ask questions and answer with `student-answer`. The course owner and admins answer with `user-answer`. Using the wrong one for your role returns `unauthorized`.
+
+Text is returned exactly as entered and can contain HTML, so escape it before you show it.
 
 **LectureQuestion** (object inside `data`)
 
@@ -3546,7 +3549,6 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
     "id": 1,
     "first_name": "An",
     "last_name": "Tran",
-    "email": "student@example.com",
     "photo": "",
     "role": "ROLE_STUDENT"
   },
@@ -3563,7 +3565,6 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
         "id": 1,
         "first_name": "An",
         "last_name": "Tran",
-        "email": "student@example.com",
         "photo": "",
         "role": "ROLE_STUDENT"
       }
@@ -3577,7 +3578,6 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
         "id": 2,
         "first_name": "In",
         "last_name": "Structor",
-        "email": "instructor@example.com",
         "photo": "",
         "role": "ROLE_INSTRUCTOR"
       }
@@ -3586,7 +3586,7 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
 }
 ```
 
-`student` is a [UserSummary](#usersummary). `answers` is a list of Answer and is only present in the GET endpoints.
+`student` is a [UserSummary](#usersummary) without `email`, also for admins. `answers` has all answers, oldest first, and is only present in the GET endpoints. `description` is `null` when it was left out.
 
 **Answer** (object inside `data`)
 
@@ -3600,14 +3600,13 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
     "id": 1,
     "first_name": "An",
     "last_name": "Tran",
-    "email": "student@example.com",
     "photo": "",
     "role": "ROLE_STUDENT"
   }
 }
 ```
 
-`user` is a [UserSummary](#usersummary). In `answers`, a student answer and an instructor answer can have the same `id`. Use `user.role` to tell them apart and to choose the right update or delete endpoint.
+`user` is a [UserSummary](#usersummary) without `email`. A student and a staff account can also have the same `id`: to recognise the user's own posts, compare both `id` and `role`. In `answers`, a student answer and an instructor answer can have the same `id`. Use `user.role` to tell them apart and to choose the right update or delete endpoint.
 
 ### GET `/api/v1/question-lecture/lectures/{lectureId}`
 
@@ -3615,80 +3614,75 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
 
 ### GET `/api/v1/question-lecture/course/{courseId}`
 
-**Access:** Any user.
+**Access:** Student (enrolled in the course), Instructor (own course), Admin. **Query:** `pageNum`, `pageSize` (default `20`, at most `50`)
 
-**Response:** list of LectureQuestion with answers
+**Response:** Page of LectureQuestion with answers, newest question first. Questions of deleted lectures are left out. An unknown id returns an empty page.
 
 ```json
 {
   "status": "200",
   "message": "success",
-  "data": [
-    {
-      "id": 1,
-      "title": "How does injection work?",
-      "description": "I do not understand 02:10",
-      "student": {
+  "data": {
+    "page_number": 0,
+    "page_size": 20,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
         "id": 1,
-        "first_name": "An",
-        "last_name": "Tran",
-        "email": "student@example.com",
-        "photo": "",
-        "role": "ROLE_STUDENT"
-      },
-      "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
-      "created_at": "23/12/2026 22:21:41",
-      "updated_at": "23/12/2026 22:21:41",
-      "answers": [
-        {
+        "title": "How does injection work?",
+        "description": "I do not understand 02:10",
+        "student": {
           "id": 1,
-          "content": "See the next lecture",
-          "created_at": "23/12/2026 22:21:41",
-          "updated_at": "23/12/2026 22:21:41",
-          "user": {
-            "id": 1,
-            "first_name": "An",
-            "last_name": "Tran",
-            "email": "student@example.com",
-            "photo": "",
-            "role": "ROLE_STUDENT"
-          }
+          "first_name": "An",
+          "last_name": "Tran",
+          "photo": "",
+          "role": "ROLE_STUDENT"
         },
-        {
-          "id": 1,
-          "content": "You can use constructor injection",
-          "created_at": "23/12/2026 22:21:41",
-          "updated_at": "23/12/2026 22:21:41",
-          "user": {
-            "id": 2,
-            "first_name": "In",
-            "last_name": "Structor",
-            "email": "instructor@example.com",
-            "photo": "",
-            "role": "ROLE_INSTRUCTOR"
+        "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
+        "created_at": "23/12/2026 22:21:41",
+        "updated_at": "23/12/2026 22:21:41",
+        "answers": [
+          {
+            "id": 1,
+            "content": "See the next lecture",
+            "created_at": "23/12/2026 22:21:41",
+            "updated_at": "23/12/2026 22:21:41",
+            "user": {
+              "id": 1,
+              "first_name": "An",
+              "last_name": "Tran",
+              "photo": "",
+              "role": "ROLE_STUDENT"
+            }
+          },
+          {
+            "id": 1,
+            "content": "You can use constructor injection",
+            "created_at": "23/12/2026 22:21:41",
+            "updated_at": "23/12/2026 22:21:41",
+            "user": {
+              "id": 2,
+              "first_name": "In",
+              "last_name": "Structor",
+              "photo": "",
+              "role": "ROLE_INSTRUCTOR"
+            }
           }
-        }
-      ]
-    }
-  ]
+        ]
+      }
+    ]
+  }
 }
 ```
 
-### POST `/api/v1/question-lecture`
+**Errors:** `bad_request` (invalid page), `course_not_enrolled`, `unauthorized` (another owner's course)
 
-**Access:** Student
+### GET `/api/v1/question-lecture/{id}`
 
-| Field | Type | Required | Validation |
-|---|---|---|---|
-| `title` | string | Yes | Not empty (client-side) |
-| `description` | string | No | |
-| `lecture_id` | integer | Yes | Existing lecture |
+**Access:** the same as for the lists. Use it to open a question from a [notification](#22-notifications), because the question may not be on the first page.
 
-```json
-{ "title": "How does injection work?", "description": "I do not understand 02:10", "lecture_id": 1 }
-```
-
-**Response:** LectureQuestion without `answers`. An unknown lecture returns `internal_error`.
+**Response:** one LectureQuestion with answers
 
 ```json
 {
@@ -3702,7 +3696,76 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
       "id": 1,
       "first_name": "An",
       "last_name": "Tran",
-      "email": "student@example.com",
+      "photo": "",
+      "role": "ROLE_STUDENT"
+    },
+    "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
+    "created_at": "23/12/2026 22:21:41",
+    "updated_at": "23/12/2026 22:21:41",
+    "answers": [
+      {
+        "id": 1,
+        "content": "See the next lecture",
+        "created_at": "23/12/2026 22:21:41",
+        "updated_at": "23/12/2026 22:21:41",
+        "user": {
+          "id": 1,
+          "first_name": "An",
+          "last_name": "Tran",
+          "photo": "",
+          "role": "ROLE_STUDENT"
+        }
+      },
+      {
+        "id": 1,
+        "content": "You can use constructor injection",
+        "created_at": "23/12/2026 22:21:41",
+        "updated_at": "23/12/2026 22:21:41",
+        "user": {
+          "id": 2,
+          "first_name": "In",
+          "last_name": "Structor",
+          "photo": "",
+          "role": "ROLE_INSTRUCTOR"
+        }
+      }
+    ]
+  }
+}
+```
+
+**Errors:** `question_lecture_not_found` (also when its lecture was deleted), `course_not_enrolled`, `unauthorized`
+
+### POST `/api/v1/question-lecture`
+
+**Access:** Student
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `title` | string | Yes | Not blank, max 255 |
+| `description` | string | No | Max 5000 |
+| `lecture_id` | integer | Yes | Existing lecture |
+
+```json
+{ "title": "How does injection work?", "description": "I do not understand 02:10", "lecture_id": 1 }
+```
+
+**Response:** LectureQuestion without `answers`.
+
+**Errors:** `bad_request`, `lecture_not_found`, `course_not_enrolled`, `unauthorized` (not a student), `too_many_requests`
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "title": "How does injection work?",
+    "description": "I do not understand 02:10",
+    "student": {
+      "id": 1,
+      "first_name": "An",
+      "last_name": "Tran",
       "photo": "",
       "role": "ROLE_STUDENT"
     },
@@ -3715,9 +3778,11 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
 
 ### PUT `/api/v1/question-lecture/{id}`
 
-**Access:** Student, own question only. **Request:** `title` and `description` as above. The lecture cannot be changed.
+**Access:** Student, own question only. **Request:** `title` and `description` as above. The lecture cannot be changed, so a `lecture_id` is ignored.
 
-**Response:** LectureQuestion without `answers`. An unknown id returns `internal_error`.
+**Response:** LectureQuestion without `answers`.
+
+**Errors:** `bad_request`, `question_lecture_not_found`, `unauthorized`, `course_not_enrolled`
 
 ```json
 {
@@ -3731,7 +3796,6 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
       "id": 1,
       "first_name": "An",
       "last_name": "Tran",
-      "email": "student@example.com",
       "photo": "",
       "role": "ROLE_STUDENT"
     },
@@ -3752,7 +3816,7 @@ Reading needs any logged-in user. Students ask questions and answer with `studen
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `question_already_answered`, `unauthorized`. An unknown id returns `internal_error`.
+**Errors:** `question_already_answered`, `unauthorized`, `question_lecture_not_found`
 
 ### POST `/api/v1/student-answer`
 
@@ -3766,14 +3830,16 @@ Both take the same request:
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `content` | string | Yes | Not empty (client-side), max 255 |
+| `content` | string | Yes | Not blank, max 5000 |
 | `question_lecture_id` | integer | Yes | Existing LectureQuestion |
 
 ```json
 { "content": "See the next lecture", "question_lecture_id": 1 }
 ```
 
-**Response:** Answer, with `user` as its author. An unknown question returns `internal_error`.
+**Response:** Answer, with `user` as its author.
+
+**Errors:** `bad_request`, `question_lecture_not_found`, `unauthorized`. For students also `course_not_enrolled` and `too_many_requests`
 
 ```json
 {
@@ -3788,7 +3854,6 @@ Both take the same request:
       "id": 1,
       "first_name": "An",
       "last_name": "Tran",
-      "email": "student@example.com",
       "photo": "",
       "role": "ROLE_STUDENT"
     }
@@ -3802,7 +3867,7 @@ Both take the same request:
 
 **Access:** the author of the answer only
 
-**Request:** `content` only.
+**Request:** `content` only, as above. A `question_lecture_id` is ignored.
 
 ```json
 { "content": "See lecture 3" }
@@ -3823,7 +3888,6 @@ Both take the same request:
       "id": 1,
       "first_name": "An",
       "last_name": "Tran",
-      "email": "student@example.com",
       "photo": "",
       "role": "ROLE_STUDENT"
     }
@@ -3831,7 +3895,7 @@ Both take the same request:
 }
 ```
 
-**Errors:** `unauthorized`. An unknown id returns `internal_error`.
+**Errors:** `bad_request`, `answer_not_found`, `unauthorized`, `course_not_enrolled`
 
 ### DELETE `/api/v1/student-answer/{id}`
 
@@ -3900,6 +3964,8 @@ When the login session ends, for example after a logout, the server closes the c
 
 **Access** for every endpoint in this section: Admin (whole platform), Instructor (own courses)
 
+A **sale** is a course in a `SUCCESS` order that the student did not have yet. A course that was paid for twice is refunded, so it is not a second sale. Revenue is what students paid for the sales, after promotions and coupons. It belongs to the time the order succeeded, in Vietnam time.
+
 ### GET `/api/v1/statistic/dashboard`
 
 **Response:** the four totals
@@ -3912,9 +3978,16 @@ When the login session ends, for example after a logout, the server closes the c
 }
 ```
 
+| Field | Admin | Instructor |
+|---|---|---|
+| `total_orders` | Orders with at least one sale | Orders with at least one sale of their own courses |
+| `total_reviews` | Approved reviews | Approved reviews of their own courses |
+| `total_courses` | All courses | Their own courses |
+| `total_students` | Student accounts with a verified email | Different students of their own courses |
+
 ### GET `/api/v1/statistic/time`
 
-Revenue over time. **Query:** `year` (required), `month` (optional, 1 to 12)
+Revenue over time. **Query:** `year` (required, 1 to 9999), `month` (optional, 1 to 12)
 
 **Response:** list of periods
 
@@ -3922,54 +3995,44 @@ Revenue over time. **Query:** `year` (required), `month` (optional, 1 to 12)
 {
   "status": "200",
   "message": "success",
-  "data": [{"name": "Th 1", "total": 0}, {"name": "Th 2", "total": 1600}]
+  "data": [{"name": "Th 1", "total": 396000}, {"name": "Th 2", "total": 270000}]
 }
 ```
 
 - Without `month`: 12 items, `Th 1` to `Th 12`.
-- With `month`: one item per day, `Day 1` to `Day 31`.
+- With `month`: one item per day of that month, from `Day 1`.
 - Periods without revenue are included with `0`.
-- For an instructor, revenue is the `final_price` of their courses in `SUCCESS` orders, so after promotions and coupons.
-- `total` is the VND amount **divided by 100**. See [Known issues](#21-known-issues).
+- `total` is in VND.
 
-**Errors:** `invalid_month`
+**Errors:** `bad_request` (missing or invalid `year`), `invalid_month`
 
 ### GET `/api/v1/statistic/course`
 
-Revenue per course. **Query:** `from` and `to` (both required, `yyyy-MM-dd HH:mm:ss`, URL-encoded)
+Sales and revenue per course. **Query:** `from` and `to` (both required and both included, `yyyy-MM-dd HH:mm:ss`, URL-encoded)
 
-**Response:** list of courses with their revenue
+**Response:** list of the courses with at least one sale, highest revenue first
 
 ```json
 {
   "status": "200",
   "message": "success",
-  "data": [{"course": "Spring Boot", "quantity": 1, "price": 200000}]
+  "data": [{"course_id": 2, "course": "Spring Boot", "quantity": 2, "price": 540000}]
 }
 ```
 
-`price` is the total revenue of the course in VND: the sum of `final_price` in `SUCCESS` orders, so after promotions and coupons. It is not divided by 100. A wrong date format returns `internal_error`.
+`quantity` is the number of sales. `price` is the total revenue of the course in VND.
 
-### POST `/api/v1/statistic/time/export`
+**Errors:** `bad_request` (a missing or invalid date, or `from` after `to`)
 
-**Request:** the list returned by `/statistic/time`
+### GET `/api/v1/statistic/time/export`
 
-| Field | Type | Required |
-|---|---|---|
-| `[].name` | string | Yes |
-| `[].total` | integer | Yes |
+The same query parameters, numbers and errors as `/statistic/time`.
 
-**Response:** the file `statistics.xlsx` as binary, not the envelope. The export divides `total` by 100 once more.
+**Response:** the file `statistics.xlsx` as binary, not the envelope
 
-### POST `/api/v1/statistic/course/export`
+### GET `/api/v1/statistic/course/export`
 
-**Request:** the list returned by `/statistic/course`
-
-| Field | Type | Required |
-|---|---|---|
-| `[].course` | string | Yes |
-| `[].quantity` | integer | Yes |
-| `[].price` | integer | Yes |
+The same query parameters, numbers and errors as `/statistic/course`.
 
 **Response:** the file `statistics.xlsx` as binary, not the envelope
 
@@ -3979,18 +4042,18 @@ For both exports, check the response `Content-Type`: `application/json` means an
 
 ## 19. Media
 
-Upload a file first, then save the returned `url` in the related field (`photo`, `image`, `video`).
+Upload an image or a file first, then save the returned `url` in the related field (`photo`, `image`). Videos have [their own steps](#lecture-videos).
 
 ### POST `/api/v1/medias`
 
-**Access:** Any user. **Content type:** `multipart/form-data`
+**Access:** Any user. Students can upload only images. **Content type:** `multipart/form-data`
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `file` | file | Yes | Max 100 MB |
-| `type` | string | Yes | `IMAGE`, `VIDEO` or `FILE`, case-insensitive |
+| `file` | file | Yes | Max 5 MB for `IMAGE`, 100 MB for `FILE` |
+| `type` | string | Yes | `IMAGE` or `FILE`, case-insensitive |
 
-The file's content type must match `type`: `image/*` for `IMAGE` (SVG is refused), `video/*` for `VIDEO`, anything for `FILE`.
+The file's content type must match `type`: `image/*` for `IMAGE` (SVG is refused), anything except `video/*` for `FILE`.
 
 **Response:** the stored file
 
@@ -4000,29 +4063,26 @@ The file's content type must match `type`: `image/*` for `IMAGE` (SVG is refused
   "message": "success",
   "data": {
     "id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
-    "url": "https://res.cloudinary.com/demo/video/upload/v1/0b0c1c5e.mp4",
-    "duration": "125.4",
-    "file_name": "intro.mp4"
+    "url": "https://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+    "file_name": "photo.png"
   }
 }
 ```
 
-`duration` is a string in seconds, only for videos stored on Cloudinary. Otherwise it is `null`.
-
-**Errors:** `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
+**Errors:** `unauthorized` (a student uploads a file), `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
 
 ### POST `/api/v1/medias/presigned-upload`
 
-Gets an address for uploading straight to storage. Only available when the server uses S3 storage. **Access:** Any user
+Gets an address for uploading straight to storage. **Access:** Any user, with the same rules as above
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `type` | string | Yes | Not blank. As above |
 | `content_type` | string | Yes | Not blank. Must match `type`, as above |
-| `content_length` | integer | Yes | Exact file size in bytes. Greater than 0, max 100 MB |
+| `content_length` | integer | Yes | Exact file size in bytes. Greater than 0, max 5 MB for `IMAGE`, 100 MB for `FILE` |
 
 ```json
-{ "type": "VIDEO", "content_type": "video/mp4", "content_length": 1048576 }
+{ "type": "IMAGE", "content_type": "image/png", "content_length": 1048576 }
 ```
 
 **Response:** the upload address
@@ -4034,16 +4094,16 @@ Gets an address for uploading straight to storage. Only available when the serve
   "data": {
     "id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
     "upload_url": "https://bucket.s3.amazonaws.com/media/0b0c1c5e...",
-    "headers": { "content-type": "video/mp4" },
+    "headers": { "content-type": "image/png", "content-length": "1048576", "if-none-match": "*", "cache-control": "public, max-age=86400" },
     "url": "https://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
     "expires_at": "2026-12-23T15:30:48Z"
   }
 }
 ```
 
-Send the file with `PUT` to `upload_url` within 10 minutes, with every header in `headers` and without the `Authorization` header. Then save `url`.
+Send the file with `PUT` to `upload_url` within 10 minutes, with every header in `headers` and without the `Authorization` header. Browsers send `content-length` themselves. Then save `url`.
 
-**Errors:** `bad_request`, `presigned_upload_not_supported` (fall back to `POST /medias`), `media_type_not_allowed`, `max_upload_size_exceeded`, `too_many_requests`
+**Errors:** `bad_request`, `unauthorized` (a student uploads a file), `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
 
 ### GET `/api/v1/medias/{id}`
 
@@ -4055,13 +4115,13 @@ Send the file with `PUT` to `upload_url` within 10 minutes, with every header in
 {
   "status": "200",
   "message": "success",
-  "data": "https://res.cloudinary.com/demo/video/upload/v1/0b0c1c5e.mp4"
+  "data": "https://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11"
 }
 ```
 
 ### GET `/api/v1/medias/download`
 
-**Access:** Any user. **Query:** `fileUrl` (required, an `https` URL returned by this API), `fileName` (required)
+**Access:** Any user. **Query:** `fileUrl` (required, an `https` URL of an image or a file returned by this API, not of a video), `fileName` (required)
 
 **Response:** the file as binary (`application/octet-stream`), not the envelope. Errors are returned as JSON.
 
@@ -4078,6 +4138,81 @@ Send the file with `PUT` to `upload_url` within 10 minutes, with every header in
 ```
 
 **Errors:** `media_upload_failed`
+
+### Lecture videos
+
+A video goes straight from the browser to storage. It is private: the `video_id` of a lecture is only an id, and playing the video needs a watch link.
+
+**To add a video to a lecture:**
+
+1. Call `POST /admin/videos`.
+2. Send the file with `PUT` to `upload_url` within 10 minutes, with every header in `headers` and without the `Authorization` header. Browsers send `content-length` themselves. An interrupted upload starts again from step 1.
+3. Call `POST /admin/videos/{id}/complete`.
+4. Save the lecture with `"video": "<id>"` within 1 day. Videos that no lecture has used for 1 day are deleted.
+
+**To play it,** call `GET /lectures/{id}/video` and use `url` as the source of the player. When the link has expired, the player cannot load more: call the API again and continue from the same position.
+
+#### POST `/api/v1/admin/videos`
+
+**Access:** Instructor, Admin.
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `file_name` | string | Yes | Not blank, max 255 |
+| `content_type` | string | Yes | `video/mp4` or `video/webm`. MP4 with H.264 and AAC plays in most browsers |
+| `content_length` | integer | Yes | Exact file size in bytes. Greater than 0, max 2 GB |
+
+```json
+{ "file_name": "intro.mp4", "content_type": "video/mp4", "content_length": 104857600 }
+```
+
+**Response:** the upload address
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+    "upload_url": "https://bucket.s3.ap-southeast-1.amazonaws.com/videos/0b0c1c5e-...?X-Amz-Signature=...",
+    "headers": { "content-type": "video/mp4", "content-length": "104857600", "if-none-match": "*" },
+    "expires_at": "2027-01-15T03:40:00Z"
+  }
+}
+```
+
+**Errors:** `bad_request`, `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
+
+#### POST `/api/v1/admin/videos/{id}/complete`
+
+**Access:** The uploader, Admin. No body. Calling it again also succeeds.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": { "id": "0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11", "file_name": "intro.mp4", "size_bytes": 104857600 }
+}
+```
+
+**Errors:** `video_not_found` (also for someone else's video), `video_not_uploaded` (the file is not there yet, call it again later), `media_upload_failed`
+
+#### GET `/api/v1/lectures/{id}/video`
+
+**Access:** Enrolled students, the course owner, Admin. Every call returns a new link.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "url": "https://cdn.example.com/videos/0b0c1c5e-...?Expires=1800000000&Signature=...&Key-Pair-Id=K2JCJMDEHXQW5F",
+    "expires_at": "2027-01-15T07:30:00Z"
+  }
+}
+```
+
+**Errors:** `lecture_not_found`, `lecture_has_no_video`, `course_not_enrolled`, `unauthorized` (another instructor), `media_upload_failed` (the server cannot sign links)
 
 ---
 
@@ -4107,10 +4242,8 @@ Current server behaviour that affects the UI.
 |---|---|---|
 | New course without `level` | Every course list that includes it returns `internal_error`: search, category, best sellers, profile | Set `level` with an update right after creating a course |
 | `GET /courses/{slug}/learn` | Does not return saved progress | `percent_finished` in `GET /learning-course/student` is the only progress available |
-| `GET /admin/reviews/paging` | Always returns `internal_error` | None |
 | `PUT /admin/sections/{id}` | Returns `bad_request` when the course id is above 127 | None |
 | `PUT /admin/questions/{id}` | Returns `bad_request` when the quiz id is above 127 | None |
-| `GET /statistic/time` | `total` is 100 times too small, and 100 times smaller again in the export | Multiply by 100 for display, and again before exporting |
 | Login with an unverified or deactivated account | Returns `internal_error`, not a specific code | Offer "resend code" when login fails with `internal_error` |
 
 ---

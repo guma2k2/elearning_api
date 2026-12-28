@@ -7,6 +7,7 @@ import com.backend.elearning.review.model.PageableDataReview;
 import com.backend.elearning.review.model.PublicReviewVM;
 import com.backend.elearning.review.model.ReviewGetListVM;
 import com.backend.elearning.review.model.ReviewPostVM;
+import com.backend.elearning.review.model.ReviewPutVM;
 import com.backend.elearning.review.model.ReviewStatus;
 import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
@@ -42,15 +43,22 @@ public class ReviewController {
 
     @PutMapping("/reviews/{id}")
     public ResponseEntity<ApiResponse<ReviewVM>> updateReview(
-            @Valid @RequestBody ReviewPostVM reviewPostVM, @PathVariable("id") Long reviewId) {
-        ReviewVM updatedReview = reviewService.updateReview(reviewPostVM, reviewId);
+            @Valid @RequestBody ReviewPutVM reviewPutVM, @PathVariable("id") Long reviewId) {
+        ReviewVM updatedReview = reviewService.updateReview(reviewPutVM, reviewId);
         return ResponseEntity.ok(ApiResponse.success(updatedReview));
     }
 
     @GetMapping("/admin/reviews/paging")
     public ResponseEntity<ApiResponse<PageResponse<ReviewGetListVM>>> getPageableCategory(
-            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
-            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
+            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER)
+                    @Min(value = 0, message = Constants.PageableConstant.INVALID_PAGE_NUMBER)
+                    int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE)
+                    @Min(value = 1, message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    @Max(
+                            value = Constants.PageableConstant.MAX_PAGE_SIZE,
+                            message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    int pageSize,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "status", required = false) ReviewStatus status) {
 
@@ -61,7 +69,7 @@ public class ReviewController {
 
     @PutMapping("/admin/reviews/{id}/status")
     public ResponseEntity<ApiResponse<Void>> updateReview(
-            @RequestBody ReviewStatusPostVM reviewStatusPostVM, @PathVariable("id") Long reviewId) {
+            @Valid @RequestBody ReviewStatusPostVM reviewStatusPostVM, @PathVariable("id") Long reviewId) {
         reviewService.updateStatusReview(reviewStatusPostVM, reviewId);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }

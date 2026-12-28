@@ -2,8 +2,10 @@ package com.backend.elearning.discussion.controller;
 
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.discussion.model.AnswerLecture;
+import com.backend.elearning.discussion.model.AnswerPutVM;
 import com.backend.elearning.discussion.model.StudentAnswerPostVM;
 import com.backend.elearning.discussion.service.StudentAnswerService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,15 +26,16 @@ public class StudentAnswerController {
     }
 
     @PostMapping("/student-answer")
-    public ResponseEntity<ApiResponse<AnswerLecture>> create(@RequestBody StudentAnswerPostVM studentAnswerPostVM) {
+    public ResponseEntity<ApiResponse<AnswerLecture>> create(
+            @Valid @RequestBody StudentAnswerPostVM studentAnswerPostVM) {
         AnswerLecture studentAnswerVM = studentAnswerService.create(studentAnswerPostVM);
         return ResponseEntity.ok(ApiResponse.success(studentAnswerVM));
     }
 
     @PutMapping("/student-answer/{id}")
     public ResponseEntity<ApiResponse<AnswerLecture>> update(
-            @RequestBody StudentAnswerPostVM studentAnswerPostVM, @PathVariable("id") Long id) {
-        AnswerLecture studentAnswerVM = studentAnswerService.update(studentAnswerPostVM, id);
+            @Valid @RequestBody AnswerPutVM answerPutVM, @PathVariable("id") Long id) {
+        AnswerLecture studentAnswerVM = studentAnswerService.update(answerPutVM, id);
         return ResponseEntity.ok(ApiResponse.success(studentAnswerVM));
     }
 

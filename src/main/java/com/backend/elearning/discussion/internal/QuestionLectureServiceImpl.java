@@ -2,6 +2,9 @@ package com.backend.elearning.discussion.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.ratelimit.RateLimitRule;
+import com.backend.elearning.common.ratelimit.RateLimiter;
+import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.service.CourseService;
@@ -13,6 +16,7 @@ import com.backend.elearning.discussion.model.AnswerLecture;
 import com.backend.elearning.discussion.model.QuestionLecture;
 import com.backend.elearning.discussion.model.QuestionLectureGetVM;
 import com.backend.elearning.discussion.model.QuestionLecturePostVM;
+import com.backend.elearning.discussion.model.QuestionLecturePutVM;
 import com.backend.elearning.discussion.model.QuestionLectureRepo;
 import com.backend.elearning.discussion.model.QuestionLectureVM;
 import com.backend.elearning.discussion.model.StudentAnswer;
@@ -23,11 +27,17 @@ import com.backend.elearning.discussion.service.QuestionLectureService;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
-import java.util.ArrayList;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +45,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Slf4j
 public class QuestionLectureServiceImpl implements QuestionLectureService {
+
+    private static final Sort NEWEST_FIRST = Sort.by("createdAt", "id").descending();
 
     private final QuestionLectureRepo questionLectureRepo;
     private final StudentService studentService;
@@ -46,6 +58,7 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
     private final CourseService courseService;
     private final SectionService sectionService;
     private final EnrollmentLookup enrollmentLookup;
+    private final RateLimiter rateLimiter;
     private final ApplicationEventPublisher eventPublisher;
 
     public QuestionLectureServiceImpl(
@@ -57,6 +70,7 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
             CourseService courseService,
             SectionService sectionService,
             EnrollmentLookup enrollmentLookup,
+            RateLimiter rateLimiter,
             ApplicationEventPublisher eventPublisher) {
         this.questionLectureRepo = questionLectureRepo;
         this.studentService = studentService;
@@ -66,13 +80,14 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
         this.courseService = courseService;
         this.sectionService = sectionService;
         this.enrollmentLookup = enrollmentLookup;
+        this.rateLimiter = rateLimiter;
         this.eventPublisher = eventPublisher;
     }
 
     @Override
     @Transactional
     public QuestionLectureVM create(QuestionLecturePostVM questionLecturePostVM) {
-        log.info("received questionLecturePostVM: {}", questionLecturePostVM);
+        log.info("creating question for lecture with id: {}", questionLecturePostVM.lectureId());
         Lecture lecture = lectureService
                 .findEntityById(questionLecturePostVM.lectureId())
                 .orElseThrow(
@@ -80,6 +95,7 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
         enrollmentLookup.requireEnrolled(lecture.getSection().getCourse().getId());
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         Student student = studentService.findEntityByEmail(email).orElseThrow();
+        rateLimiter.consume(RateLimitRule.STUDENT_QUESTION, student.getId().toString());
         QuestionLecture questionLecture = QuestionLecture.builder()
                 .title(questionLecturePostVM.title())
                 .description(questionLecturePostVM.description())
@@ -94,14 +110,14 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
 
     @Override
     @Transactional
-    public QuestionLectureVM update(QuestionLecturePostVM questionLecturePostVM, Long questionLectureId) {
-        log.info("update questionLecturePostVM: {} with id: {}", questionLecturePostVM, questionLectureId);
-        QuestionLecture questionLecture = findQuestion(questionLectureId);
+    public QuestionLectureVM update(QuestionLecturePutVM questionLecturePutVM, Long questionLectureId) {
+        log.info("updating question with id: {}", questionLectureId);
+        QuestionLecture questionLecture = lockQuestion(questionLectureId);
         SecurityUtils.requireCurrentUser(questionLecture.getStudent().getEmail());
         enrollmentLookup.requireEnrolled(
                 questionLecture.getLecture().getSection().getCourse().getId());
-        questionLecture.setTitle(questionLecturePostVM.title());
-        questionLecture.setDescription(questionLecturePostVM.description());
+        questionLecture.setTitle(questionLecturePutVM.title());
+        questionLecture.setDescription(questionLecturePutVM.description());
         QuestionLecture savedQuestionLecture = questionLectureRepo.saveAndFlush(questionLecture);
 
         return QuestionLectureVM.fromModel(savedQuestionLecture);
@@ -111,7 +127,7 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
     @Transactional
     public void delete(Long questionLectureId) {
         log.info("deleting question with id: {}", questionLectureId);
-        QuestionLecture questionLecture = findQuestion(questionLectureId);
+        QuestionLecture questionLecture = lockQuestion(questionLectureId);
         DiscussionAccess.requireAuthorOrAdmin(questionLecture.getStudent().getEmail(), ERole.ROLE_STUDENT);
         if (questionLecture.getStudentAnswers().size() > 0
                 || questionLecture.getUserAnswers().size() > 0) {
@@ -120,93 +136,85 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
         questionLectureRepo.deleteById(questionLectureId);
     }
 
-    private QuestionLecture findQuestion(Long questionLectureId) {
+    private QuestionLecture lockQuestion(Long questionLectureId) {
         return questionLectureRepo
-                .findById(questionLectureId)
+                .findByIdForUpdate(questionLectureId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_LECTURE_NOT_FOUND, questionLectureId));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<QuestionLectureGetVM> getByLectureId(Long lectureId) {
+    public QuestionLectureGetVM getById(Long questionLectureId) {
+        QuestionLecture questionLecture = questionLectureRepo
+                .findByIdAndLectureDeletedAtIsNull(questionLectureId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.QUESTION_LECTURE_NOT_FOUND, questionLectureId));
+        enrollmentLookup.requireCourseAccess(
+                questionLecture.getLecture().getSection().getCourse());
+        return withAnswers(List.of(questionLecture)).getFirst();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<QuestionLectureGetVM> getByLectureId(Long lectureId, int pageNum, int pageSize) {
         lectureService
                 .findEntityById(lectureId)
                 .ifPresent(lecture -> enrollmentLookup.requireCourseAccess(
                         lecture.getSection().getCourse()));
-
-        List<QuestionLecture> questionLectures = questionLectureRepo.getByLectureId(lectureId);
-
-        List<QuestionLectureGetVM> questionLectureGetVMS = questionLectures.stream()
-                .map(questionLecture -> {
-                    List<AnswerLecture> answerLectures = new ArrayList<>();
-
-                    List<UserAnswer> userAnswers = userAnswerRepo.getByQuestionLectureId(questionLecture.getId());
-                    for (UserAnswer userAnswer : userAnswers) {
-                        answerLectures.add(AnswerLecture.fromModelUser(userAnswer));
-                    }
-                    List<StudentAnswer> studentAnswers =
-                            studentAnswerRepo.getByQuestionLectureId(questionLecture.getId());
-                    for (StudentAnswer studentAnswer : studentAnswers) {
-                        answerLectures.add(AnswerLecture.fromModelStudent(studentAnswer));
-                    }
-                    answerLectures.sort(Comparator.comparing(AnswerLecture::createdAt));
-                    return QuestionLectureGetVM.fromModel(questionLecture, answerLectures);
-                })
-                .toList();
-        return questionLectureGetVMS;
+        return toResponse(questionLectureRepo.findByLectureIdAndLectureDeletedAtIsNull(
+                lectureId, PageRequest.of(pageNum, pageSize, NEWEST_FIRST)));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<QuestionLectureGetVM> getByCourse(Long courseId) {
+    public PageResponse<QuestionLectureGetVM> getByCourse(Long courseId, int pageNum, int pageSize) {
         courseService.findEntityById(courseId).ifPresent(enrollmentLookup::requireCourseAccess);
-        List<QuestionLecture> questionLectures = questionLectureRepo.getByCourse(courseId);
-
-        List<QuestionLectureGetVM> questionLectureGetVMS = questionLectures.stream()
-                .map(questionLecture -> {
-                    List<AnswerLecture> answerLectures = new ArrayList<>();
-
-                    List<UserAnswer> userAnswers = userAnswerRepo.getByQuestionLectureId(questionLecture.getId());
-                    for (UserAnswer userAnswer : userAnswers) {
-                        answerLectures.add(AnswerLecture.fromModelUser(userAnswer));
-                    }
-                    List<StudentAnswer> studentAnswers =
-                            studentAnswerRepo.getByQuestionLectureId(questionLecture.getId());
-                    for (StudentAnswer studentAnswer : studentAnswers) {
-                        answerLectures.add(AnswerLecture.fromModelStudent(studentAnswer));
-                    }
-                    answerLectures.sort(Comparator.comparing(AnswerLecture::createdAt));
-                    return QuestionLectureGetVM.fromModel(questionLecture, answerLectures);
-                })
-                .toList();
-        return questionLectureGetVMS;
+        return toResponse(questionLectureRepo.findByLectureSectionCourseIdAndLectureDeletedAtIsNull(
+                courseId, PageRequest.of(pageNum, pageSize, NEWEST_FIRST)));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<QuestionLectureGetVM> getBySection(Long sectionId) {
+    public PageResponse<QuestionLectureGetVM> getBySection(Long sectionId, int pageNum, int pageSize) {
         sectionService
                 .findEntityById(sectionId)
                 .ifPresent(section -> enrollmentLookup.requireCourseAccess(section.getCourse()));
-        List<QuestionLecture> questionLectures = questionLectureRepo.getBySection(sectionId);
+        return toResponse(questionLectureRepo.findByLectureSectionIdAndLectureDeletedAtIsNull(
+                sectionId, PageRequest.of(pageNum, pageSize, NEWEST_FIRST)));
+    }
 
-        List<QuestionLectureGetVM> questionLectureGetVMS = questionLectures.stream()
-                .map(questionLecture -> {
-                    List<AnswerLecture> answerLectures = new ArrayList<>();
+    private PageResponse<QuestionLectureGetVM> toResponse(Page<QuestionLecture> questionLectures) {
+        return PageResponse.from(questionLectures, withAnswers(questionLectures.getContent()));
+    }
 
-                    List<UserAnswer> userAnswers = userAnswerRepo.getByQuestionLectureId(questionLecture.getId());
-                    for (UserAnswer userAnswer : userAnswers) {
-                        answerLectures.add(AnswerLecture.fromModelUser(userAnswer));
-                    }
-                    List<StudentAnswer> studentAnswers =
-                            studentAnswerRepo.getByQuestionLectureId(questionLecture.getId());
-                    for (StudentAnswer studentAnswer : studentAnswers) {
-                        answerLectures.add(AnswerLecture.fromModelStudent(studentAnswer));
-                    }
-                    answerLectures.sort(Comparator.comparing(AnswerLecture::createdAt));
-                    return QuestionLectureGetVM.fromModel(questionLecture, answerLectures);
-                })
+    /** Loads the answers of all questions at once. Answers with the same time: students first, then by id. */
+    private List<QuestionLectureGetVM> withAnswers(List<QuestionLecture> questionLectures) {
+        List<Long> ids = questionLectures.stream().map(QuestionLecture::getId).toList();
+        Map<Long, List<AnswerLecture>> answers = Stream.concat(
+                        studentAnswerRepo.findByQuestionLectureIdInOrderById(ids).stream()
+                                .map(PostedAnswer::from),
+                        userAnswerRepo.findByQuestionLectureIdInOrderById(ids).stream()
+                                .map(PostedAnswer::from))
+                .sorted(Comparator.comparing(PostedAnswer::createdAt, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .collect(Collectors.groupingBy(
+                        PostedAnswer::questionLectureId,
+                        Collectors.mapping(PostedAnswer::answer, Collectors.toList())));
+        return questionLectures.stream()
+                .map(questionLecture -> QuestionLectureGetVM.fromModel(
+                        questionLecture, answers.getOrDefault(questionLecture.getId(), List.of())))
                 .toList();
-        return questionLectureGetVMS;
+    }
+
+    /** Keeps the time of an answer, because the response only has it as text that does not sort. */
+    private record PostedAnswer(Long questionLectureId, LocalDateTime createdAt, AnswerLecture answer) {
+
+        private static PostedAnswer from(StudentAnswer answer) {
+            return new PostedAnswer(
+                    answer.getQuestionLecture().getId(), answer.getCreatedAt(), AnswerLecture.fromModelStudent(answer));
+        }
+
+        private static PostedAnswer from(UserAnswer answer) {
+            return new PostedAnswer(
+                    answer.getQuestionLecture().getId(), answer.getCreatedAt(), AnswerLecture.fromModelUser(answer));
+        }
     }
 }

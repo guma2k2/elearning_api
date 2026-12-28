@@ -1,6 +1,7 @@
 package com.backend.elearning.course.model;
 
 import com.backend.elearning.common.util.DateTimeUtils;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -11,7 +12,7 @@ import lombok.Setter;
 @Setter
 @Getter
 public class LectureVm extends Curriculum {
-    private String videoId;
+    private UUID videoId;
 
     private String lectureDetails;
 

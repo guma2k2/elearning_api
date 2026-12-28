@@ -22,11 +22,6 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
-  cloudinary:
-    api:
-      secret: ${SPRING_CLOUDINARY_API_SECRET}
-      key: ${SPRING_CLOUDINARY_API_KEY}
-    name: ${SPRING_CLOUDINARY_NAME}
   servlet:
     multipart:
       max-request-size: 100MB

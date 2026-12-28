@@ -6,6 +6,9 @@ Parameters:
     Type: String
     Default: http://localhost:5173
     Description: Address of the UI that may upload files directly to the bucket
+  VideoPublicKey:
+    Type: String
+    Description: Public key (PEM, RSA 2048) of the private key in MEDIA_CLOUDFRONT_PRIVATE_KEY
 
 Resources:
   MediaBucket:
@@ -47,6 +50,22 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
+  # Only the API has the private key, so only the API can sign links to videos.
+  VideoLinkKey:
+    Type: AWS::CloudFront::PublicKey
+    Properties:
+      PublicKeyConfig:
+        Name: !Sub "${AWS::StackName}-video-links"
+        CallerReference: !Sub "${AWS::StackName}-video-links"
+        EncodedKey: !Ref VideoPublicKey
+
+  VideoLinkKeyGroup:
+    Type: AWS::CloudFront::KeyGroup
+    Properties:
+      KeyGroupConfig:
+        Name: !Sub "${AWS::StackName}-video-links"
+        Items: [!Ref VideoLinkKey]
+
   MediaDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -60,14 +79,25 @@ Resources:
             OriginAccessControlId: !GetAtt MediaAccessControl.Id
             S3OriginConfig:
               OriginAccessIdentity: ""
+        # Everything needs a signed link, so that a new folder is not public by accident.
         DefaultCacheBehavior:
           TargetOriginId: media-bucket
           ViewerProtocolPolicy: https-only
           AllowedMethods: [GET, HEAD]
           Compress: true
+          TrustedKeyGroups: [!Ref VideoLinkKeyGroup]
           # AWS managed policies: CachingOptimized and SecurityHeadersPolicy
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
           ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+        CacheBehaviors:
+          # Images and files are public.
+          - PathPattern: media/*
+            TargetOriginId: media-bucket
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
 
   MediaBucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -81,7 +111,9 @@ Resources:
             Principal:
               Service: cloudfront.amazonaws.com
             Action: s3:GetObject
-            Resource: !Sub "${MediaBucket.Arn}/media/*"
+            Resource:
+              - !Sub "${MediaBucket.Arn}/media/*"
+              - !Sub "${MediaBucket.Arn}/videos/*"
             Condition:
               StringEquals:
                 AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${MediaDistribution}"
@@ -98,6 +130,16 @@ Resources:
               - s3:PutObject
               - s3:DeleteObject
             Resource: !Sub "${MediaBucket.Arn}/media/*"
+          - Effect: Allow
+            Action:
+              - s3:PutObject
+              - s3:DeleteObject
+              - s3:GetObject
+            Resource: !Sub "${MediaBucket.Arn}/videos/*"
+          # Without it, S3 answers 403 instead of 404 for a video that was not uploaded yet.
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt MediaBucket.Arn
 
 Outputs:
   Region:
@@ -109,6 +151,9 @@ Outputs:
   PublicBaseUrl:
     Description: Value for MEDIA_PUBLIC_BASE_URL
     Value: !Sub "https://${MediaDistribution.DomainName}"
+  VideoLinkKeyId:
+    Description: Value for MEDIA_CLOUDFRONT_KEY_PAIR_ID
+    Value: !Ref VideoLinkKey
   ApiPolicyArn:
     Description: Attach this policy to the user or role that runs the API
     Value: !Ref ApiMediaPolicy

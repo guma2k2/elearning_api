@@ -1,6 +1,5 @@
 package com.backend.elearning.order.internal;
 
-import com.backend.elearning.common.util.VietnamClock;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.order.model.InstructorEarning;
 import com.backend.elearning.order.model.OrderDetail;
@@ -21,12 +20,12 @@ public class EarningRecorder {
 
     InstructorEarningRepository earningRepository;
     RevenueShareService revenueShareService;
-    VietnamClock clock;
 
-    public void record(List<OrderDetail> soldDetails) {
+    /**
+     * @param completedAt when the order succeeded, not when it was paid, so a finished month gets no new earnings
+     */
+    public void record(List<OrderDetail> soldDetails, LocalDateTime completedAt) {
         RevenueShare share = revenueShareService.getShare();
-        // Not the time of the payment, so a finished month gets no new earnings.
-        LocalDateTime now = clock.now();
         List<InstructorEarning> earnings = soldDetails.stream()
                 // The money of a course that an admin owns belongs to the platform.
                 .filter(detail -> detail.getCourse().getUser().getRole() == ERole.ROLE_INSTRUCTOR)
@@ -36,7 +35,7 @@ public class EarningRecorder {
                         .finalPrice(detail.getFinalPrice())
                         .percent(share.instructorPercent())
                         .amount(share.of(detail.getFinalPrice()))
-                        .earnedAt(now)
+                        .earnedAt(completedAt)
                         .build())
                 .filter(earning -> earning.getAmount() > 0)
                 .toList();

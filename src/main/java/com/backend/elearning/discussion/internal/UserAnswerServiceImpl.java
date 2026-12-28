@@ -6,6 +6,7 @@ import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.course.service.CourseAccess;
 import com.backend.elearning.discussion.api.AnswerCreatedEvent;
 import com.backend.elearning.discussion.model.AnswerLecture;
+import com.backend.elearning.discussion.model.AnswerPutVM;
 import com.backend.elearning.discussion.model.QuestionLecture;
 import com.backend.elearning.discussion.model.QuestionLectureRepo;
 import com.backend.elearning.discussion.model.UserAnswer;
@@ -44,7 +45,7 @@ public class UserAnswerServiceImpl implements UserAnswerService {
     @Transactional
     public AnswerLecture create(UserAnswerPostVM userAnswerPostVM) {
         QuestionLecture questionLecture = questionLectureRepo
-                .findById(userAnswerPostVM.questionLectureId())
+                .findByIdForUpdate(userAnswerPostVM.questionLectureId())
                 .orElseThrow(() -> new ApplicationException(
                         ErrorCode.QUESTION_LECTURE_NOT_FOUND, userAnswerPostVM.questionLectureId()));
         requireOwnerOrAdmin(questionLecture);
@@ -63,13 +64,13 @@ public class UserAnswerServiceImpl implements UserAnswerService {
 
     @Override
     @Transactional
-    public AnswerLecture update(UserAnswerPostVM userAnswerPostVM, Long userAnswerId) {
+    public AnswerLecture update(AnswerPutVM answerPutVM, Long userAnswerId) {
         UserAnswer userAnswer = userAnswerRepo
                 .findById(userAnswerId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.ANSWER_NOT_FOUND, userAnswerId));
         SecurityUtils.requireCurrentUser(userAnswer.getUser().getEmail());
         requireOwnerOrAdmin(userAnswer.getQuestionLecture());
-        userAnswer.setContent(userAnswerPostVM.content());
+        userAnswer.setContent(answerPutVM.content());
         UserAnswer savedUserAnswer = userAnswerRepo.saveAndFlush(userAnswer);
         return AnswerLecture.fromModelUser(savedUserAnswer);
     }

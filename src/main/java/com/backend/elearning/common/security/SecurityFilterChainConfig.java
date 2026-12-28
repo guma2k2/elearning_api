@@ -86,6 +86,7 @@ public class SecurityFilterChainConfig {
                                 "/api/v1/admin/lectures/**",
                                 "/api/v1/admin/quizzes/**",
                                 "/api/v1/admin/questions/**",
+                                "/api/v1/admin/videos/**",
                                 "/api/v1/statistic/**")
                         .hasAnyRole(ROLE_INSTRUCTOR, ROLE_ADMIN)
                         // Self-service routes: the services restrict non-admins to their own records.

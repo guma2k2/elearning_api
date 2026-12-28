@@ -1,6 +1,7 @@
 package com.backend.elearning.media.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -17,6 +18,7 @@ import com.backend.elearning.common.ratelimit.RateLimitRule;
 import com.backend.elearning.common.ratelimit.RateLimiter;
 import com.backend.elearning.media.model.EMediaType;
 import com.backend.elearning.media.model.PresignedUploadPostVM;
+import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,7 +55,7 @@ class MediaServiceTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        mediaService = new MediaServiceImpl(mediaStorage, builder.build(), rateLimiter, DataSize.ofBytes(1000));
+        mediaService = new MediaServiceImpl(mediaStorage, builder.build(), rateLimiter, DataSize.ofMegabytes(100));
         lenient().when(mediaStorage.getDeliveryHost()).thenReturn("cdn.example.com");
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(EMAIL, null));
     }
@@ -74,20 +76,63 @@ class MediaServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"image,image/svg+xml", "image,text/html", "video,image/png", "file,not a type", "unknown,image/png"})
-    void uploadRejectsFilesThatDoNotMatchTheirType(String type, String contentType) {
-        assertFails(
-                () -> mediaService.uploadFile(new MockMultipartFile("file", "a", contentType, new byte[] {1}), type),
-                ErrorCode.MEDIA_TYPE_NOT_ALLOWED);
+    @CsvSource({
+        "image,image/svg+xml",
+        "image,text/html",
+        "image,video/mp4",
+        "video,video/mp4",
+        "VIDEO,video/webm",
+        "file,video/mp4",
+        "FILE,Video/MP4; codecs=avc1",
+        "file,not a type",
+        "unknown,image/png"
+    })
+    void bothUploadsRefuseVideosAndFilesThatDoNotMatchTheirType(String type, String contentType) {
+        for (String role : List.of("ROLE_STUDENT", "ROLE_INSTRUCTOR", "ROLE_ADMIN")) {
+            logIn(role);
+            for (ThrowingCallable upload : bothUploads(type, contentType, 1)) {
+                assertFails(upload, ErrorCode.MEDIA_TYPE_NOT_ALLOWED);
+            }
+        }
         verifyNoInteractions(mediaStorage);
     }
 
-    @Test
-    void presignedUploadRejectsFilesOverTheLimit() {
-        assertFails(
-                () -> mediaService.createPresignedUpload(new PresignedUploadPostVM("video", "video/mp4", 1001)),
-                ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED);
-        verifyNoInteractions(mediaStorage);
+    @ParameterizedTest
+    @CsvSource({
+        "ROLE_STUDENT,image,image/png,5242880,",
+        "ROLE_STUDENT,image,image/png,5242881,MAX_UPLOAD_SIZE_EXCEEDED",
+        "ROLE_STUDENT,file,application/pdf,1,UNAUTHORIZED",
+        "ROLE_INSTRUCTOR,image,image/png,5242881,MAX_UPLOAD_SIZE_EXCEEDED",
+        "ROLE_INSTRUCTOR,file,application/pdf,104857600,",
+        "ROLE_ADMIN,file,application/pdf,104857600,",
+        "ROLE_ADMIN,file,application/pdf,104857601,MAX_UPLOAD_SIZE_EXCEEDED"
+    })
+    void bothUploadsHaveTheSameLimits(String role, String type, String contentType, long size, ErrorCode expected) {
+        logIn(role);
+        for (ThrowingCallable upload : bothUploads(type, contentType, size)) {
+            if (expected == null) {
+                assertThatCode(upload).doesNotThrowAnyException();
+            } else {
+                assertFails(upload, expected);
+            }
+        }
+    }
+
+    private List<ThrowingCallable> bothUploads(String type, String contentType, long size) {
+        // Only says its size, so that no test needs 100 MB of memory.
+        MockMultipartFile file = new MockMultipartFile("file", "a", contentType, new byte[] {1}) {
+            @Override
+            public long getSize() {
+                return size;
+            }
+        };
+        return List.of(
+                () -> mediaService.uploadFile(file, type),
+                () -> mediaService.createPresignedUpload(new PresignedUploadPostVM(type, contentType, size)));
+    }
+
+    private static void logIn(String role) {
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(EMAIL, null, role));
     }
 
     @Test
@@ -97,13 +142,17 @@ class MediaServiceTest {
                 .consume(RateLimitRule.UPLOAD, EMAIL);
 
         assertFails(
-                () -> mediaService.createPresignedUpload(new PresignedUploadPostVM("video", "video/mp4", 10)),
+                () -> mediaService.createPresignedUpload(new PresignedUploadPostVM("image", "image/png", 10)),
                 ErrorCode.TOO_MANY_REQUESTS);
         verifyNoInteractions(mediaStorage);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"https://cdn.example.com/media/abc", "https://res.cloudinary.com/demo/image/upload/a.png"})
+    @ValueSource(
+            strings = {
+                "https://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+                "https://res.cloudinary.com/demo/image/upload/a.png"
+            })
     void downloadFetchesFilesFromOurStorage(String url) {
         server.expect(requestTo(url)).andRespond(withSuccess(new byte[] {7}, MediaType.APPLICATION_OCTET_STREAM));
 
@@ -114,10 +163,16 @@ class MediaServiceTest {
     @ValueSource(
             strings = {
                 "http://169.254.169.254/latest/meta-data/",
-                "http://cdn.example.com/media/abc",
+                "http://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+                "https://cdn.example.com/videos/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11?Expires=1800000000&Signature=abc&Key-Pair-Id=K1",
+                "https://cdn.example.com/media/../videos/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+                "https://cdn.example.com/media/%2e%2e/videos/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+                "https://cdn.example.com/media/abc",
+                "https://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11/",
+                "https://cdn.example.com",
                 "https://evil.example.com/a",
-                "https://cdn.example.com@evil.example.com/a",
-                "https://cdn.example.com:8443/a",
+                "https://cdn.example.com@evil.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
+                "https://cdn.example.com:8443/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11",
                 "file:///etc/passwd",
                 "not a url"
             })

@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.util.VietnamClock;
 import com.backend.elearning.course.model.Course;
-import com.backend.elearning.order.model.OrderDetail;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -29,13 +28,7 @@ class CoursePriceCacheTest extends CourseApiTest {
 
     @Test
     void cachedPricesFollowThePromotion() throws Exception {
-        transaction.executeWithoutResult(_ -> {
-            for (int i = 0; i < ENOUGH_FOR_BEST_SELLERS; i++) {
-                entityManager.persist(OrderDetail.builder()
-                        .course(entityManager.getReference(Course.class, courseId))
-                        .build());
-            }
-        });
+        sell(courseId, ENOUGH_FOR_BEST_SELLERS);
         String created =
                 send(post("/api/v1/admin/promotions"), json(30, clock.now().plusDays(1)));
         Integer promotion = JsonPath.read(created, "$.data.id");
