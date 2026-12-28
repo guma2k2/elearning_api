@@ -4,6 +4,7 @@ import com.backend.elearning.identity.api.SocialStudentRegisteredEvent;
 import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
 import com.backend.elearning.identity.model.OauthProvider;
 import com.backend.elearning.identity.model.Student;
+import java.util.Locale;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +27,7 @@ public class SocialStudentRegistrar {
 
     /** The password saved here is known to nobody. The listener of the event replaces it and emails the new one. */
     @Transactional
-    public Student register(OauthUserInfo userInfo, OauthProvider provider) {
+    public Student register(OauthUserInfo userInfo, OauthProvider provider, Locale language) {
         Student student = studentRepository.save(Student.builder()
                 .active(true)
                 .emailVerified(true)
@@ -34,6 +35,7 @@ public class SocialStudentRegistrar {
                 .lastName(toColumnLength(userInfo.lastName()))
                 .email(userInfo.email())
                 .photo(userInfo.photo())
+                .language(language)
                 .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                 .build());
         eventPublisher.publishEvent(new SocialStudentRegisteredEvent(student.getId(), provider));

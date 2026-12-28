@@ -17,6 +17,7 @@ import com.backend.elearning.identity.model.UserVm;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -45,20 +46,21 @@ public class SocialLoginService {
         return new SocialLoginStart(findClient(registrationId).buildAuthorizationUrl(state), state);
     }
 
+    /** @param language of the request, for a new account */
     public AuthenticationVm authenticate(
-            OutboundAuthenticationVM request, @Nullable String savedState, ClientDevice device) {
+            OutboundAuthenticationVM request, @Nullable String savedState, ClientDevice device, Locale language) {
         if (!request.state().equals(savedState)) {
             throw new ApplicationException(ErrorCode.INVALID_OAUTH_STATE);
         }
-        return signIn(findClient(request.registrationId()), request.code(), device);
+        return signIn(findClient(request.registrationId()), request.code(), device, language);
     }
 
     /** Used by the current UI, which sends no state. Remove it once the UI calls {@link #authenticate}. */
-    public AuthenticationVm authenticateWithGoogle(String code, ClientDevice device) {
-        return signIn(findClient(OauthProvider.GOOGLE.name()), code, device);
+    public AuthenticationVm authenticateWithGoogle(String code, ClientDevice device, Locale language) {
+        return signIn(findClient(OauthProvider.GOOGLE.name()), code, device, language);
     }
 
-    private AuthenticationVm signIn(OauthClient client, String code, ClientDevice device) {
+    private AuthenticationVm signIn(OauthClient client, String code, ClientDevice device, Locale language) {
         OauthUserInfo userInfo = client.fetchUser(code);
         if (userInfo.email() == null || !userInfo.emailVerified()) {
             throw new ApplicationException(ErrorCode.OAUTH_EMAIL_NOT_VERIFIED, client.provider());
@@ -68,7 +70,7 @@ public class SocialLoginService {
         }
         Student student = studentRepository
                 .findByEmail(userInfo.email())
-                .orElseGet(() -> socialStudentRegistrar.register(userInfo, client.provider()));
+                .orElseGet(() -> socialStudentRegistrar.register(userInfo, client.provider(), language));
         requireActive(student);
         if (student.isMfaOn()) {
             return mfaLoginService.challengeAfterProvider(student);

@@ -1,10 +1,11 @@
 package com.backend.elearning.identity.model;
 
 import com.backend.elearning.common.validation.KnownTimeZone;
+import com.backend.elearning.common.validation.SupportedLanguage;
 
 /**
- * Email and password are here only so that a request that still sends them can be rejected. A missing name or time zone
- * keeps the saved one.
+ * Email and password are here only so that a request that still sends them can be rejected. A missing name, time
+ * zone or language keeps the saved one.
  */
 public record StudentPutVM(
         Long id,
@@ -17,4 +18,5 @@ public record StudentPutVM(
         Integer day,
         Integer month,
         Integer year,
-        @KnownTimeZone String timezone) {}
+        @KnownTimeZone String timezone,
+        @SupportedLanguage String language) {}

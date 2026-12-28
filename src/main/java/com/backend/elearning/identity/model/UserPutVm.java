@@ -2,6 +2,7 @@ package com.backend.elearning.identity.model;
 
 import com.backend.elearning.common.validation.EnumPattern;
 import com.backend.elearning.common.validation.KnownTimeZone;
+import com.backend.elearning.common.validation.SupportedLanguage;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
@@ -29,4 +30,5 @@ public record UserPutVm(
         @EnumPattern(name = "role", regexp = "ROLE_ADMIN|ROLE_INSTRUCTOR|ROLE_STUDENT")
         ERole role,
 
-        @KnownTimeZone String timezone) {}
+        @KnownTimeZone String timezone,
+        @SupportedLanguage String language) {}

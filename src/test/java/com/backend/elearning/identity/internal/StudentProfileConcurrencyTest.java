@@ -15,6 +15,7 @@ import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.service.LoginSessionService;
 import com.backend.elearning.identity.service.StudentService;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -106,6 +107,16 @@ class StudentProfileConcurrencyTest {
     }
 
     @Test
+    void keepsLanguageAndTimeZone_whenAProfileWithoutThemIsSavedDuringTheirChange() throws Exception {
+        saveProfileDuring("update student set language = 'vi', timezone = 'Asia/Ho_Chi_Minh' where id = ?")
+                .get(10, TimeUnit.SECONDS);
+
+        assertThat(storedStudent().getLanguage()).isEqualTo(Locale.of("vi"));
+        assertThat(storedStudent().getTimezone()).isEqualTo("Asia/Ho_Chi_Minh");
+        assertThat(storedStudent().getFirstName()).isEqualTo("New");
+    }
+
+    @Test
     void lastSaveWins_whenTheSameProfileIsSavedTwiceAtOnce() throws Exception {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         Future<?>[] saves = new Future<?>[2];
@@ -137,7 +148,7 @@ class StudentProfileConcurrencyTest {
         SecurityContextHolder.getContext()
                 .setAuthentication(new TestingAuthenticationToken(EMAIL, null, ERole.ROLE_STUDENT.name()));
         return studentService.updateProfileStudent(
-                new StudentPutVM(studentId, null, firstName, "Doe", null, "MALE", photo, 1, 1, 1990, null));
+                new StudentPutVM(studentId, null, firstName, "Doe", null, "MALE", photo, 1, 1, 1990, null, null));
     }
 
     private void awaitWaitingSaves(int count) {

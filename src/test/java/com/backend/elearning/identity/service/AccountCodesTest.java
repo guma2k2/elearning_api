@@ -21,6 +21,7 @@ import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.VerifyStudentVM;
+import java.util.Locale;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -92,7 +93,7 @@ class AccountCodesTest {
 
     @BeforeEach
     void register() {
-        authenticationService.register(new RegistrationPostVm("An", "Tran", EMAIL, "secret-1"));
+        authenticationService.register(new RegistrationPostVm("An", "Tran", EMAIL, "secret-1"), Locale.ENGLISH);
     }
 
     @AfterEach
@@ -105,7 +106,7 @@ class AccountCodesTest {
         String email = "other@example.com";
 
         AuthenticationVm registered =
-                authenticationService.register(new RegistrationPostVm("An", "Tran", email, "secret-1"));
+                authenticationService.register(new RegistrationPostVm("An", "Tran", email, "secret-1"), Locale.ENGLISH);
 
         assertThat(registered.token()).isNull();
         assertThat(registered.user().email()).isEqualTo(email);
@@ -142,7 +143,8 @@ class AccountCodesTest {
         verificationCodeStore.delete(stored().getId());
 
         assertFails(
-                () -> authenticationService.register(new RegistrationPostVm("An", "Tran", EMAIL, "secret-1")),
+                () -> authenticationService.register(
+                        new RegistrationPostVm("An", "Tran", EMAIL, "secret-1"), Locale.ENGLISH),
                 ErrorCode.ACCOUNT_NOT_VERIFIED);
 
         authenticationService.verify(new VerifyStudentVM(EMAIL, code(), REGISTER));
@@ -156,8 +158,8 @@ class AccountCodesTest {
                 .when(verificationCodeStore)
                 .save(any(), anyString());
 
-        assertThatThrownBy(
-                        () -> authenticationService.register(new RegistrationPostVm("An", "Tran", email, "secret-1")))
+        assertThatThrownBy(() -> authenticationService.register(
+                        new RegistrationPostVm("An", "Tran", email, "secret-1"), Locale.ENGLISH))
                 .isInstanceOf(RedisConnectionFailureException.class);
 
         assertThat(studentRepository.findByEmail(email)).isEmpty();

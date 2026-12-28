@@ -19,6 +19,7 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserVm;
 import com.backend.elearning.identity.model.VerifyStudentVM;
+import java.util.Locale;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -110,7 +111,7 @@ public class AuthenticationService {
         return new AuthenticationVm(token, UserVm.fromAccount(account));
     }
 
-    public AuthenticationVm register(RegistrationPostVm request) {
+    public AuthenticationVm register(RegistrationPostVm request, Locale language) {
         // Checked first, so a weak password uses up none of the few code requests.
         passwordPolicyService.requireAcceptable(request.password());
         rateLimiter.consume(RateLimitRule.SEND_CODE, request.email());
@@ -135,6 +136,7 @@ public class AuthenticationService {
                 .password(passwordEncoder.encode(request.password()))
                 .photo("")
                 .active(false)
+                .language(language)
                 .build();
         verificationCodeIssuer.issue(student);
         return new AuthenticationVm(null, UserVm.fromModelStudent(student));

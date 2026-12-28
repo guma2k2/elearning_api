@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.util.Locale;
 import org.springframework.data.repository.query.Param;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -91,17 +92,19 @@ public class AuthenticationController {
             @CookieValue(value = OauthStateCookie.NAME, required = false) String savedState,
             @Valid @RequestBody OutboundAuthenticationVM request,
             HttpServletRequest httpRequest,
-            HttpServletResponse response) {
+            HttpServletResponse response,
+            Locale language) {
         // Set before signing in, so a failed attempt clears the cookie too.
         response.addHeader(HttpHeaders.SET_COOKIE, oauthStateCookie.clear().toString());
         return ResponseEntity.ok(ApiResponse.success(
-                socialLoginService.authenticate(request, savedState, ClientDevice.from(httpRequest))));
+                socialLoginService.authenticate(request, savedState, ClientDevice.from(httpRequest), language)));
     }
 
     @PostMapping("/outbound/authentication")
     ResponseEntity<ApiResponse<AuthenticationVm>> outboundAuthenticate(
-            @RequestParam("code") String code, HttpServletRequest httpRequest) {
-        AuthenticationVm result = socialLoginService.authenticateWithGoogle(code, ClientDevice.from(httpRequest));
+            @RequestParam("code") String code, HttpServletRequest httpRequest, Locale language) {
+        AuthenticationVm result =
+                socialLoginService.authenticateWithGoogle(code, ClientDevice.from(httpRequest), language);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
@@ -121,8 +124,9 @@ public class AuthenticationController {
             method = "POST",
             summary = "Send request to create new user",
             description = "Send a request via this API to create new user")
-    public ResponseEntity<ApiResponse<AuthenticationVm>> register(@Valid @RequestBody RegistrationPostVm request) {
-        AuthenticationVm response = authenticationService.register(request);
+    public ResponseEntity<ApiResponse<AuthenticationVm>> register(
+            @Valid @RequestBody RegistrationPostVm request, Locale language) {
+        AuthenticationVm response = authenticationService.register(request, language);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

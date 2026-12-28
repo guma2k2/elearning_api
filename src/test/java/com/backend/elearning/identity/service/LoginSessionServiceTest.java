@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -236,7 +237,8 @@ class LoginSessionServiceTest {
                 List.of(client), userRepository, studentRepository, mock(), loginSessionService, mock());
 
         String token = socialLoginService
-                .authenticate(new OutboundAuthenticationVM("code", "state", provider.name()), "state", DEVICE)
+                .authenticate(
+                        new OutboundAuthenticationVM("code", "state", provider.name()), "state", DEVICE, Locale.ENGLISH)
                 .token();
 
         assertThat(loginSessionRepository.count()).isEqualTo(1);

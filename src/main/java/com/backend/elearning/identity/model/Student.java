@@ -13,6 +13,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Locale;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -59,6 +60,11 @@ public class Student extends AbstractAuditEntity implements MfaAccount {
     // An IANA name. Null counts as UTC.
     @Column(length = 50)
     private String timezone;
+
+    @Builder.Default
+    @Column(length = 10, nullable = false)
+    @ColumnDefault("'en'")
+    private Locale language = Locale.ENGLISH;
 
     // Tells an account that was never verified from one an admin deactivated.
     @Column(nullable = false)
