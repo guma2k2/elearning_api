@@ -19,7 +19,9 @@ import com.backend.elearning.payment.api.PaymentReviewEvent;
 import com.backend.elearning.payment.model.EPaymentStatus;
 import com.backend.elearning.payment.model.EReviewReason;
 import com.jayway.jsonpath.JsonPath;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -396,8 +398,8 @@ class PaymentReviewTest extends PurchaseApiTest {
     }
 
     private long revenue() {
-        LocalDateTime start = NOW.toLocalDate().withDayOfYear(1).atStartOfDay();
-        return orderDetailService.findDailyRevenue(utc(start), utc(start.plusYears(1)), null).stream()
+        LocalDate start = NOW.toLocalDate().withDayOfYear(1);
+        return orderDetailService.findDailyRevenue(start, start.plusYears(1), ZoneOffset.UTC, null).stream()
                 .mapToLong(DailyRevenueDto::total)
                 .sum();
     }

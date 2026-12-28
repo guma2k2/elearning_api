@@ -107,7 +107,7 @@ public class OrderControllerTest {
                 null,
                 List.of(new OrderDetailVM(1L, course, 100L, 90L)),
                 100L);
-        when(orderService.getPageableOrders(0, 10, ORDER_ID, EOrderStatus.PENDING, null))
+        when(orderService.getPageableOrders(0, 10, ORDER_ID, EOrderStatus.PENDING, null, null, null))
                 .thenReturn(new PageResponse<>(0, 10, 1, 1L, List.of(order)));
 
         mockMvc.perform(get("/api/v1/admin/orders/paging")

@@ -180,24 +180,30 @@ class OrderFailureTest extends PurchaseApiTest {
     // --- Finding orders
 
     @Test
-    void adminsCanSearchWithAndWithoutADate() throws Exception {
+    void adminsCanSearchWithAndWithoutAPeriod() throws Exception {
         UUID order = placeOrder(null, courseId);
-        String today = order(order).getCreatedAt().toString().substring(0, 10);
+        String createdAt = order(order).getCreatedAt().toString().substring(0, 19);
 
         for (MockHttpServletRequestBuilder search : List.of(
                 get(ALL_ORDERS),
-                get(ALL_ORDERS).param("date", today),
+                get(ALL_ORDERS).param("from", createdAt).param("to", createdAt),
                 get(ALL_ORDERS).param("status", "PENDING"),
-                get(ALL_ORDERS).param("status", "PENDING").param("date", today),
+                get(ALL_ORDERS)
+                        .param("status", "PENDING")
+                        .param("from", createdAt)
+                        .param("to", createdAt),
                 get(ALL_ORDERS).param("orderId", order.toString()),
-                get(ALL_ORDERS).param("orderId", order.toString()).param("date", today),
+                get(ALL_ORDERS)
+                        .param("orderId", order.toString())
+                        .param("from", createdAt)
+                        .param("to", createdAt),
                 get(ALL_ORDERS).param("orderId", order.toString()).param("status", "PENDING"))) {
             assertThat(find(search.param("pageSize", "10000").with(ADMIN), "$.data.content", order))
                     .containsEntry("status", "PENDING");
         }
         mockMvc.perform(get(ALL_ORDERS)
                         .param("orderId", order.toString())
-                        .param("date", "2020-01-01")
+                        .param("to", "2020-01-01T00:00")
                         .with(ADMIN))
                 .andExpect(jsonPath("$.data.total_elements").value(0));
     }

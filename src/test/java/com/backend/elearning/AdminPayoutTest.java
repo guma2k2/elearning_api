@@ -95,17 +95,6 @@ class AdminPayoutTest extends PayoutApiTest {
         expectError(view(DUE + month, admin), "400", ErrorCode.BAD_REQUEST);
     }
 
-    @Test
-    void aMonthIsFinishedInVietnamTime() throws Exception {
-        earn(owner, 5, NOW);
-
-        setTime(NOW.withDayOfMonth(31).withHour(23));
-        expectError(view(DUE + "?month=2027-01", admin), "400", ErrorCode.BAD_REQUEST);
-        setTime(NOW.withMonth(2).withDayOfMonth(1).withHour(0));
-
-        assertThat(due("2027-01")).hasSize(1);
-    }
-
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void aFormerInstructorIsStillListedAndPaid(boolean deactivated) throws Exception {

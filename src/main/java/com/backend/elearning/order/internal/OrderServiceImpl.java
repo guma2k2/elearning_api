@@ -5,12 +5,14 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.common.util.Discounts;
+import com.backend.elearning.common.util.LocalTimes;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseGetVM;
 import com.backend.elearning.course.service.CoursePromotions;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StaffTimeZones;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.order.model.AdminOrderVM;
 import com.backend.elearning.order.model.Coupon;
@@ -26,12 +28,16 @@ import com.backend.elearning.order.model.OrderStatusVM;
 import com.backend.elearning.order.model.OrderVM;
 import com.backend.elearning.order.service.OrderService;
 import com.backend.elearning.payment.service.PaymentService;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -53,6 +59,7 @@ public class OrderServiceImpl implements OrderService {
     private final EnrollmentLookup enrollmentLookup;
     private final EarlierOrders earlierOrders;
     private final OrderLock orderLock;
+    private final StaffTimeZones staffTimeZones;
 
     public OrderServiceImpl(
             OrderRepository orderRepository,
@@ -64,7 +71,8 @@ public class OrderServiceImpl implements OrderService {
             PaymentService paymentService,
             EnrollmentLookup enrollmentLookup,
             EarlierOrders earlierOrders,
-            OrderLock orderLock) {
+            OrderLock orderLock,
+            StaffTimeZones staffTimeZones) {
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
         this.studentService = studentService;
@@ -75,6 +83,7 @@ public class OrderServiceImpl implements OrderService {
         this.enrollmentLookup = enrollmentLookup;
         this.earlierOrders = earlierOrders;
         this.orderLock = orderLock;
+        this.staffTimeZones = staffTimeZones;
     }
 
     @Override
@@ -184,24 +193,31 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public PageResponse<AdminOrderVM> getPageableOrders(
-            int pageNum, int pageSize, UUID keyword, EOrderStatus status, String date) {
+            int pageNum,
+            int pageSize,
+            @Nullable UUID keyword,
+            @Nullable EOrderStatus status,
+            @Nullable LocalDateTime from,
+            @Nullable LocalDateTime to,
+            @Nullable String timezone) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ApplicationException(ErrorCode.BAD_REQUEST);
+        }
+        ZoneId zone = staffTimeZones.ofRequest(timezone);
+        Instant start = from == null ? null : LocalTimes.toInstant(from, zone);
+        // The whole last second counts, because the time of an order has microseconds.
+        Instant end = to == null ? null : LocalTimes.toInstant(to, zone).plusSeconds(1);
 
         Pageable pageable = PageRequest.of(pageNum, pageSize);
-        Page<Order> orderPage = null;
+        Page<Order> orderPage;
         if (keyword != null && status != null) {
-            orderPage = orderRepository.findAllCustomWithStatusAndId(pageable, status, keyword, date);
+            orderPage = orderRepository.findAllCustomWithStatusAndId(pageable, status, keyword, start, end);
+        } else if (keyword != null) {
+            orderPage = orderRepository.findAllCustomWithId(pageable, keyword, start, end);
+        } else if (status != null) {
+            orderPage = orderRepository.findAllCustomWithStatus(pageable, status, start, end);
         } else {
-            if (keyword != null) {
-                orderPage = orderRepository.findAllCustomWithId(pageable, keyword, date);
-            } else if (status != null) {
-                orderPage = orderRepository.findAllCustomWithStatus(pageable, status, date);
-            } else {
-                if (date != null) {
-                    orderPage = orderRepository.findAllCustomAndDate(pageable, date);
-                } else {
-                    orderPage = orderRepository.findAllCustom(pageable);
-                }
-            }
+            orderPage = orderRepository.findAllCustom(pageable, start, end);
         }
         List<Order> orders = orderPage.getContent();
         List<AdminOrderVM> orderVMS = orders.stream()

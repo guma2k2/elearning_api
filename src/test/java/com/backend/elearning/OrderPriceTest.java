@@ -201,8 +201,8 @@ class OrderPriceTest extends PurchaseApiTest {
                 .param("month", "1")
                 .with(as(instructor, "INSTRUCTOR"))));
         String byCourse = body(mockMvc.perform(get("/api/v1/statistic/course")
-                .param("from", "2027-01-01 00:00:00")
-                .param("to", "2027-02-01 00:00:00")
+                .param("from", "2027-01-01T00:00:00")
+                .param("to", "2027-02-01T00:00:00")
                 .with(as(instructor, "INSTRUCTOR"))));
 
         assertThat(JsonPath.<Integer>read(year, "$.data[0].total")).isEqualTo(126_000);

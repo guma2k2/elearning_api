@@ -3,16 +3,11 @@ package com.backend.elearning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import org.apache.poi.ss.usermodel.CellType;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** The Excel files show the numbers of the view APIs (spec 016, B5). */
@@ -59,24 +54,6 @@ class StatisticExportTest extends StatisticApiTest {
 
             assertThat(expected).hasSize(caller == admin ? 3 : 2);
             assertThat(rows(COURSE + EXPORT + WHOLE_YEAR, caller)).isEqualTo(expected);
-        }
-    }
-
-    private List<List<Object>> rows(String path, RequestPostProcessor caller) throws Exception {
-        MockHttpServletResponse response =
-                mockMvc.perform(get(path).with(caller)).andReturn().getResponse();
-        assertThat(response.getHeader("Content-Disposition")).isEqualTo("attachment; filename=statistics.xlsx");
-        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
-            List<List<Object>> rows = new ArrayList<>();
-            for (Row row : workbook.getSheetAt(0)) {
-                List<Object> cells = new ArrayList<>();
-                row.forEach(cell -> cells.add(
-                        cell.getCellType() == CellType.NUMERIC
-                                ? (Object) (int) cell.getNumericCellValue()
-                                : cell.getStringCellValue()));
-                rows.add(cells);
-            }
-            return rows;
         }
     }
 }

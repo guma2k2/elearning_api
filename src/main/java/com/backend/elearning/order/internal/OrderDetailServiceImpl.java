@@ -6,6 +6,8 @@ import com.backend.elearning.order.api.CourseRevenueDto;
 import com.backend.elearning.order.api.DailyRevenueDto;
 import com.backend.elearning.order.service.OrderDetailService;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -48,8 +50,21 @@ public class OrderDetailServiceImpl implements OrderDetailService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DailyRevenueDto> findDailyRevenue(Instant start, Instant end, @Nullable String instructorEmail) {
-        return orderDetailRepository.findDailyRevenue(start, end, instructorEmail);
+    public List<DailyRevenueDto> findDailyRevenue(
+            LocalDate start, LocalDate end, ZoneId zone, @Nullable String instructorEmail) {
+        Instant[] laterDays = start.plusDays(1)
+                .datesUntil(end)
+                .map(day -> day.atStartOfDay(zone).toInstant())
+                .toArray(Instant[]::new);
+        return orderDetailRepository
+                .findDailyRevenue(
+                        start.atStartOfDay(zone).toInstant(),
+                        end.atStartOfDay(zone).toInstant(),
+                        laterDays,
+                        instructorEmail)
+                .stream()
+                .map(day -> new DailyRevenueDto(start.plusDays(day.getDayNumber()), day.getTotal()))
+                .toList();
     }
 
     @Override

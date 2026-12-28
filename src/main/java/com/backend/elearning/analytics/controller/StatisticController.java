@@ -5,13 +5,11 @@ import com.backend.elearning.analytics.model.StatisticCourse;
 import com.backend.elearning.analytics.model.StatisticTime;
 import com.backend.elearning.analytics.service.StatisticService;
 import com.backend.elearning.common.response.ApiResponse;
-import com.backend.elearning.common.util.DateTimeUtils;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.List;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -56,14 +54,8 @@ public class StatisticController {
 
     @GetMapping("/statistic/course")
     public ResponseEntity<ApiResponse<List<StatisticCourse>>> getByCourse(
-            @RequestParam(value = "from", required = false)
-                    @NotNull(message = FROM_REQUIRED)
-                    @DateTimeFormat(pattern = DateTimeUtils.PATTERN_REQUEST)
-                    LocalDateTime from,
-            @RequestParam(value = "to", required = false)
-                    @NotNull(message = TO_REQUIRED)
-                    @DateTimeFormat(pattern = DateTimeUtils.PATTERN_REQUEST)
-                    LocalDateTime to) {
+            @RequestParam(value = "from", required = false) @NotNull(message = FROM_REQUIRED) LocalDateTime from,
+            @RequestParam(value = "to", required = false) @NotNull(message = TO_REQUIRED) LocalDateTime to) {
         return ResponseEntity.ok(ApiResponse.success(statisticService.getByCourse(from, to)));
     }
 
@@ -80,14 +72,8 @@ public class StatisticController {
 
     @GetMapping("/statistic/course/export")
     public ResponseEntity<byte[]> exportByCourse(
-            @RequestParam(value = "from", required = false)
-                    @NotNull(message = FROM_REQUIRED)
-                    @DateTimeFormat(pattern = DateTimeUtils.PATTERN_REQUEST)
-                    LocalDateTime from,
-            @RequestParam(value = "to", required = false)
-                    @NotNull(message = TO_REQUIRED)
-                    @DateTimeFormat(pattern = DateTimeUtils.PATTERN_REQUEST)
-                    LocalDateTime to) {
+            @RequestParam(value = "from", required = false) @NotNull(message = FROM_REQUIRED) LocalDateTime from,
+            @RequestParam(value = "to", required = false) @NotNull(message = TO_REQUIRED) LocalDateTime to) {
         return excelFile(statisticService.exportByCourse(from, to));
     }
 
