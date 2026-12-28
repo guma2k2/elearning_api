@@ -68,8 +68,12 @@ public class StudentServiceImpl implements StudentService {
                 .findByIdForUpdate(studentPutVM.id())
                 .orElseThrow(() -> new ApplicationException(ErrorCode.UNAUTHORIZED));
         SecurityUtils.requireCurrentUser(student.getEmail());
-        student.setFirstName(studentPutVM.firstName());
-        student.setLastName(studentPutVM.lastName());
+        if (studentPutVM.firstName() != null) {
+            student.setFirstName(studentPutVM.firstName());
+        }
+        if (studentPutVM.lastName() != null) {
+            student.setLastName(studentPutVM.lastName());
+        }
         if (studentPutVM.gender() != null) {
             student.setGender(EGender.valueOf(studentPutVM.gender()));
         }
@@ -80,6 +84,9 @@ public class StudentServiceImpl implements StudentService {
                 && !studentPutVM.photo().isEmpty()
                 && !studentPutVM.photo().isBlank()) {
             student.setPhoto(studentPutVM.photo());
+        }
+        if (studentPutVM.timezone() != null) {
+            student.setTimezone(studentPutVM.timezone());
         }
         // update
         studentRepository.saveAndFlush(student);

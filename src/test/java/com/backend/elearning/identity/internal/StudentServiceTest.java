@@ -85,7 +85,7 @@ public class StudentServiceTest {
     @ParameterizedTest
     @CsvSource({"current@example.com,", "new@example.com,", "'',", ",password", ",''"})
     void shouldRejectUpdate_whenEmailOrPasswordIsSent(String email, String password) {
-        StudentPutVM request = new StudentPutVM(1L, email, "John", "Doe", password, "MALE", "photo.png", 1, 1, 1990);
+        StudentPutVM request = new StudentPutVM(1L, email, "John", "Doe", password, "MALE", "photo.png", 1, 1, 1990, null);
 
         ApplicationException ex =
                 assertThrows(ApplicationException.class, () -> studentService.updateProfileStudent(request));
@@ -129,6 +129,6 @@ public class StudentServiceTest {
     }
 
     private StudentPutVM profile(Long id, String photo) {
-        return new StudentPutVM(id, null, "John", "Doe", null, "MALE", photo, 1, 1, 1990);
+        return new StudentPutVM(id, null, "John", "Doe", null, "MALE", photo, 1, 1, 1990, null);
     }
 }

@@ -145,7 +145,7 @@ The points below come from the code on `dev`, which includes spec 016.
 
 17. Students and staff have a `timezone`, with the same values as in rule 9. New and existing accounts have none, and count as `UTC` until they set one. The server never sets it by itself.
 18. `timezone` and `language` are changed with the existing profile update: `PUT /api/v1/students/profile` for students and `PUT /api/v1/admin/users/{id}` for staff. There is no separate API. Both fields are optional: a missing field or null keeps the saved value. In the student update, this also applies to `first_name` and `last_name`, so a student without a last name can save a time zone. An empty name is saved, as today. The staff update still needs all its other fields, as today. A wrong time zone name, or a language other than `vi` and `en`, returns `bad_request`, and nothing of the profile is saved. Who may update which profile stays as today, so an admin can also change them for a staff user.
-19. `user.timezone` is in the responses to a login and a profile update, so the client knows when to send the browser's. `GET /api/v1/admin/users/{id}` returns `timezone` and `language` too, so an admin sees the current values. The public instructor profile returns neither. A change does not move any saved time, such as the start of a coupon.
+19. `user.timezone` is in the responses to a login and a profile update, so the client knows when to send the browser's. `GET /api/v1/admin/users/{id}` returns `timezone` and `language` too, so an admin sees the current values. The profile in `GET /api/v1/users/{id}` returns neither. A change does not move any saved time, such as the start of a coupon.
 
 ### B. Language
 
@@ -363,7 +363,7 @@ The response has the updated profile, with `timezone` and `language`.
 - [ ] `Asia/Saigon` gives the same result as `Asia/Ho_Chi_Minh`. `+07:00`, `GMT+7`, `SystemV/PST8`, `abc` and an empty string return `bad_request`, in a request and in a profile update.
 - [ ] A new and an existing account have `timezone` `null`. A student, an instructor and an admin can each change `timezone` and `language` with their profile update. Without these fields, or with null, the saved values stay. Saved coupons do not move.
 - [ ] A student without a last name can save `timezone` with only `id` and `timezone`. Missing or null names keep the saved ones.
-- [ ] `GET /api/v1/admin/users/{id}` returns `timezone` and `language`. The public instructor profile does not.
+- [ ] `GET /api/v1/admin/users/{id}` returns `timezone` and `language`. `GET /api/v1/users/{id}` does not.
 - [ ] A student cannot change another student, and an instructor cannot change another staff user, as today. An admin can.
 - [ ] In `America/New_York`, `2027-03-14T02:30:00` is saved as `2027-03-14T07:30:00Z`, and `2027-11-07T01:30:00` as `2027-11-07T05:30:00Z`.
 - [ ] On the days when `America/New_York` changes its clocks (23 and 25 hours), no order is lost or counted twice.

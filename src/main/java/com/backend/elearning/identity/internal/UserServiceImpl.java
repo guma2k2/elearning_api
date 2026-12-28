@@ -5,6 +5,7 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.model.StaffUserVM;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserGetDetailVm;
 import com.backend.elearning.identity.model.UserListGetVM;
@@ -64,12 +65,12 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public UserGetDetailVm getUser(Long userId) {
+    public StaffUserVM getUser(Long userId) {
         log.info("received userId: {}", userId);
         User user = userRepository
                 .findById(userId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userId));
-        return new UserGetDetailVm(
+        UserGetDetailVm detail = new UserGetDetailVm(
                 userId,
                 user.getEmail(),
                 user.getFirstName(),
@@ -79,6 +80,7 @@ public class UserServiceImpl implements UserService {
                 user.getPhoto(),
                 user.getDateOfBirth().toString(),
                 user.getRole().name());
+        return new StaffUserVM(detail, user.getTimezone());
     }
 
     @Override
@@ -141,6 +143,8 @@ public class UserServiceImpl implements UserService {
         Optional.ofNullable(userPutVm.photo())
                 .filter(photo -> !photo.isEmpty() && !photo.isBlank())
                 .ifPresent(user::setPhoto);
+
+        Optional.ofNullable(userPutVm.timezone()).ifPresent(user::setTimezone);
 
         newPassword.ifPresent(pass -> user.setPassword(passwordEncoder.encode(pass)));
         userRepository.save(user);
