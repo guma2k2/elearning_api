@@ -52,7 +52,9 @@ public class StudentServiceImpl implements StudentService {
     @Override
     @Transactional
     public void updateStatusStudent(boolean status, Long studentId) {
-        studentRepository.updateStatusStudent(status, studentId);
+        if (studentRepository.updateStatusStudent(status, studentId) == 0) {
+            throw new ApplicationException(ErrorCode.STUDENT_NOT_FOUND, studentId);
+        }
         if (!status) {
             loginSessionService.endAllOfStudent(studentId);
         }

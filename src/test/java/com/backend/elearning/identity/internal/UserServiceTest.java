@@ -311,7 +311,7 @@ public class UserServiceTest {
     @Test
     void shouldThrowNotFoundException_whenDeletingNonExistentUser() {
         Long userId = 999L;
-        when(userRepository.findByIdCustom(userId)).thenReturn(Optional.empty());
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.empty());
 
         assertThrows(ApplicationException.class, () -> userService.delete(userId));
     }
@@ -320,7 +320,7 @@ public class UserServiceTest {
     void shouldDeleteUserSuccessfully() {
         Long userId = 1L;
         User user = new User();
-        when(userRepository.findByIdCustom(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
 
         userService.delete(userId);
 

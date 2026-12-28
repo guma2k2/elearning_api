@@ -1,13 +1,19 @@
 package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.course.model.Course;
+import com.backend.elearning.course.model.CourseStatus;
+import com.backend.elearning.discussion.model.UserAnswer;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
+import com.backend.elearning.order.model.EOrderStatus;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.HashMap;
@@ -19,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -233,6 +240,167 @@ class UserManagementTest extends CourseApiTest {
                 ErrorCode.USER_EMAIL_DUPLICATED);
     }
 
+    @Test
+    void adminsCannotDeactivateOrDeleteThemselves() throws Exception {
+        Long id = findStaff(admin).getId();
+        Map<String, Object> before = row(admin);
+
+        for (MockHttpServletRequestBuilder request : List.of(
+                put(USERS + "/{id}/status/false", id),
+                delete(USERS + "/{id}", id),
+                json(put(USERS + "/{id}", id), with(profile(), "active", false)))) {
+            expectError(asAdmin(request), "400", ErrorCode.OWN_ACCOUNT_NOT_ALLOWED);
+        }
+
+        assertThat(row(admin)).isEqualTo(before);
+    }
+
+    @Test
+    void adminsCanManageOtherAdmins() throws Exception {
+        transaction.executeWithoutResult(_ -> findStaff(otherInstructor).setRole(ERole.ROLE_ADMIN));
+        Long id = findStaff(otherInstructor).getId();
+
+        for (boolean active : List.of(false, false, true)) {
+            asAdmin(put(USERS + "/{id}/status/{status}", id, active))
+                    .andExpect(jsonPath("$.status").value("204"));
+            assertThat(row(otherInstructor)).containsEntry("active", active);
+        }
+        update(otherInstructor, with(profile(), "active", false))
+                .andExpect(jsonPath("$.data.active").value(false));
+        asAdmin(delete(USERS + "/{id}", id)).andExpect(jsonPath("$.status").value("204"));
+        assertThat(countUsersWithId(id)).isZero();
+    }
+
+    /** The two tables count their ids separately, so a student can have the id of the admin. */
+    @Test
+    void aStudentWithTheIdOfTheAdminCanBeDeactivated() throws Exception {
+        long id = 500_000;
+        jdbcTemplate.update("update \"user\" set id = ? where email = ?", id, admin);
+        jdbcTemplate.update("update student set id = ? where email = ?", id, otherStudent);
+
+        asAdmin(put("/api/v1/admin/students/{id}/status/false", id))
+                .andExpect(jsonPath("$.status").value("204"));
+
+        assertThat(jdbcTemplate.queryForObject("select active from student where id = ?", Boolean.class, id))
+                .isFalse();
+    }
+
+    @Test
+    void instructorsCannotDeactivateThemselvesButGetNoError() throws Exception {
+        mockMvc.perform(json(put(USERS + "/" + findStaff(owner).getId()), with(profile(), "active", false))
+                        .with(asStaff(owner)))
+                .andExpect(jsonPath("$.data.first_name").value("Changed"))
+                .andExpect(jsonPath("$.data.active").value(true));
+    }
+
+    @Test
+    void unknownIdsAreErrors() throws Exception {
+        for (MockHttpServletRequestBuilder request : List.of(
+                get(USERS + "/{id}", UNKNOWN_ID),
+                delete(USERS + "/{id}", UNKNOWN_ID),
+                put(USERS + "/{id}/status/true", UNKNOWN_ID),
+                put(USERS + "/{id}/status/false", UNKNOWN_ID),
+                json(put(USERS + "/{id}", UNKNOWN_ID), profile()))) {
+            expectError(asAdmin(request), "400", ErrorCode.USER_NOT_FOUND);
+        }
+        for (boolean active : List.of(true, false)) {
+            expectError(
+                    asAdmin(put("/api/v1/admin/students/{id}/status/{status}", UNKNOWN_ID, active)),
+                    "400",
+                    ErrorCode.STUDENT_NOT_FOUND);
+        }
+    }
+
+    /** What keeps a user from being deleted. */
+    enum UserData {
+        COURSE,
+        ANSWER,
+        EARNING,
+        PAYOUT
+    }
+
+    @ParameterizedTest
+    @EnumSource(UserData.class)
+    void aUserWithDataCannotBeDeleted(UserData data) throws Exception {
+        save(data, otherInstructor);
+        Long id = findStaff(otherInstructor).getId();
+        Map<String, Object> before = row(otherInstructor);
+
+        ResultActions deletion = asAdmin(delete(USERS + "/{id}", id));
+
+        expectError(deletion, "400", ErrorCode.USER_IN_USE);
+        deletion.andExpect(jsonPath("$.message").value(ErrorCode.USER_IN_USE.format(id)));
+        assertThat(row(otherInstructor)).isEqualTo(before);
+        jdbcTemplate.update("delete from instructor_earning where instructor_id = ?", id);
+        jdbcTemplate.update("delete from payout where instructor_id = ?", id);
+    }
+
+    @Test
+    void anAdminWhoPaidOthersCanBeDeleted() throws Exception {
+        transaction.executeWithoutResult(_ -> findStaff(otherInstructor).setRole(ERole.ROLE_ADMIN));
+        Long adminId = findStaff(otherInstructor).getId();
+        savePayout(owner, adminId);
+
+        asAdmin(delete(USERS + "/{id}", adminId)).andExpect(jsonPath("$.status").value("204"));
+
+        Long ownerId = findStaff(owner).getId();
+        assertThat(jdbcTemplate.queryForObject(
+                        "select paid_by from payout where instructor_id = ?", Long.class, ownerId))
+                .isEqualTo(adminId);
+        jdbcTemplate.update("delete from payout where instructor_id = ?", ownerId);
+    }
+
+    @Test
+    void aUserWhoGetsACourseDuringTheDeletionIsKept() throws Exception {
+        Long id = findStaff(otherInstructor).getId();
+
+        ResultActions deletion = sendWhileLocked(
+                () -> save(UserData.COURSE, otherInstructor), () -> asAdmin(delete(USERS + "/{id}", id)));
+
+        expectError(deletion, "400", ErrorCode.USER_IN_USE);
+        assertThat(countUsersWithId(id)).isEqualTo(1);
+    }
+
+    private void save(UserData data, String email) {
+        transaction.executeWithoutResult(_ -> {
+            User user = findStaff(email);
+            switch (data) {
+                case COURSE ->
+                    entityManager.persist(Course.builder()
+                            .title("Other " + suffix)
+                            .slug("other-" + suffix)
+                            .status(CourseStatus.UNPUBLISHED)
+                            .user(user)
+                            .build());
+                case ANSWER ->
+                    entityManager.persist(
+                            UserAnswer.builder().content("Answer").user(user).build());
+                case EARNING -> saveEarning(user);
+                case PAYOUT -> savePayout(email, findStaff(admin).getId());
+            }
+        });
+    }
+
+    private void saveEarning(User instructor) {
+        saveOrderOf(courseId, 1, EOrderStatus.SUCCESS, false);
+        entityManager.flush();
+        jdbcTemplate.update("""
+                insert into instructor_earning (instructor_id, order_detail_id, final_price, percent, amount, earned_at)
+                select ?, max(id), 2, 50, 1, now() from order_detail where course_id = ?""", instructor.getId(), courseId);
+    }
+
+    private void savePayout(String instructor, Long paidBy) {
+        jdbcTemplate.update("""
+                insert into payout (instructor_id, month, amount, reference, bank_name, account_number, account_name,
+                                    paid_at, paid_by)
+                values (?, '2026-12-01', 1, 'FT1', 'TPBank', '0123456', 'NGUYEN VAN A', now(), ?)
+                """, findStaff(instructor).getId(), paidBy);
+    }
+
+    private long countUsersWithId(Long id) {
+        return jdbcTemplate.queryForObject("select count(*) from \"user\" where id = ?", Long.class, id);
+    }
+
     private void expectNothingCreated(Map<String, Object> body, ErrorCode expected) throws Exception {
         long before = countUsers();
         expectError(create(body), "400", expected);
@@ -254,9 +422,15 @@ class UserManagementTest extends CourseApiTest {
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, Map<String, Object> body) throws Exception {
-        return mockMvc.perform(request.with(asStaff(admin))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(JSON.writeValueAsString(body)));
+        return asAdmin(json(request, body));
+    }
+
+    private ResultActions asAdmin(MockHttpServletRequestBuilder request) throws Exception {
+        return mockMvc.perform(request.with(asStaff(admin)));
+    }
+
+    private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, Map<String, Object> body) {
+        return request.contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(body));
     }
 
     private Map<String, Object> newUser() {

@@ -35,7 +35,10 @@ public enum ErrorCode {
     MAX_UPLOAD_SIZE_EXCEEDED("max_upload_size_exceeded", "Maximum upload size exceeded"),
     USER_NOT_FOUND("user_not_found", "User %s not found"),
     USER_EMAIL_DUPLICATED("user_email_duplicated", "Email %s already exists"),
-    USER_HAS_COURSES("user_has_courses", "User has courses and cannot be deleted"),
+    USER_IN_USE(
+            "user_in_use",
+            "User %s has courses or other records and cannot be deleted. Deactivate the account instead"),
+    OWN_ACCOUNT_NOT_ALLOWED("own_account_not_allowed", "You cannot deactivate or delete your own account"),
     STUDENT_NOT_FOUND("student_not_found", "Student %s not found"),
     STUDENT_EMAIL_DUPLICATED("student_email_duplicated", "Student email %s already exists"),
     CATEGORY_NOT_FOUND("category_not_found", "Category %s not found"),

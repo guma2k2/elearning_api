@@ -57,7 +57,7 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
         set s.active = :status, s.emailVerified = true
         where s.id = :id
     """)
-    void updateStatusStudent(@Param("status") boolean status, @Param("id") Long studentId);
+    int updateStatusStudent(@Param("status") boolean status, @Param("id") Long studentId);
 
     @Query(value = """
             select c

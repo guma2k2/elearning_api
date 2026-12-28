@@ -64,5 +64,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
         set s.active = :status
         where s.id = :id
     """)
-    void updateStatusUser(@Param("status") boolean status, @Param("id") Long userId);
+    int updateStatusUser(@Param("status") boolean status, @Param("id") Long userId);
 }

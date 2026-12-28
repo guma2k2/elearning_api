@@ -183,7 +183,7 @@ class PayoutAccountTest extends PayoutApiTest {
     void anInstructorWithOnlyAnAccountCanBeDeleted() throws Exception {
         saveAccount(otherInstructor, NUMBER);
 
-        mockMvc.perform(delete("/api/v1/admin/users/" + idOf(otherInstructor)).with(admin))
+        mockMvc.perform(delete("/api/v1/admin/users/" + idOf(otherInstructor)).with(asStaff("admin-" + code)))
                 .andExpect(jsonPath("$.status").value("204"));
 
         assertThat(count("payout_account")).isZero();

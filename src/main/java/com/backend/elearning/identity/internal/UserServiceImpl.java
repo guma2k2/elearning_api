@@ -78,7 +78,7 @@ public class UserServiceImpl implements UserService {
         log.info("received userId: {}", userId);
         User user = userRepository
                 .findById(userId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userId));
+                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
         UserGetDetailVm detail = new UserGetDetailVm(
                 userId,
                 user.getEmail(),
@@ -134,6 +134,9 @@ public class UserServiceImpl implements UserService {
         if (ownAccount && (emailChanged || newPassword.isPresent())) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
+        if (admin && !userPutVm.active()) {
+            requireOtherAccount(userId);
+        }
         newPassword.ifPresent(passwordPolicyService::requireAcceptable);
         if (emailChanged) {
             staffEmails.requireUnused(email, userId);
@@ -174,10 +177,23 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void delete(Long userId) {
         log.info("received userId: {}", userId);
+        requireOtherAccount(userId);
         User user = userRepository
-                .findByIdCustom(userId)
+                .findByIdForUpdate(userId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
         userRepository.delete(user);
+        try {
+            userRepository.flush();
+        } catch (DataIntegrityViolationException _) {
+            // Only the database knows every module that refers to the user.
+            throw new ApplicationException(ErrorCode.USER_IN_USE, userId);
+        }
+    }
+
+    private static void requireOtherAccount(Long userId) {
+        if (userId.equals(CurrentStaff.id())) {
+            throw new ApplicationException(ErrorCode.OWN_ACCOUNT_NOT_ALLOWED);
+        }
     }
 
     @Override
@@ -209,7 +225,12 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void updateStatus(boolean status, Long userId) {
         log.info("received status: {}, userId: {}", status, userId);
-        userRepository.updateStatusUser(status, userId);
+        if (!status) {
+            requireOtherAccount(userId);
+        }
+        if (userRepository.updateStatusUser(status, userId) == 0) {
+            throw new ApplicationException(ErrorCode.USER_NOT_FOUND, userId);
+        }
         if (!status) {
             loginSessionService.endAllOfStaff(userId);
         }
