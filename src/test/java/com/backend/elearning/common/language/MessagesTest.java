@@ -28,6 +28,12 @@ class MessagesTest {
     private static final Path SOURCES = Path.of("src/main/java");
     private static final Path MESSAGES = Path.of("src/main/resources/messages");
     private static final Pattern PHRASE_KEY = Pattern.compile("\"(phrase\\.[a-z_.]+)\"(?:,\\s*\"([^\"]*)\")?");
+    private static final Pattern VALIDATION_KEY = Pattern.compile("\"\\{(validation\\.[a-z_.]+)}\"");
+    private static final Pattern CONSTRAINT_TEXT = Pattern.compile("message\\s*=\\s*\"([^{\"][^\"]*)\"");
+    private static final Pattern CONSTRAINT_WITHOUT_TEXT =
+            Pattern.compile("@(NotBlank|NotNull|NotEmpty|Size|Min|Max|Email|Pattern|Positive|Digits)\\s");
+    // Only the log shows the constraints of settings.
+    private static final String SETTINGS_FILE = "Properties.java";
     private static final Pattern ARGUMENT = Pattern.compile("%(?:\\d+\\$)?s|\\$?\\{[^}]+}");
 
     private final Properties english = load("messages.properties");
@@ -59,6 +65,26 @@ class MessagesTest {
             onlyVietnamese.removeIf(key -> key.startsWith("error.") || key.startsWith("phrase."));
             softly.assertThat(english.stringPropertyNames()).containsAll(onlyVietnamese);
         });
+    }
+
+    @Test
+    void everyConstraintHasAKeyThatExists() throws IOException {
+        List<String> used = findInSources(VALIDATION_KEY).stream()
+                .map(key -> key.group(1))
+                .distinct()
+                .toList();
+        List<String> withoutText = findInSources(CONSTRAINT_WITHOUT_TEXT).stream()
+                .map(constraint -> "jakarta.validation.constraints.%s.message".formatted(constraint.group(1)))
+                .distinct()
+                .toList();
+
+        assertThat(findInSources(CONSTRAINT_TEXT))
+                .extracting(MatchResult::group)
+                .isEmpty();
+        assertThat(english.stringPropertyNames()).containsAll(used).containsAll(withoutText);
+        assertThat(english.stringPropertyNames())
+                .filteredOn(key -> key.startsWith("validation."))
+                .containsExactlyInAnyOrderElementsOf(used);
     }
 
     @Test
@@ -112,6 +138,7 @@ class MessagesTest {
     private static List<MatchResult> findInSources(Pattern pattern) throws IOException {
         try (Stream<Path> files = Files.walk(SOURCES)) {
             return files.filter(file -> file.toString().endsWith(".java"))
+                    .filter(file -> !file.toString().endsWith(SETTINGS_FILE))
                     .flatMap(file -> pattern.matcher(read(file)).results())
                     .toList();
         }

@@ -17,7 +17,7 @@ public @interface EnumPattern {
 
     String regexp();
 
-    String message() default "{name} must match {regexp}";
+    String message() default "{validation.enum_pattern}";
 
     Class<?>[] groups() default {};
 

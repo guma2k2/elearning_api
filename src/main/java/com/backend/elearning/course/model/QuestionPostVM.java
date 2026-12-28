@@ -9,12 +9,12 @@ import java.util.List;
 public record QuestionPostVM(
         Long id,
 
-        @NotBlank(message = "title must not be blank")
-        @Size(max = 2_000, message = "title must have at most 2000 characters")
+        @NotBlank(message = "{validation.title.not_blank}")
+        @Size(max = 2_000, message = "{validation.title.max_length}")
         String title,
 
-        @NotNull(message = "type must not be null") QuestionType type,
-        @NotNull(message = "quiz_id must not be null") Long quizId,
+        @NotNull(message = "{validation.type.not_null}") QuestionType type,
+        @NotNull(message = "{validation.quiz_id.not_null}") Long quizId,
 
-        @NotNull(message = "answers must not be null")
-        List<@NotNull(message = "answer must not be null") @Valid AnswerVM> answers) {}
+        @NotNull(message = "{validation.answers.not_null}")
+        List<@NotNull(message = "{validation.answer.not_null}") @Valid AnswerVM> answers) {}

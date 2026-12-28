@@ -8,11 +8,11 @@ import jakarta.validation.constraints.Size;
 
 /** The course of a review never changes, so a course_id is ignored. */
 public record ReviewPutVM(
-        @NotBlank(message = "content must not be blank")
-        @Size(max = 2000, message = "content must have at most 2000 characters")
+        @NotBlank(message = "{validation.content.not_blank}")
+        @Size(max = 2000, message = "{validation.content.max_length}")
         String content,
 
-        @NotNull(message = "rating star must not be null")
-        @Min(value = 1, message = "rating star must be from 1 to 5")
-        @Max(value = 5, message = "rating star must be from 1 to 5")
+        @NotNull(message = "{validation.rating_star.not_null}")
+        @Min(value = 1, message = "{validation.rating_star.range}")
+        @Max(value = 5, message = "{validation.rating_star.range}")
         Integer ratingStar) {}

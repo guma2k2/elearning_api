@@ -6,11 +6,11 @@ import jakarta.validation.constraints.Size;
 public record AnswerVM(
         Long id,
 
-        @NotBlank(message = "answer_text must not be blank")
-        @Size(max = 2_000, message = "answer_text must have at most 2000 characters")
+        @NotBlank(message = "{validation.answer_text.not_blank}")
+        @Size(max = 2_000, message = "{validation.answer_text.max_length}")
         String answerText,
 
-        @Size(max = 2_000, message = "reason must have at most 2000 characters")
+        @Size(max = 2_000, message = "{validation.reason.max_length}")
         String reason,
 
         boolean correct) {

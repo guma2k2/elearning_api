@@ -8,5 +8,5 @@ import java.util.List;
 public record OrderPostDto(
         String couponCode,
 
-        @NotEmpty(message = "order_details must not be empty")
-        List<@NotNull(message = "order_details must not contain null") @Valid OrderDetailPostDto> orderDetails) {}
+        @NotEmpty(message = "{validation.order_details.not_empty}")
+        List<@NotNull(message = "{validation.order_details.no_null}") @Valid OrderDetailPostDto> orderDetails) {}

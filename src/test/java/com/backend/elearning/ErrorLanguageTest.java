@@ -3,6 +3,7 @@ package com.backend.elearning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
@@ -140,6 +141,38 @@ class ErrorLanguageTest extends CourseApiTest {
                 ErrorCode.BAD_REQUEST,
                 "Invalid value for parameter 'id'",
                 "Giá trị của tham số 'id' không hợp lệ");
+    }
+
+    @Test
+    void validation(CapturedOutput output) throws Exception {
+        String longTitle = """
+                {"title": "%s", "type": "SINGLE_CHOICE", "quiz_id": 1, "answers": []}""".formatted("a".repeat(2001));
+        expectError(
+                () -> json(post(QUESTIONS), longTitle).with(asStaff(owner)),
+                ErrorCode.BAD_REQUEST,
+                "title must have at most 2000 characters",
+                "title phải có tối đa 2000 ký tự");
+        assertThat(output).contains("Validation error: title: Size").doesNotContain("phải có tối đa");
+    }
+
+    @Test
+    void validationWithAValueAndWithoutATextOfItsOwn() throws Exception {
+        expectError(
+                () -> get("/api/v1/admin/courses/paging").param("pageNum", "-1").with(asStaff(owner)),
+                ErrorCode.BAD_REQUEST,
+                "pageNum must be at least 0",
+                "pageNum phải từ 0 trở lên");
+        expectError(
+                () -> json(post("/api/v1/payments/sepay"), "{}").with(as(otherStudent, "STUDENT")),
+                ErrorCode.BAD_REQUEST,
+                "must not be null",
+                "không được để trống");
+        expectError(
+                () -> json(put("/api/v1/students/profile"), """
+                        {"id": 1, "timezone": "GMT+7"}""").with(as(otherStudent, "STUDENT")),
+                ErrorCode.BAD_REQUEST,
+                "timezone must be a time zone name such as Asia/Ho_Chi_Minh",
+                "timezone phải là tên múi giờ, chẳng hạn Asia/Ho_Chi_Minh");
     }
 
     @Test

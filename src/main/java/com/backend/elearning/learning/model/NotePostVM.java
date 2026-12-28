@@ -7,11 +7,10 @@ import jakarta.validation.constraints.Size;
 public record NotePostVM(
         Long id,
 
-        @NotBlank(message = "content must not be blank")
-        @Size(max = 500, message = "content must have at most 500 characters")
+        @NotBlank(message = "{validation.content.not_blank}")
+        @Size(max = 500, message = "{validation.content.max_length}")
         String content,
 
-        @Min(value = 0, message = "second must be at least 0")
-        int second,
+        @Min(value = 0, message = "{validation.second.min}") int second,
 
         Long lectureId) {}

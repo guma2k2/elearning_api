@@ -12,11 +12,10 @@ import java.util.stream.Stream;
 public record CoursePostVM(
         Long id,
 
-        @NotBlank(message = "title must not be blank")
-        @Size(max = 60, message = "title must have at most 60 characters")
+        @NotBlank(message = "{validation.title.not_blank}") @Size(max = 60, message = "{validation.title.max_length}")
         String title,
 
-        @Size(max = 255, message = "headline must have at most 255 characters")
+        @Size(max = 255, message = "{validation.headline.max_length}")
         String headline,
 
         String[] objectives,
@@ -32,21 +31,22 @@ public record CoursePostVM(
 
         Long price,
 
-        @Size(max = 255, message = "image must have at most 255 characters")
+        @Size(max = 255, message = "{validation.image.max_length}")
         String image,
 
         boolean free,
 
-        @NotNull(message = "category_id must not be null") Integer categoryId) {
+        @NotNull(message = "{validation.category_id.not_null}")
+        Integer categoryId) {
 
     private static final int MAX_LINE_LENGTH = 255;
 
-    @AssertTrue(message = "price must be at least 1 for a paid course")
+    @AssertTrue(message = "{validation.price.paid_course}")
     public boolean isPriceValid() {
         return Course.isPriceValid(free, price);
     }
 
-    @AssertTrue(message = "each line of objectives, requirements and target_audiences must have at most 255 characters")
+    @AssertTrue(message = "{validation.course_lines.max_length}")
     public boolean isLineLengthValid() {
         return Stream.of(objectives, requirements, targetAudiences)
                 .filter(Objects::nonNull)

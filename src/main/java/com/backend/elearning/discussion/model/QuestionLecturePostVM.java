@@ -5,11 +5,11 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record QuestionLecturePostVM(
-        @NotBlank(message = "title must not be blank")
-        @Size(max = 255, message = "title must have at most 255 characters")
+        @NotBlank(message = "{validation.title.not_blank}") @Size(max = 255, message = "{validation.title.max_length}")
         String title,
 
-        @Size(max = 5000, message = "description must have at most 5000 characters")
+        @Size(max = 5000, message = "{validation.description.max_length}")
         String description,
 
-        @NotNull(message = "lecture id must not be null") Long lectureId) {}
+        @NotNull(message = "{validation.lecture_id.not_null}")
+        Long lectureId) {}

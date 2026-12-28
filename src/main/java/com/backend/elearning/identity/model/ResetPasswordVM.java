@@ -6,4 +6,5 @@ import jakarta.validation.constraints.NotBlank;
 public record ResetPasswordVM(
         @NotBlank String email,
 
-        @NotBlank(message = "password must not be blank") String password) {}
+        @NotBlank(message = "{validation.password.not_blank}")
+        String password) {}

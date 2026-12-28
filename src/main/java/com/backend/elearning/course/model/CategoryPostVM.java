@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotEmpty;
 
 public record CategoryPostVM(
         Integer id,
-        @NotEmpty(message = "name must not be empty") String name,
+        @NotEmpty(message = "{validation.name.not_empty}") String name,
         String description,
         boolean isPublish,
         Integer parentId) {}

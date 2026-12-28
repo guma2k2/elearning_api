@@ -34,7 +34,7 @@ public class AdminPayoutController {
     @GetMapping("/due")
     public ResponseEntity<ApiResponse<PageResponse<PayoutDueVM>>> getDue(
             // Not required by Spring, because a missing parameter would return internal_error.
-            @RequestParam(value = "month", required = false) @NotNull(message = "month must not be null")
+            @RequestParam(value = "month", required = false) @NotNull(message = "{validation.month.not_null}")
                     YearMonth month,
             @RequestParam(value = "pageNum", defaultValue = PageableConstant.DEFAULT_PAGE_NUMBER)
                     @Min(value = 0, message = PageableConstant.INVALID_PAGE_NUMBER)

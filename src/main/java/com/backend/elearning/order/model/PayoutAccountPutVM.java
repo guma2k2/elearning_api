@@ -6,19 +6,17 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record PayoutAccountPutVM(
-        @NotBlank(message = "bank_name must not be blank")
-        @Size(max = 100, message = "bank_name must have at most 100 characters")
+        @NotBlank(message = "{validation.bank_name.not_blank}")
+        @Size(max = 100, message = "{validation.bank_name.max_length}")
         String bankName,
 
-        @NotNull(message = "account_number must not be null")
-        @Pattern(
-                regexp = "[A-Za-z0-9]{6,30}",
-                message = "account_number must have 6 to 30 unaccented letters or digits")
+        @NotNull(message = "{validation.account_number.not_null}")
+        @Pattern(regexp = "[A-Za-z0-9]{6,30}", message = "{validation.account_number.format}")
         String accountNumber,
 
-        @NotBlank(message = "account_name must not be blank")
-        @Size(max = 100, message = "account_name must have at most 100 characters")
+        @NotBlank(message = "{validation.account_name.not_blank}")
+        @Size(max = 100, message = "{validation.account_name.max_length}")
         String accountName,
 
-        @NotBlank(message = "current_password must not be blank")
+        @NotBlank(message = "{validation.current_password.not_blank}")
         String currentPassword) {}

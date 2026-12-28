@@ -7,9 +7,9 @@ import jakarta.validation.constraints.Size;
 public record StudentAnswerPostVM(
         Long id,
 
-        @NotBlank(message = "content must not be blank")
-        @Size(max = 5000, message = "content must have at most 5000 characters")
+        @NotBlank(message = "{validation.content.not_blank}")
+        @Size(max = 5000, message = "{validation.content.max_length}")
         String content,
 
-        @NotNull(message = "question lecture id must not be null")
+        @NotNull(message = "{validation.question_lecture_id.not_null}")
         Long questionLectureId) {}

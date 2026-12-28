@@ -3,8 +3,8 @@ package com.backend.elearning.identity.model;
 import jakarta.validation.constraints.NotBlank;
 
 public record EmailChangeConfirmVM(
-        @NotBlank(message = "current email code must not be blank")
+        @NotBlank(message = "{validation.current_email_code.not_blank}")
         String currentEmailCode,
 
-        @NotBlank(message = "new email code must not be blank")
+        @NotBlank(message = "{validation.new_email_code.not_blank}")
         String newEmailCode) {}

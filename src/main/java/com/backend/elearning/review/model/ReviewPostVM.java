@@ -7,13 +7,14 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record ReviewPostVM(
-        @NotNull(message = "course id must not be null") Long courseId,
+        @NotNull(message = "{validation.review.course_id.not_null}")
+        Long courseId,
 
-        @NotBlank(message = "content must not be blank")
-        @Size(max = 2000, message = "content must have at most 2000 characters")
+        @NotBlank(message = "{validation.content.not_blank}")
+        @Size(max = 2000, message = "{validation.content.max_length}")
         String content,
 
-        @NotNull(message = "rating star must not be null")
-        @Min(value = 1, message = "rating star must be from 1 to 5")
-        @Max(value = 5, message = "rating star must be from 1 to 5")
+        @NotNull(message = "{validation.rating_star.not_null}")
+        @Min(value = 1, message = "{validation.rating_star.range}")
+        @Max(value = 5, message = "{validation.rating_star.range}")
         Integer ratingStar) {}

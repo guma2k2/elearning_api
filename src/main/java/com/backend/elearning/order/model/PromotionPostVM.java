@@ -13,20 +13,19 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 
 /** The times are local times in {@code timezone} or, without it, in the time zone of the account. */
 public record PromotionPostVM(
-        @NotBlank(message = "name must not be blank")
-        @Size(max = 255, message = "name must have at most 255 characters")
+        @NotBlank(message = "{validation.name.not_blank}") @Size(max = 255, message = "{validation.name.max_length}")
         String name,
 
-        @NotNull(message = "discount_percent must not be null")
-        @Min(value = 1, message = "discount_percent must be at least 1")
-        @Max(value = 100, message = "discount_percent must be at most 100")
+        @NotNull(message = "{validation.discount_percent.not_null}")
+        @Min(value = 1, message = "{validation.discount_percent.min}")
+        @Max(value = 100, message = "{validation.discount_percent.max}")
         @JsonDeserialize(using = WholeNumberDeserializer.class)
         Integer discountPercent,
 
-        @NotNull(message = "start_time must not be null") @JsonDeserialize(using = LocalTimeDeserializer.class)
+        @NotNull(message = "{validation.start_time.not_null}") @JsonDeserialize(using = LocalTimeDeserializer.class)
         LocalDateTime startTime,
 
-        @NotNull(message = "end_time must not be null") @JsonDeserialize(using = LocalTimeDeserializer.class)
+        @NotNull(message = "{validation.end_time.not_null}") @JsonDeserialize(using = LocalTimeDeserializer.class)
         LocalDateTime endTime,
 
         @KnownTimeZone String timezone) {}
