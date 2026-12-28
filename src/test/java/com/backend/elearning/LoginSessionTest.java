@@ -300,17 +300,18 @@ class LoginSessionTest extends CourseApiTest {
         expectWorks(token);
     }
 
-    /** An open WebSocket connection would otherwise keep the old role (spec 015, rule 3). */
+    /** The role of an account never changes, so an old client that still sends one ends no session (spec 018, rule 1). */
     @Test
-    void aRoleChangeEndsEverySessionOfThatUserOnly() throws Exception {
+    void aRoleInAnUpdateIsIgnoredAndEndsNoSession() throws Exception {
         String admin = logIn(otherInstructor, LAPTOP);
         String token = logIn(owner, PHONE);
 
         mockMvc.perform(staffUpdate(admin, owner, owner, "", true, ERole.ROLE_ADMIN))
-                .andExpect(jsonPath("$.data.role").value("ROLE_ADMIN"));
+                .andExpect(jsonPath("$.data.first_name").value("Changed"))
+                .andExpect(jsonPath("$.data.role").value("ROLE_INSTRUCTOR"));
 
-        expectInvalid(token);
-        expectWorks(admin);
+        assertThat(findStaff(owner).getRole()).isEqualTo(ERole.ROLE_INSTRUCTOR);
+        expectWorks(token);
     }
 
     @Test

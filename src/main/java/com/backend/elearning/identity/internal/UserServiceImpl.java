@@ -125,7 +125,7 @@ public class UserServiceImpl implements UserService {
         if (!admin && !ownAccount) {
             throw new ApplicationException(ErrorCode.UNAUTHORIZED);
         }
-        String email = ownAccount && userPutVm.email() == null ? user.getEmail() : userPutVm.email();
+        String email = userPutVm.email() == null ? user.getEmail() : userPutVm.email();
         boolean emailChanged = !Objects.equals(user.getEmail(), email);
         Optional<String> newPassword =
                 Optional.ofNullable(userPutVm.password()).filter(pass -> !pass.isEmpty() && !pass.isBlank());
@@ -137,14 +137,12 @@ public class UserServiceImpl implements UserService {
         if (userRepository.countByExistedEmail(email, userId) > 0) {
             throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, email);
         }
-        boolean roleChanged = admin && user.getRole() != userPutVm.role();
         user.setEmail(email);
         user.setFirstName(userPutVm.firstName());
         user.setLastName(userPutVm.lastName());
         user.setGender(userPutVm.gender());
         if (admin) {
             user.setActive(userPutVm.active());
-            user.setRole(userPutVm.role());
         }
         user.setDateOfBirth(LocalDate.of(userPutVm.year(), userPutVm.month(), userPutVm.day()));
         Optional.ofNullable(userPutVm.photo())
@@ -156,7 +154,7 @@ public class UserServiceImpl implements UserService {
 
         newPassword.ifPresent(pass -> user.setPassword(passwordEncoder.encode(pass)));
         userRepository.save(user);
-        if (emailChanged || roleChanged || newPassword.isPresent() || !user.isActive()) {
+        if (emailChanged || newPassword.isPresent() || !user.isActive()) {
             loginSessionService.endAllOfStaff(userId);
         }
         return UserVm.fromModel(user);

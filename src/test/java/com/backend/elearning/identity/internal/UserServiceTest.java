@@ -123,20 +123,7 @@ public class UserServiceTest {
 
     private static UserPutVm escalatingRequest() {
         return new UserPutVm(
-                2L,
-                "teacher@example.com",
-                "Changed",
-                "Name",
-                null,
-                EGender.MALE,
-                false,
-                null,
-                1,
-                1,
-                1990,
-                ERole.ROLE_ADMIN,
-                null,
-                null);
+                2L, "teacher@example.com", "Changed", "Name", null, EGender.MALE, false, null, 1, 1, 1990, null, null);
     }
 
     @Test
@@ -225,20 +212,7 @@ public class UserServiceTest {
     @Test
     void shouldThrowDuplicateException_whenEmailAlreadyExists() {
         UserPutVm userPutVm = new UserPutVm(
-                1L,
-                "duplicate@example.com",
-                "John",
-                "Doe",
-                null,
-                EGender.MALE,
-                true,
-                null,
-                1,
-                1,
-                1990,
-                ERole.ROLE_STUDENT,
-                null,
-                null);
+                1L, "duplicate@example.com", "John", "Doe", null, EGender.MALE, true, null, 1, 1, 1990, null, null);
         Long userId = 1L;
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(new User()));
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(1L);
@@ -249,20 +223,7 @@ public class UserServiceTest {
     @Test
     void shouldThrowNotFoundException_whenUserIdNotFound() {
         UserPutVm userPutVm = new UserPutVm(
-                1L,
-                "newemail@example.com",
-                "John",
-                "Doe",
-                null,
-                EGender.MALE,
-                true,
-                null,
-                1,
-                1,
-                1990,
-                ERole.ROLE_STUDENT,
-                null,
-                null);
+                1L, "newemail@example.com", "John", "Doe", null, EGender.MALE, true, null, 1, 1, 1990, null, null);
         Long userId = 999L;
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.empty());
 
@@ -272,22 +233,9 @@ public class UserServiceTest {
     @Test
     void shouldUpdateUserDetails_whenValidUserPutVmAndUserIdProvided() {
         UserPutVm userPutVm = new UserPutVm(
-                1L,
-                "newemail@example.com",
-                "John",
-                "Doe",
-                null,
-                EGender.FEMALE,
-                true,
-                null,
-                1,
-                1,
-                1990,
-                ERole.ROLE_ADMIN,
-                null,
-                null);
+                1L, "newemail@example.com", "John", "Doe", null, EGender.FEMALE, true, null, 1, 1, 1990, null, null);
         Long userId = 1L;
-        User user = new User();
+        User user = User.builder().role(ERole.ROLE_INSTRUCTOR).build();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
 
@@ -297,7 +245,6 @@ public class UserServiceTest {
         assertEquals(userPutVm.firstName(), user.getFirstName());
         assertEquals(userPutVm.lastName(), user.getLastName());
         assertEquals(userPutVm.active(), user.isActive());
-        assertEquals(userPutVm.role(), user.getRole());
         assertEquals(LocalDate.of(userPutVm.year(), userPutVm.month(), userPutVm.day()), user.getDateOfBirth());
         verify(userRepository).save(user);
     }
@@ -316,11 +263,10 @@ public class UserServiceTest {
                 1,
                 1,
                 1990,
-                ERole.ROLE_ADMIN,
                 null,
                 null);
         Long userId = 1L;
-        User user = new User();
+        User user = User.builder().role(ERole.ROLE_INSTRUCTOR).build();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
         when(passwordEncoder.encode(userPutVm.password())).thenReturn("encodedPassword");
@@ -345,11 +291,10 @@ public class UserServiceTest {
                 1,
                 1,
                 1990,
-                ERole.ROLE_ADMIN,
                 null,
                 null);
         Long userId = 1L;
-        User user = new User();
+        User user = User.builder().role(ERole.ROLE_INSTRUCTOR).build();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
 
