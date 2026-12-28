@@ -11,6 +11,10 @@ spring:
     hikari:
       # SQL date functions give the same result whatever the time zone of the server.
       connection-init-sql: "SET TIME ZONE 'UTC'"
+  messages:
+    basename: messages/messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
   mail:
     properties:
       mail:
@@ -208,3 +212,9 @@ logging:
   file:
     # Empty means console only. Set LOG_FILE in .env to also write a file.
     name: ${LOG_FILE:}
+
+app:
+  language:
+    default: ${APP_DEFAULT_LANGUAGE:en}
+    # Each one needs its own file in resources/messages.
+    supported: en, vi
