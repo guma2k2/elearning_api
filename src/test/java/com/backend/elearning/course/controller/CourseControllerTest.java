@@ -77,7 +77,7 @@ public class CourseControllerTest {
                 "Headline 1",
                 "Beginner",
                 "course-1",
-                "10 hours",
+                36_000L,
                 12,
                 4.5,
                 100,

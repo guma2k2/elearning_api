@@ -64,7 +64,7 @@ class CourseContentAccessTest extends CourseApiTest {
                 result.andExpect(jsonPath("$..curriculums.." + field).doesNotExist());
             }
             result.andExpect(jsonPath("$.data.total_lecture_course").value(2))
-                    .andExpect(jsonPath("$.data.total_duration_course").value("2 phút 5 giây"))
+                    .andExpect(jsonPath("$.data.total_duration_course").value(125))
                     .andExpect(jsonPath("$.data.sections[0].title").value("Introduction"))
                     .andExpect(jsonPath("$.data.sections[0].objective").value("Basics"))
                     .andExpect(jsonPath(ITEMS + ".length()").value(2))
@@ -87,7 +87,7 @@ class CourseContentAccessTest extends CourseApiTest {
             expectFullContent(
                     mockMvc.perform(get(STAFF_COURSE, courseId).with(caller))
                             .andExpect(jsonPath("$.data.total_lecture_course").value(2))
-                            .andExpect(jsonPath("$.data.total_duration_course").value("2 phút 5 giây"))
+                            .andExpect(jsonPath("$.data.total_duration_course").value(125))
                             .andExpect(jsonPath("$.data.user").isNotEmpty()),
                     ITEMS);
             expectFullContent(mockMvc.perform(get(STAFF_SECTION, sectionId).with(caller)), "$.data.curriculums");

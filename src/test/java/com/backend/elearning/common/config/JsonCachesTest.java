@@ -16,20 +16,7 @@ import tools.jackson.core.type.TypeReference;
 class JsonCachesTest {
 
     private static final CourseListGetVM COURSE = new CourseListGetVM(
-            1L,
-            "Java",
-            "Headline",
-            "Beginner",
-            "java",
-            "1 giờ 5 phút",
-            3,
-            4.5,
-            2,
-            "image",
-            100L,
-            100L,
-            false,
-            "Teacher");
+            1L, "Java", "Headline", "Beginner", "java", 3900L, 3, 4.5, 2, "image", 100L, 100L, false, "Teacher");
 
     @Test
     void cachedValuesSurviveARoundTrip() {
