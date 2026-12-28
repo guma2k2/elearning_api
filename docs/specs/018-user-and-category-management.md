@@ -250,7 +250,7 @@ There are no new tables, columns or scripts. The length limits above are the len
 - **Rule 28:** `CategoryPostVM` already has `@NotEmpty`, but it has no effect because `CategoryController` lacks `@Valid`.
 - **Rules 32 and 34:** `Category` declares `cascade = ALL` and `orphanRemoval` for `courses` and `childrenList`. A course that is created between the check and the deletion could be deleted with the category. Remove both declarations. A foreign key error does not directly show whether courses or children caused it, so lock the row of the category before checking for both and deleting it, in one transaction. A course or child that is being saved at the same time then either is found by the check or fails itself.
 - **Rule 33:** `StaffCredentialService.changeEmail` already turns the error of the unique constraint into `user_email_duplicated`. `UserServiceImpl.create` and `update` and `CategoryServiceImpl.create` and `update` don't. `UserServiceImpl.update` also has to flush, because the error otherwise comes only at the commit.
-- **Rule 34:** creating or moving a course can fail on the foreign key of the user or of the category. If the category is locked for reading when it is loaded, only the user is left as a cause.
+- **Rule 34:** creating or moving a course can fail on the foreign key of the user or of the category. Lock both rows for reading when they are loaded, so that neither can fail. Title and slug are unique too, but creating and moving a course already lock those.
 - **Spec 017** has added `timezone` and `language` to `UserPutVm` and `UserServiceImpl.update`. They stay as they are.
 
 ## Done when

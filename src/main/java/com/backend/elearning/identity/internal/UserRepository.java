@@ -26,6 +26,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where u.id = :id")
     Optional<User> findByIdForUpdate(@Param("id") Long id);
 
+    // Waits for a deletion of the user, and makes one wait until what is saved for the user is committed.
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select u from User u where u.email = :email")
+    Optional<User> findByEmailForShare(@Param("email") String email);
+
     @Query("select u.email, u.password, u.active, u.totp.confirmedAt from User u where u.id = :id")
     Optional<AccountCredentials> findCredentials(@Param("id") Long id);
 

@@ -13,7 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.Course;
+import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -22,6 +24,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /** A course needs a category, and no longer a topic. */
 class CourseCategoryTest extends CourseApiTest {
+
+    private static final String COURSES = "/api/v1/admin/courses";
 
     private Integer categoryId;
     private String categoryName;
@@ -67,6 +71,71 @@ class CourseCategoryTest extends CourseApiTest {
                 "400",
                 ErrorCode.CATEGORY_NOT_FOUND);
         assertThat(entityManager.find(Course.class, courseId).getTitle()).isEqualTo(title);
+    }
+
+    @Test
+    void hiddenCategoriesCannotBeChosen() throws Exception {
+        Integer hidden = saveCategory(false, null);
+        Integer withHiddenParent = saveCategory(true, hidden);
+        long before = countCourses();
+
+        for (Integer category : List.of(hidden, withHiddenParent)) {
+            String body = body("\"category_id\": " + category);
+            for (String role : List.of("INSTRUCTOR", "ADMIN")) {
+                expectError(send(post(COURSES), body, role), "400", ErrorCode.CATEGORY_NOT_FOUND);
+                expectError(send(put(COURSES + "/{id}", courseId), body, role), "400", ErrorCode.CATEGORY_NOT_FOUND);
+            }
+        }
+
+        assertThat(countCourses()).isEqualTo(before);
+        assertThat(entityManager.find(Course.class, courseId).getTitle()).isEqualTo(title);
+        send(put(COURSES + "/{id}", courseId), body("\"category_id\": " + saveCategory(true, null)))
+                .andExpect(jsonPath("$.status").value("200"));
+    }
+
+    @Test
+    void aCourseInAHiddenCategoryIsStillPublicAndCanBeEdited() throws Exception {
+        transaction.executeWithoutResult(
+                _ -> entityManager.find(Category.class, categoryId).setPublish(false));
+
+        mockMvc.perform(get("/api/v1/courses/{id}", courseId).with(anonymous()))
+                .andExpect(jsonPath("$.data.title").value(title))
+                .andExpect(jsonPath("$.data.breadcrumb").value("-" + categoryName));
+        mockMvc.perform(get("/api/v1/courses/search")
+                        .param("categoryName", categoryName)
+                        .with(anonymous()))
+                .andExpect(jsonPath("$.data.content[*].title").value(contains(title)));
+        send(put(COURSES + "/{id}", courseId), body("\"category_id\": " + categoryId))
+                .andExpect(jsonPath("$.status").value("200"));
+    }
+
+    @Test
+    void aCourseCannotGetACategoryThatIsBeingDeleted() throws Exception {
+        for (boolean creation : new boolean[] {true, false}) {
+            Integer deleted = saveCategory(true, null);
+            ResultActions result = sendWhileLocked(
+                    () -> entityManager.remove(entityManager.find(Category.class, deleted)),
+                    () -> send(
+                            creation ? post(COURSES) : put(COURSES + "/{id}", courseId),
+                            body("\"category_id\": " + deleted)));
+            expectError(result, "400", ErrorCode.CATEGORY_NOT_FOUND);
+        }
+        assertThat(entityManager.find(Course.class, courseId).getTitle()).isEqualTo(title);
+    }
+
+    @Test
+    void aCourseCannotGetAUserWhoIsBeingDeleted() throws Exception {
+        long before = countCourses();
+
+        ResultActions creation = sendWhileLocked(
+                () -> entityManager.remove(findStaff(otherInstructor)),
+                () -> mockMvc.perform(post(COURSES)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("\"category_id\": " + categoryId))
+                        .with(as(otherInstructor, "INSTRUCTOR"))));
+
+        expectError(creation, "400", ErrorCode.USER_NOT_FOUND);
+        assertThat(countCourses()).isEqualTo(before);
     }
 
     @Test
@@ -129,8 +198,29 @@ class CourseCategoryTest extends CourseApiTest {
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, String body) throws Exception {
+        return send(request, body, "INSTRUCTOR");
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String body, String role) throws Exception {
         return mockMvc.perform(
-                request.contentType(MediaType.APPLICATION_JSON).content(body).with(as(owner, "INSTRUCTOR")));
+                request.contentType(MediaType.APPLICATION_JSON).content(body).with(as(owner, role)));
+    }
+
+    private Integer saveCategory(boolean published, @Nullable Integer parentId) {
+        return transaction.execute(_ -> {
+            Category category =
+                    new Category("Other " + UUID.randomUUID().toString().substring(0, 8));
+            category.setPublish(published);
+            category.setParent(parentId == null ? null : entityManager.getReference(Category.class, parentId));
+            entityManager.persist(category);
+            return category.getId();
+        });
+    }
+
+    private long countCourses() {
+        return entityManager
+                .createQuery("select count(c) from Course c", Long.class)
+                .getSingleResult();
     }
 
     private static String body(String fields) {

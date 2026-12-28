@@ -12,6 +12,7 @@ import com.backend.elearning.course.model.CourseStatus;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -80,7 +81,7 @@ class CourseCacheTest extends CourseApiTest {
     void hiddenCategoryLeavesTheCachedCategoriesAfterTheCommit() throws Exception {
         Category category = transaction.execute(_ -> {
             Category saved = entityManager.find(Course.class, courseId).getCategory();
-            saved.setPublish(true);
+            Hibernate.initialize(saved);
             return saved;
         });
         String path = "$.data[?(@.id == %d)]".formatted(category.getId());

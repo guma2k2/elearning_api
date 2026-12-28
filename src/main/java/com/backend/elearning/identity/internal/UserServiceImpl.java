@@ -212,6 +212,14 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
+    public User getByEmailForShare(String email) {
+        return userRepository
+                .findByEmailForShare(email)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, email));
+    }
+
+    @Override
     public UserGetDetailVm getUserProfile(Long id) {
         log.info("received userId: {}", id);
         User user = userRepository

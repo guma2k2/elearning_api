@@ -141,6 +141,7 @@ abstract class CourseApiTest {
             entityManager.persist(instructor);
             entityManager.persist(instructor(otherInstructor));
             Category category = new Category("Category " + suffix);
+            category.setPublish(true);
             entityManager.persist(category);
             Course course = Course.builder()
                     .title("Course " + suffix)
