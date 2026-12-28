@@ -27,8 +27,9 @@ public class MailService {
     JavaMailSender mailSender;
     TemplateEngine templateEngine;
 
-    public void sendTemplatedEmail(String to, String subject, String template, Map<String, Object> variables) {
-        String html = templateEngine.process(template, new Context(Locale.ENGLISH, variables));
+    public void sendTemplatedEmail(
+            String to, Locale language, String subject, String template, Map<String, Object> variables) {
+        String html = templateEngine.process(template, new Context(language, variables));
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());

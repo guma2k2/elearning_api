@@ -62,7 +62,7 @@ public class LoginLockService {
 
     /** For an admin, who must learn when it fails. */
     public void unlock(AccountRef account) {
-        loginAttemptStore.clear(totpService.findOwnerEmail(account));
+        loginAttemptStore.clear(totpService.findOwner(account).getUsername());
     }
 
     /** Does not fail when Redis is unavailable, because the login or the new password is already saved. */

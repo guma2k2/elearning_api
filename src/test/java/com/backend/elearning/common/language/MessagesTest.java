@@ -26,9 +26,12 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 class MessagesTest {
 
     private static final Path SOURCES = Path.of("src/main/java");
+    private static final Path TEMPLATES = Path.of("src/main/resources/templates");
     private static final Path MESSAGES = Path.of("src/main/resources/messages");
     private static final Pattern PHRASE_KEY = Pattern.compile("\"(phrase\\.[a-z_.]+)\"(?:,\\s*\"([^\"]*)\")?");
     private static final Pattern VALIDATION_KEY = Pattern.compile("\"\\{(validation\\.[a-z_.]+)}\"");
+    private static final Pattern OTHER_KEY = Pattern.compile("\"((?:mail|statistic)\\.[a-z_.]+)\"");
+    private static final Pattern TEMPLATE_KEY = Pattern.compile("#\\{([a-z_.]+)}");
     private static final Pattern CONSTRAINT_TEXT = Pattern.compile("message\\s*=\\s*\"([^{\"][^\"]*)\"");
     private static final Pattern CONSTRAINT_WITHOUT_TEXT =
             Pattern.compile("@(NotBlank|NotNull|NotEmpty|Size|Min|Max|Email|Pattern|Positive|Digits)\\s");
@@ -88,6 +91,19 @@ class MessagesTest {
     }
 
     @Test
+    void everyOtherKeyInTheCodeAndTheEmailsExists() throws IOException {
+        List<String> used = Stream.concat(
+                        findInSources(OTHER_KEY).stream(), find(TEMPLATES, ".html", TEMPLATE_KEY).stream())
+                .map(key -> key.group(1))
+                .distinct()
+                .toList();
+
+        assertThat(english.stringPropertyNames())
+                .filteredOn(key -> !key.startsWith("validation.") && !key.startsWith("jakarta."))
+                .containsExactlyInAnyOrderElementsOf(used);
+    }
+
+    @Test
     void noVietnameseErrorIsLeftOver() throws IOException {
         List<String> phrases = findInSources(PHRASE_KEY).stream()
                 .map(phrase -> phrase.group(1))
@@ -136,8 +152,12 @@ class MessagesTest {
     }
 
     private static List<MatchResult> findInSources(Pattern pattern) throws IOException {
-        try (Stream<Path> files = Files.walk(SOURCES)) {
-            return files.filter(file -> file.toString().endsWith(".java"))
+        return find(SOURCES, ".java", pattern);
+    }
+
+    private static List<MatchResult> find(Path folder, String extension, Pattern pattern) throws IOException {
+        try (Stream<Path> files = Files.walk(folder)) {
+            return files.filter(file -> file.toString().endsWith(extension))
                     .filter(file -> !file.toString().endsWith(SETTINGS_FILE))
                     .flatMap(file -> pattern.matcher(read(file)).results())
                     .toList();

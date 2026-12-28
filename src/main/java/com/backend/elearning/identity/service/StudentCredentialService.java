@@ -32,7 +32,9 @@ public class StudentCredentialService {
     @Transactional(readOnly = true)
     public Optional<StudentSecret> findVerificationCode(Long studentId) {
         Student student = findStudent(studentId);
-        return verificationCodeStore.find(studentId).map(code -> new StudentSecret(student.getEmail(), code));
+        return verificationCodeStore
+                .find(studentId)
+                .map(code -> new StudentSecret(student.getEmail(), code, student.getLanguage()));
     }
 
     @Transactional
@@ -43,7 +45,7 @@ public class StudentCredentialService {
         String password = passwordPolicyService.generate();
         student.setPassword(passwordEncoder.encode(password));
         studentRepository.save(student);
-        return new StudentSecret(student.getEmail(), password);
+        return new StudentSecret(student.getEmail(), password, student.getLanguage());
     }
 
     /** Logs the student out everywhere and returns a token for the device that made the change. */

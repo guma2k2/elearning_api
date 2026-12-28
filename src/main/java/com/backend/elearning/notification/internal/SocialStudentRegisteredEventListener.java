@@ -1,5 +1,6 @@
 package com.backend.elearning.notification.internal;
 
+import com.backend.elearning.common.language.Translator;
 import com.backend.elearning.identity.api.SocialStudentRegisteredEvent;
 import com.backend.elearning.identity.model.OauthProvider;
 import com.backend.elearning.identity.model.StudentSecret;
@@ -20,13 +21,15 @@ public class SocialStudentRegisteredEventListener {
 
     StudentCredentialService studentCredentialService;
     MailService mailService;
+    Translator translator;
 
     @ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)
     public void on(SocialStudentRegisteredEvent event) {
         StudentSecret secret = studentCredentialService.generatePassword(event.studentId());
         mailService.sendTemplatedEmail(
                 secret.email(),
-                MailConstant.Subject.SOCIAL_WELCOME,
+                secret.language(),
+                translator.translate(secret.language(), MailConstant.Subject.SOCIAL_WELCOME),
                 MailConstant.Template.SOCIAL_WELCOME,
                 Map.of(
                         MailConstant.Variable.PROVIDER,
