@@ -212,6 +212,18 @@ class SePayWebhookTest extends SePayApiTest {
                 .header(HttpHeaders.AUTHORIZATION, KEY)));
     }
 
+    @Test
+    void theAnswerIsTheSameInEveryLanguage(CapturedOutput output) throws Exception {
+        for (String language : List.of("vi", "en", "fr")) {
+            expectInvalid(mockMvc.perform(post(WEBHOOK)
+                    .header(HttpHeaders.AUTHORIZATION, KEY)
+                    .header(HttpHeaders.ACCEPT_LANGUAGE, language)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{}")));
+        }
+        assertThat(output).contains("Refused an invalid webhook from SePay: ").doesNotContain("không được để trống");
+    }
+
     private void expectInvalid(ResultActions response) throws Exception {
         response.andExpect(status().isBadRequest()).andExpect(content().string(REFUSED));
         assertThat(countTransactions()).isZero();

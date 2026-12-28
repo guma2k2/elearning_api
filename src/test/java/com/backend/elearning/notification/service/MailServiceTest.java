@@ -44,6 +44,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -52,7 +54,7 @@ import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class MailServiceTest {
 
     private static final String EMAIL = "student@example.com";
@@ -156,7 +158,7 @@ class MailServiceTest {
     }
 
     @Test
-    void failedSendIsReported() {
+    void failedSendIsReported(CapturedOutput output) {
         when(studentCredentialService.findVerificationCode(7L))
                 .thenReturn(Optional.of(new StudentSecret(EMAIL, "654321", Locale.ENGLISH)));
         doThrow(new MailSendException("mail server is down")).when(mailSender).send(any(MimeMessage.class));
@@ -164,7 +166,9 @@ class MailServiceTest {
         assertThatThrownBy(() -> verificationListener().on(new VerificationCodeRequestedEvent(7L)))
                 .isInstanceOfSatisfying(
                         ApplicationException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.MAIL_SEND_FAILED));
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.MAIL_SEND_FAILED))
+                .hasMessage("Failed to send email");
+        assertThat(output).contains("mail server is down");
     }
 
     @ParameterizedTest

@@ -117,15 +117,27 @@ class AccountLanguageTest extends CourseApiTest {
 
     @Test
     void studentAndStaffWithTheSameEmailHaveTheirOwnLanguage() throws Exception {
-        saveAsStudent("\"language\": \"vi\"")
+        saveAsStudent("\"language\": \"vi\", \"timezone\": \"Asia/Ho_Chi_Minh\"")
                 .andExpect(jsonPath("$.data.language").value("vi"));
         assertThat(findStaff(shared).getLanguage()).isEqualTo(Locale.ENGLISH);
+        assertThat(findStaff(shared).getTimezone()).isNull();
 
         saveAsStudent("\"language\": \"en\"")
                 .andExpect(jsonPath("$.data.language").value("en"));
         saveAsStaff("\"vi\"").andExpect(jsonPath("$.data.language").value("vi"));
         assertThat(findStudent(shared).getLanguage()).isEqualTo(Locale.ENGLISH);
         assertThat(findStaff(shared).getLanguage()).isEqualTo(VIETNAMESE);
+    }
+
+    @Test
+    void anAdminChangesTheirOwnLanguage() throws Exception {
+        send(put(STAFF + "/{id}", findStaff(admin).getId()).with(asStaff(admin)), """
+                {"email": "%s", "first_name": "Admin", "last_name": "Name", "gender": "FEMALE", "active": true,
+                 "day": 2, "month": 3, "year": 1991, "role": "ROLE_ADMIN", "language": "vi"}
+                """.formatted(admin))
+                .andExpect(jsonPath("$.data.language").value("vi"));
+
+        assertThat(findStaff(admin).getLanguage()).isEqualTo(VIETNAMESE);
     }
 
     @Test

@@ -144,6 +144,23 @@ class ErrorLanguageTest extends CourseApiTest {
     }
 
     @Test
+    void aTimeWithAnOffset(CapturedOutput output) throws Exception {
+        expectError(
+                () -> json(post("/api/v1/admin/coupons"), """
+                        {"code": "TET", "discount_percent": 5, "max_uses": 1, "start_time": "2027-02-01T00:00:00Z"}""").with(as(owner, "ADMIN")),
+                ErrorCode.BAD_REQUEST,
+                "Invalid value for field 'start_time'",
+                "Giá trị của trường 'start_time' không hợp lệ");
+        expectError(
+                () -> get("/api/v1/statistic/course?from=2027-02-01T00:00:00Z&to=2027-02-02T00:00:00")
+                        .with(asStaff(owner)),
+                ErrorCode.BAD_REQUEST,
+                "Invalid value for parameter 'from'",
+                "Giá trị của tham số 'from' không hợp lệ");
+        assertThat(output).contains("Request parameter not readable: ");
+    }
+
+    @Test
     void validation(CapturedOutput output) throws Exception {
         String longTitle = """
                 {"title": "%s", "type": "SINGLE_CHOICE", "quiz_id": 1, "answers": []}""".formatted("a".repeat(2001));

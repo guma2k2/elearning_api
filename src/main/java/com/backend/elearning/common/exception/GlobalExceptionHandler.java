@@ -119,6 +119,7 @@ public class GlobalExceptionHandler {
                     ex.getName(),
                     cause.getTargetType().getType());
         }
+        log.warn("Request parameter not readable: {}", ex.getMessage());
         return badRequest(
                 request,
                 Phrase.of("phrase.request.invalid_parameter", "Invalid value for parameter '%s'", ex.getName()));
