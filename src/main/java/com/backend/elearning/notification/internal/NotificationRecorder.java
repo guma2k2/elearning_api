@@ -1,11 +1,12 @@
 package com.backend.elearning.notification.internal;
 
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.identity.model.MfaAccount;
 import com.backend.elearning.notification.model.NotificationChannels;
 import com.backend.elearning.notification.model.NotificationData;
 import com.backend.elearning.notification.model.NotificationType;
 import com.backend.elearning.notification.service.NotificationSettingsService;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -43,7 +44,7 @@ public class NotificationRecorder {
             return;
         }
         String json = jsonMapper.writeValueAsString(data);
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = UtcClock.read();
         // Only a new row is sent, so an event that is handled again sends nothing.
         recipients.stream()
                 .filter(MfaAccount::isEnabled)

@@ -11,7 +11,7 @@ import com.backend.elearning.payment.model.ETransactionReason;
 import com.backend.elearning.payment.model.ETransactionStatus;
 import com.backend.elearning.payment.model.Payment;
 import com.backend.elearning.payment.model.PaymentTransaction;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +28,7 @@ public class PaymentOutcome {
     PaymentTransactionRepository transactionRepository;
     ApplicationEventPublisher eventPublisher;
 
-    public void complete(Payment payment, EPaymentMethod method, LocalDateTime payDate) {
+    public void complete(Payment payment, EPaymentMethod method, Instant payDate) {
         payment.setStatus(EPaymentStatus.COMPLETED);
         payment.setMethod(method);
         payment.setPayDate(payDate);

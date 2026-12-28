@@ -29,7 +29,9 @@ import com.backend.elearning.review.model.Review;
 import com.backend.elearning.review.model.ReviewStatus;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -379,13 +381,17 @@ abstract class CourseApiTest {
                 .fileName("lecture.mp4")
                 .contentType("video/mp4")
                 .sizeBytes(1000)
-                .uploadedAt(LocalDateTime.of(2026, 1, 1, 0, 0))
+                .uploadedAt(Instant.parse("2026-01-01T00:00:00Z"))
                 .build();
     }
 
     /** With the saved account, which videos need, because they belong to its id. */
     protected RequestPostProcessor asStaff(String email) {
         return user(findStaff(email));
+    }
+
+    protected static Instant utc(LocalDateTime time) {
+        return time.toInstant(ZoneOffset.UTC);
     }
 
     protected static RequestPostProcessor as(String email, String role) {

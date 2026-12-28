@@ -9,7 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -47,11 +47,11 @@ public class Video extends AbstractAuditEntity {
     private long sizeBytes;
 
     /** Null until the upload was confirmed. Only then can a lecture use the video. */
-    private LocalDateTime uploadedAt;
+    private Instant uploadedAt;
 
     /** When the system first saw that no visible lecture uses the video. Null means in use. */
-    private LocalDateTime unusedSince;
+    private Instant unusedSince;
 
     /** Set when the deletion starts. The row stays until the file is gone. */
-    private LocalDateTime deletedAt;
+    private Instant deletedAt;
 }

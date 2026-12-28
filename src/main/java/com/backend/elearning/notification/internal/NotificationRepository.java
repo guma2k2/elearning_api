@@ -2,7 +2,7 @@ package com.backend.elearning.notification.internal;
 
 import com.backend.elearning.identity.model.AccountRef;
 import com.backend.elearning.notification.model.Notification;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -39,7 +39,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             @Param("eventKey") String eventKey,
             @Param("data") String data,
             @Param("inApp") boolean inApp,
-            @Param("createdAt") LocalDateTime createdAt);
+            @Param("createdAt") Instant createdAt);
 
     /** Has its own transaction, so that no connection is kept while an email is sent. */
     @Transactional(readOnly = true)
@@ -65,9 +65,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     @Modifying
     @Query("update Notification n set n.readAt = :readAt where n.id = :id and n.readAt is null")
-    void markRead(@Param("id") Long id, @Param("readAt") LocalDateTime readAt);
+    void markRead(@Param("id") Long id, @Param("readAt") Instant readAt);
 
     @Modifying
     @Query("update Notification n set n.readAt = :readAt where n.readAt is null and " + IN_BELL)
-    void markAllRead(@Param("account") AccountRef account, @Param("readAt") LocalDateTime readAt);
+    void markAllRead(@Param("account") AccountRef account, @Param("readAt") Instant readAt);
 }

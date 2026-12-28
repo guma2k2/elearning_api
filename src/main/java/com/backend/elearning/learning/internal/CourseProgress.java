@@ -1,7 +1,7 @@
 package com.backend.elearning.learning.internal;
 
 import com.backend.elearning.course.model.RequiredItems;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Objects;
@@ -24,7 +24,7 @@ public record CourseProgress(Map<Long, ItemProgress> lectures, Map<Long, ItemPro
                 : (int) ((required.count() - countUnfinished(required)) * 100 / required.count());
     }
 
-    Optional<LocalDateTime> lastActivity() {
+    Optional<Instant> lastActivity() {
         return Stream.of(lectures, quizzes)
                 .flatMap(items -> items.values().stream())
                 .map(ItemProgress::accessTime)

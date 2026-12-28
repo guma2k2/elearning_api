@@ -169,7 +169,7 @@ class AdminPayoutTest extends PayoutApiTest {
                 .containsEntry("month", DECEMBER)
                 .containsEntry("amount", 120)
                 .containsEntry("reference", "FT27032000001")
-                .containsEntry("paid_at", "10/01/2027 12:00:00")
+                .containsEntry("paid_at", "2027-01-10T12:00:00Z")
                 .containsEntry("paid_by", adminId.intValue())
                 .containsEntry(
                         "account",

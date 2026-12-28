@@ -182,7 +182,7 @@ class OrderFailureTest extends PurchaseApiTest {
     @Test
     void adminsCanSearchWithAndWithoutADate() throws Exception {
         UUID order = placeOrder(null, courseId);
-        String today = order(order).getCreatedAt().toLocalDate().toString();
+        String today = order(order).getCreatedAt().toString().substring(0, 10);
 
         for (MockHttpServletRequestBuilder search : List.of(
                 get(ALL_ORDERS),

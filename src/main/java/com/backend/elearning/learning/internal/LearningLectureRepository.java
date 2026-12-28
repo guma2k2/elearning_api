@@ -2,7 +2,7 @@ package com.backend.elearning.learning.internal;
 
 import com.backend.elearning.learning.model.LearningLecture;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -25,7 +25,7 @@ public interface LearningLectureRepository extends JpaRepository<LearningLecture
     int insertIfAbsent(
             @Param("studentId") Long studentId,
             @Param("lectureId") Long lectureId,
-            @Param("accessTime") LocalDateTime accessTime);
+            @Param("accessTime") Instant accessTime);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from LearningLecture p where p.student.id = :studentId and p.lecture.id = :lectureId")

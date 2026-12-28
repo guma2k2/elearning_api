@@ -1,21 +1,13 @@
 package com.backend.elearning.order.model;
 
-import com.backend.elearning.common.util.DateTimeUtils;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /** An earning as its instructor sees it, without the student and the order. */
 public record EarningVM(
-        String courseTitle, long finalPrice, int instructorPercent, long amount, String earnedAt, boolean paid) {
+        String courseTitle, long finalPrice, int instructorPercent, long amount, Instant earnedAt, boolean paid) {
 
     /** For the query. */
-    public EarningVM(
-            String courseTitle, long finalPrice, int percent, long amount, LocalDateTime earnedAt, Long payoutId) {
-        this(
-                courseTitle,
-                finalPrice,
-                percent,
-                amount,
-                DateTimeUtils.convertLocalDateTimeToString(earnedAt),
-                payoutId != null);
+    public EarningVM(String courseTitle, long finalPrice, int percent, long amount, Instant earnedAt, Long payoutId) {
+        this(courseTitle, finalPrice, percent, amount, earnedAt, payoutId != null);
     }
 }

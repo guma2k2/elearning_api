@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -81,12 +82,14 @@ public class StatisticService {
 
     private List<StatisticTime> getRevenue(
             LocalDate start, LocalDate end, Function<LocalDate, Integer> periodOf, int periods, String namePattern) {
-        Map<Integer, Long> totals =
-                orderDetailService
-                        .findDailyRevenue(start.atStartOfDay(), end.atStartOfDay(), currentInstructorEmail())
-                        .stream()
-                        .collect(Collectors.groupingBy(
-                                day -> periodOf.apply(day.date()), Collectors.summingLong(DailyRevenueDto::total)));
+        Map<Integer, Long> totals = orderDetailService
+                .findDailyRevenue(
+                        start.atStartOfDay(ZoneOffset.UTC).toInstant(),
+                        end.atStartOfDay(ZoneOffset.UTC).toInstant(),
+                        currentInstructorEmail())
+                .stream()
+                .collect(Collectors.groupingBy(
+                        day -> periodOf.apply(day.date()), Collectors.summingLong(DailyRevenueDto::total)));
         return IntStream.rangeClosed(1, periods)
                 .mapToObj(period -> new StatisticTime(namePattern.formatted(period), totals.getOrDefault(period, 0L)))
                 .toList();
@@ -98,7 +101,12 @@ public class StatisticService {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
         // The whole last second counts, because the time of an order has microseconds.
-        return orderDetailService.findCourseRevenue(from, to.plusSeconds(1), currentInstructorEmail()).stream()
+        return orderDetailService
+                .findCourseRevenue(
+                        from.toInstant(ZoneOffset.UTC),
+                        to.plusSeconds(1).toInstant(ZoneOffset.UTC),
+                        currentInstructorEmail())
+                .stream()
                 .map(dto -> new StatisticCourse(dto.courseId(), dto.course(), dto.quantity(), dto.price()))
                 .toList();
     }

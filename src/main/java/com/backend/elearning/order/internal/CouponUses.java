@@ -2,7 +2,7 @@ package com.backend.elearning.order.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
@@ -22,7 +22,7 @@ public class CouponUses {
     CouponRepository couponRepository;
     OrderRepository orderRepository;
     PaymentService paymentService;
-    VietnamClock clock;
+    UtcClock clock;
 
     /** Only a preview, because it does not know the student and another order can take the last use. */
     public Coupon findUsable(String code) {

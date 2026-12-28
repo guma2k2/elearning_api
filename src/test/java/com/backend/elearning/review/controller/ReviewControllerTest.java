@@ -21,6 +21,7 @@ import com.backend.elearning.review.model.ReviewStatus;
 import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
 import com.backend.elearning.review.service.ReviewService;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,7 +75,7 @@ public class ReviewControllerTest {
                 .andExpect(jsonPath("$.data.content").value("Great course!"))
                 .andExpect(jsonPath("$.data.rating_star").value(5))
                 .andExpect(jsonPath("$.data.student.first_name").value("John"))
-                .andExpect(jsonPath("$.data.created_at").value("2024-08-29 10:00:00"))
+                .andExpect(jsonPath("$.data.created_at").value("2024-08-29T10:00:00Z"))
                 .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
     }
 
@@ -114,8 +115,8 @@ public class ReviewControllerTest {
                 5,
                 STUDENT,
                 course,
-                "2024-08-29 10:00:00",
-                "2024-08-29 10:00:00",
+                Instant.parse("2024-08-29T10:00:00Z"),
+                Instant.parse("2024-08-29T10:00:00Z"),
                 "PUBLISHED",
                 "Rude");
         when(reviewService.getPageableReviews(0, 10, "course", ReviewStatus.PUBLISHED))
@@ -150,6 +151,13 @@ public class ReviewControllerTest {
 
     private static ReviewVM review(String content, int ratingStar) {
         return new ReviewVM(
-                1L, content, ratingStar, STUDENT, "2024-08-29 10:00:00", "2024-08-29 10:00:00", "PUBLISHED", "");
+                1L,
+                content,
+                ratingStar,
+                STUDENT,
+                Instant.parse("2024-08-29T10:00:00Z"),
+                Instant.parse("2024-08-29T10:00:00Z"),
+                "PUBLISHED",
+                "");
     }
 }

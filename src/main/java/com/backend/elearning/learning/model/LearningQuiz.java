@@ -11,7 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -44,7 +44,7 @@ public class LearningQuiz {
     @JoinColumn(name = "quiz_id")
     private Quiz quiz;
 
-    private LocalDateTime accessTime;
+    private Instant accessTime;
 
     private boolean finished;
 }

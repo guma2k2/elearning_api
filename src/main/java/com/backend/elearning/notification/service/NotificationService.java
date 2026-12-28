@@ -4,6 +4,7 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.identity.model.AccountRef;
 import com.backend.elearning.identity.model.MfaAccount;
 import com.backend.elearning.notification.internal.NotificationMapper;
@@ -11,7 +12,6 @@ import com.backend.elearning.notification.internal.NotificationRepository;
 import com.backend.elearning.notification.model.Notification;
 import com.backend.elearning.notification.model.NotificationVM;
 import com.backend.elearning.notification.model.UnreadCountVM;
-import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -48,12 +48,12 @@ public class NotificationService {
         if (!notificationRepository.existsInBell(currentAccount(), id)) {
             throw new ApplicationException(ErrorCode.NOTIFICATION_NOT_FOUND, id);
         }
-        notificationRepository.markRead(id, LocalDateTime.now());
+        notificationRepository.markRead(id, UtcClock.read());
     }
 
     @Transactional
     public void markAllRead() {
-        notificationRepository.markAllRead(currentAccount(), LocalDateTime.now());
+        notificationRepository.markAllRead(currentAccount(), UtcClock.read());
     }
 
     /** Not the email, because a student and a staff user can have the same one. */

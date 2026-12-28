@@ -3,7 +3,7 @@ package com.backend.elearning.learning.service;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
@@ -15,7 +15,7 @@ import com.backend.elearning.learning.model.LearningLecture;
 import com.backend.elearning.learning.model.LearningLecturePostVM;
 import com.backend.elearning.learning.model.LectureProgressVM;
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -30,7 +30,7 @@ public class LearningLectureService {
     LectureService lectureService;
     StudentService studentService;
     EnrollmentLookup enrollmentLookup;
-    VietnamClock clock;
+    UtcClock clock;
 
     @Transactional
     public LectureProgressVM save(LearningLecturePostVM request) {
@@ -49,7 +49,7 @@ public class LearningLectureService {
                 .findForUpdate(student.getId(), lectureId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.LECTURE_NOT_FOUND, lectureId));
         // Read after the row is locked, so that the time since the save of another request is right.
-        LocalDateTime now = clock.now();
+        Instant now = clock.now();
         int position = lecture.hasTimedVideo()
                 ? Math.min(request.watchingSecond(), lecture.getDuration())
                 : request.watchingSecond();
@@ -62,7 +62,7 @@ public class LearningLectureService {
         return LectureProgressVM.fromModel(progress);
     }
 
-    private static int newlyWatched(LearningLecture progress, int position, LocalDateTime now) {
+    private static int newlyWatched(LearningLecture progress, int position, Instant now) {
         long moved = position - progress.getWatchingSecond();
         long playable = Duration.between(progress.getAccessTime(), now)
                 .multipliedBy(LearningConstant.Video.MAX_PLAYBACK_SPEED)

@@ -10,7 +10,8 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -57,8 +58,8 @@ public class OrderRepositoryTest {
         Coupon coupon = Coupon.builder()
                 .code("SAVE10")
                 .discountPercent(10)
-                .startTime(LocalDateTime.now().minusDays(1))
-                .endTime(LocalDateTime.now().plusDays(1))
+                .startTime(Instant.now().minus(1, ChronoUnit.DAYS))
+                .endTime(Instant.now().plus(1, ChronoUnit.DAYS))
                 .build();
 
         studentRepository.save(student);

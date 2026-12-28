@@ -4,6 +4,7 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.EnrollmentLookup;
@@ -20,7 +21,6 @@ import com.backend.elearning.review.model.ReviewStatus;
 import com.backend.elearning.review.model.ReviewStatusPostVM;
 import com.backend.elearning.review.model.ReviewVM;
 import com.backend.elearning.review.service.ReviewService;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -150,7 +150,7 @@ public class ReviewServiceImpl implements ReviewService {
         enrollmentLookup.requireEnrolled(review.getCourse().getId());
         review.setRatingStar(reviewPutVM.ratingStar());
         review.setContent(reviewPutVM.content());
-        review.setUpdatedAt(LocalDateTime.now());
+        review.setUpdatedAt(UtcClock.read());
         if (review.getStatus() == ReviewStatus.PUBLISHED) {
             review.setStatus(ReviewStatus.UNDER_REVIEW);
         }

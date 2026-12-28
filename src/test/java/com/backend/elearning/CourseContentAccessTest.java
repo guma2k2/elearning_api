@@ -22,7 +22,7 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.learning.model.LearningLecture;
 import com.backend.elearning.learning.model.LearningQuiz;
 import com.backend.elearning.learning.model.Note;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -259,7 +259,7 @@ class CourseContentAccessTest extends CourseApiTest {
 
     @Test
     void earlierProgressWithoutEnrollmentCannotBeUpdated() throws Exception {
-        LocalDateTime earlier = LocalDateTime.of(2026, 1, 1, 0, 0);
+        Instant earlier = Instant.parse("2026-01-01T00:00:00Z");
         transaction.executeWithoutResult(_ -> {
             Student student = findStudent(otherStudent);
             entityManager.persist(LearningLecture.builder()
@@ -287,7 +287,7 @@ class CourseContentAccessTest extends CourseApiTest {
             assertThat(entityManager
                             .createQuery(
                                     "select r.accessTime from " + record + " r where r.student.email = :email",
-                                    LocalDateTime.class)
+                                    Instant.class)
                             .setParameter("email", otherStudent)
                             .getSingleResult())
                     .isEqualTo(earlier);

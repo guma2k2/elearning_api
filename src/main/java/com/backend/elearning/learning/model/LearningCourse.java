@@ -11,7 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -45,5 +45,5 @@ public class LearningCourse {
     private Course course;
 
     /** Null for enrollments from before spec 014. */
-    private LocalDateTime enrolledAt;
+    private Instant enrolledAt;
 }

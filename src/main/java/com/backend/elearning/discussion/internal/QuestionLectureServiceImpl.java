@@ -19,15 +19,12 @@ import com.backend.elearning.discussion.model.QuestionLecturePostVM;
 import com.backend.elearning.discussion.model.QuestionLecturePutVM;
 import com.backend.elearning.discussion.model.QuestionLectureRepo;
 import com.backend.elearning.discussion.model.QuestionLectureVM;
-import com.backend.elearning.discussion.model.StudentAnswer;
 import com.backend.elearning.discussion.model.StudentAnswerRepo;
-import com.backend.elearning.discussion.model.UserAnswer;
 import com.backend.elearning.discussion.model.UserAnswerRepo;
 import com.backend.elearning.discussion.service.QuestionLectureService;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
-import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -191,30 +188,18 @@ public class QuestionLectureServiceImpl implements QuestionLectureService {
         List<Long> ids = questionLectures.stream().map(QuestionLecture::getId).toList();
         Map<Long, List<AnswerLecture>> answers = Stream.concat(
                         studentAnswerRepo.findByQuestionLectureIdInOrderById(ids).stream()
-                                .map(PostedAnswer::from),
+                                .map(answer -> Map.entry(
+                                        answer.getQuestionLecture().getId(), AnswerLecture.fromModelStudent(answer))),
                         userAnswerRepo.findByQuestionLectureIdInOrderById(ids).stream()
-                                .map(PostedAnswer::from))
-                .sorted(Comparator.comparing(PostedAnswer::createdAt, Comparator.nullsFirst(Comparator.naturalOrder())))
+                                .map(answer -> Map.entry(
+                                        answer.getQuestionLecture().getId(), AnswerLecture.fromModelUser(answer))))
+                .sorted(Comparator.comparing(
+                        entry -> entry.getValue().createdAt(), Comparator.nullsFirst(Comparator.naturalOrder())))
                 .collect(Collectors.groupingBy(
-                        PostedAnswer::questionLectureId,
-                        Collectors.mapping(PostedAnswer::answer, Collectors.toList())));
+                        Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
         return questionLectures.stream()
                 .map(questionLecture -> QuestionLectureGetVM.fromModel(
                         questionLecture, answers.getOrDefault(questionLecture.getId(), List.of())))
                 .toList();
-    }
-
-    /** Keeps the time of an answer, because the response only has it as text that does not sort. */
-    private record PostedAnswer(Long questionLectureId, LocalDateTime createdAt, AnswerLecture answer) {
-
-        private static PostedAnswer from(StudentAnswer answer) {
-            return new PostedAnswer(
-                    answer.getQuestionLecture().getId(), answer.getCreatedAt(), AnswerLecture.fromModelStudent(answer));
-        }
-
-        private static PostedAnswer from(UserAnswer answer) {
-            return new PostedAnswer(
-                    answer.getQuestionLecture().getId(), answer.getCreatedAt(), AnswerLecture.fromModelUser(answer));
-        }
     }
 }

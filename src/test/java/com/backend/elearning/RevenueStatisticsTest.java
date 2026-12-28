@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -128,8 +130,9 @@ class RevenueStatisticsTest extends StatisticApiTest {
 
         assertThat(totals(YEAR, admin)).startsWith(0, 200_000, 0);
         assertThat(totals(YEAR + "&month=2", instructor(owner))).startsWith(200_000, 0);
-        assertThat(order(order).getCompletedAt()).isEqualTo(LocalDateTime.of(2027, 2, 1, 0, 1));
-        assertThat(earningsOf(owner).getFirst().get("earned_at")).hasToString("2027-02-01 00:01:00.0");
+        assertThat(order(order).getCompletedAt()).isEqualTo(Instant.parse("2027-02-01T00:01:00Z"));
+        assertThat(earningsOf(owner).getFirst().get("earned_at"))
+                .isEqualTo(Timestamp.from(Instant.parse("2027-02-01T00:01:00Z")));
     }
 
     @Test
@@ -232,7 +235,7 @@ class RevenueStatisticsTest extends StatisticApiTest {
         transaction.executeWithoutResult(_ -> eventPublisher.publishEvent(new PaymentCompletedEvent(order, 200_000)));
         waitUntilEventsAreHandled();
 
-        assertThat(order(order).getCompletedAt()).isEqualTo(NOW);
+        assertThat(order(order).getCompletedAt()).isEqualTo(utc(NOW));
         assertThat(totals(YEAR, admin)).startsWith(200_000, 0);
     }
 

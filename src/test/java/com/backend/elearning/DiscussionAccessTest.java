@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.Lecture;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -203,7 +203,7 @@ class DiscussionAccessTest extends DiscussionApiTest {
         expectError(read(QUESTIONS + "/" + UNKNOWN_ID, admin()), "400", ErrorCode.QUESTION_LECTURE_NOT_FOUND);
 
         transaction.executeWithoutResult(
-                _ -> entityManager.find(Lecture.class, lectureId).setDeletedAt(LocalDateTime.now()));
+                _ -> entityManager.find(Lecture.class, lectureId).setDeletedAt(Instant.now()));
         for (RequestPostProcessor caller : List.of(as(enrolledStudent, "STUDENT"), as(owner, "INSTRUCTOR"), admin())) {
             expectError(read(path, caller), "400", ErrorCode.QUESTION_LECTURE_NOT_FOUND);
         }

@@ -6,7 +6,7 @@ import com.backend.elearning.order.model.Payout;
 import com.backend.elearning.order.model.PayoutBalanceVM;
 import com.backend.elearning.order.model.PayoutDueVM;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -34,7 +34,7 @@ public interface InstructorEarningRepository extends JpaRepository<InstructorEar
         from InstructorEarning e
         where e.payout is null and e.earnedAt < :before
     """)
-    Page<PayoutDueVM> findDue(@Param("before") LocalDateTime before, Pageable pageable);
+    Page<PayoutDueVM> findDue(@Param("before") Instant before, Pageable pageable);
 
     // Ordered, so two payouts at once lock the rows in the same order.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -45,7 +45,7 @@ public interface InstructorEarningRepository extends JpaRepository<InstructorEar
         order by e.id
     """)
     List<InstructorEarning> findUnpaidForUpdate(
-            @Param("instructorId") Long instructorId, @Param("before") LocalDateTime before);
+            @Param("instructorId") Long instructorId, @Param("before") Instant before);
 
     // By id, because an earning that was saved after the rows were locked is not part of the amount.
     @Modifying
@@ -59,8 +59,7 @@ public interface InstructorEarningRepository extends JpaRepository<InstructorEar
         from InstructorEarning e
         where e.instructor.id = :instructorId and e.payout is null
     """)
-    PayoutBalanceVM findBalance(
-            @Param("instructorId") Long instructorId, @Param("currentMonth") LocalDateTime currentMonth);
+    PayoutBalanceVM findBalance(@Param("instructorId") Long instructorId, @Param("currentMonth") Instant currentMonth);
 
     // Not as entities, because every course would load its instructor and category.
     @Query(value = """

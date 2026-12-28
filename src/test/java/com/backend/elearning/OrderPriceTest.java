@@ -220,7 +220,7 @@ class OrderPriceTest extends PurchaseApiTest {
         assertThat(order(order).getStatus()).isEqualTo(EOrderStatus.SUCCESS);
         assertThat(payment(order).getStatus()).isEqualTo(EPaymentStatus.COMPLETED);
         assertThat(payment(order).getAmount()).isZero();
-        assertThat(payment(order).getPayDate()).isEqualTo(NOW);
+        assertThat(payment(order).getPayDate()).isEqualTo(utc(NOW));
         assertThat(payment(order).getRefundAmount()).isNull();
         assertThat(enrollments(student, courseId)).isEqualTo(1);
         expectError(requestPaymentLink(order), "400", ErrorCode.PAYMENT_ALREADY_PROCESSED);

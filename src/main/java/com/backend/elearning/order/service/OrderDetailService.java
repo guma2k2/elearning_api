@@ -3,7 +3,7 @@ package com.backend.elearning.order.service;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.order.api.CourseRevenueDto;
 import com.backend.elearning.order.api.DailyRevenueDto;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -22,14 +22,14 @@ public interface OrderDetailService {
      *
      * @param end not included
      */
-    List<DailyRevenueDto> findDailyRevenue(LocalDateTime start, LocalDateTime end, @Nullable String instructorEmail);
+    List<DailyRevenueDto> findDailyRevenue(Instant start, Instant end, @Nullable String instructorEmail);
 
     /**
      * Returns the courses with sales, the highest revenue first.
      *
      * @param end not included
      */
-    List<CourseRevenueDto> findCourseRevenue(LocalDateTime start, LocalDateTime end, @Nullable String instructorEmail);
+    List<CourseRevenueDto> findCourseRevenue(Instant start, Instant end, @Nullable String instructorEmail);
 
     boolean existsByCourseId(Long courseId);
 }

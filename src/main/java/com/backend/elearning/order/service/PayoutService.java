@@ -4,7 +4,7 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.order.internal.InstructorEarningRepository;
@@ -20,8 +20,9 @@ import com.backend.elearning.order.model.PayoutDueVM;
 import com.backend.elearning.order.model.PayoutPostVM;
 import com.backend.elearning.order.model.PayoutVM;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +42,7 @@ public class PayoutService {
     PayoutRepository payoutRepository;
     PayoutAccountRepository accountRepository;
     UserService userService;
-    VietnamClock clock;
+    UtcClock clock;
 
     @Transactional(readOnly = true)
     public PageResponse<PayoutDueVM> getDue(YearMonth month, int pageNum, int pageSize) {
@@ -119,11 +120,11 @@ public class PayoutService {
     }
 
     private YearMonth currentMonth() {
-        return YearMonth.from(clock.now());
+        return YearMonth.from(clock.now().atZone(ZoneOffset.UTC));
     }
 
-    private static LocalDateTime startOf(YearMonth month) {
-        return month.atDay(1).atStartOfDay();
+    private static Instant startOf(YearMonth month) {
+        return month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
     }
 
     private Long currentUserId() {

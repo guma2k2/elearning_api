@@ -20,6 +20,7 @@ import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.model.OrderStatusPostVM;
 import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.order.service.OrderService;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -100,7 +101,7 @@ public class OrderControllerTest {
                 ORDER_ID,
                 "student@example.com",
                 "COUPON123",
-                "2024-08-29 10:00:00",
+                Instant.parse("2024-08-29T10:00:00Z"),
                 "PENDING",
                 null,
                 null,

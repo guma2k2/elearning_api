@@ -1,9 +1,11 @@
 package com.backend.elearning.course.model;
 
+import com.backend.elearning.common.validation.UtcInstantDeserializer;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /** contentUpdatedAt is the version that the admin reviewed. It is checked only for PUBLISHED. */
 public record CourseStatusPostVM(
@@ -12,7 +14,8 @@ public record CourseStatusPostVM(
         @Size(max = 255, message = "reason must have at most 255 characters")
         String reason,
 
-        LocalDateTime contentUpdatedAt) {
+        @JsonDeserialize(using = UtcInstantDeserializer.class)
+        Instant contentUpdatedAt) {
 
     @AssertTrue(message = "reason must not be blank")
     public boolean isReasonGiven() {

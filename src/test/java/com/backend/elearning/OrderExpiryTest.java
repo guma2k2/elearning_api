@@ -61,8 +61,8 @@ class OrderExpiryTest extends PurchaseApiTest {
             setTime(NOW.plusMinutes(10));
 
             assertThat(body(requestPaymentLink(order)))
-                    .contains("vnp_CreateDate=20270110121000&")
-                    .contains("vnp_ExpireDate=20270110121500&");
+                    .contains("vnp_CreateDate=20270110191000&")
+                    .contains("vnp_ExpireDate=20270110191500&");
         } finally {
             TimeZone.setDefault(original);
         }

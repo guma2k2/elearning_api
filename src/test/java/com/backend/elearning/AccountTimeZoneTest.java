@@ -102,7 +102,8 @@ class AccountTimeZoneTest extends CourseApiTest {
         for (String email : new String[] {teacher, admin}) {
             saveStaff(email, email, "\"Asia/Ho_Chi_Minh\"")
                     .andExpect(jsonPath("$.data.timezone").value(VIETNAM));
-            saveStaff(email, email, "null").andExpect(jsonPath("$.data.timezone").value(VIETNAM));
+            saveStaff(email, email, "null")
+                    .andExpect(jsonPath("$.data.timezone").value(VIETNAM));
 
             assertThat(findStaff(email).getTimezone()).isEqualTo(VIETNAM);
         }
@@ -113,7 +114,8 @@ class AccountTimeZoneTest extends CourseApiTest {
         expectError(saveStaff(teacher, admin, "\"UTC\""), "403", ErrorCode.UNAUTHORIZED);
         expectError(saveStudentAs(otherStudent, "\"timezone\": \"UTC\""), "403", ErrorCode.UNAUTHORIZED);
 
-        saveStaff(admin, teacher, "\"UTC\"").andExpect(jsonPath("$.data.timezone").value("UTC"));
+        saveStaff(admin, teacher, "\"UTC\"")
+                .andExpect(jsonPath("$.data.timezone").value("UTC"));
 
         assertThat(findStaff(admin).getTimezone()).isNull();
         assertThat(findStudent(student).getTimezone()).isNull();

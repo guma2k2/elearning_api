@@ -197,7 +197,7 @@ abstract class SePayApiTest extends PurchaseApiTest {
 
     protected long revenue() {
         LocalDateTime start = NOW.toLocalDate().withDayOfYear(1).atStartOfDay();
-        return orderDetailService.findDailyRevenue(start, start.plusYears(1), null).stream()
+        return orderDetailService.findDailyRevenue(utc(start), utc(start.plusYears(1)), null).stream()
                 .mapToLong(DailyRevenueDto::total)
                 .sum();
     }

@@ -1,16 +1,15 @@
 package com.backend.elearning.order.model;
 
-import com.backend.elearning.common.util.DateTimeUtils;
+import java.time.Instant;
 
-public record PromotionVM(Long id, String name, int discountPercent, String startTime, String endTime) {
+public record PromotionVM(Long id, String name, int discountPercent, Instant startTime, Instant endTime) {
 
     public static PromotionVM fromModel(Promotion promotion) {
-        String start = promotion.getStartTime() != null
-                ? DateTimeUtils.convertLocalDateTimeToString(promotion.getStartTime())
-                : "";
-        String end = promotion.getEndTime() != null
-                ? DateTimeUtils.convertLocalDateTimeToString(promotion.getEndTime())
-                : "";
-        return new PromotionVM(promotion.getId(), promotion.getName(), promotion.getDiscountPercent(), start, end);
+        return new PromotionVM(
+                promotion.getId(),
+                promotion.getName(),
+                promotion.getDiscountPercent(),
+                promotion.getStartTime(),
+                promotion.getEndTime());
     }
 }

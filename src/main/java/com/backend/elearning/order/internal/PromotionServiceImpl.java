@@ -3,13 +3,17 @@ package com.backend.elearning.order.internal;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.util.LocalTimes;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CourseService;
+import com.backend.elearning.identity.service.StaffTimeZones;
 import com.backend.elearning.order.model.CourseAssignPromotion;
 import com.backend.elearning.order.model.Promotion;
 import com.backend.elearning.order.model.PromotionPostVM;
 import com.backend.elearning.order.model.PromotionVM;
 import com.backend.elearning.order.service.PromotionService;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
@@ -27,12 +31,12 @@ public class PromotionServiceImpl implements PromotionService {
 
     private final PromotionRepository promotionRepository;
     private final CourseService courseService;
+    private final StaffTimeZones staffTimeZones;
 
     @Override
     @Transactional
     public PromotionVM create(PromotionPostVM promotionPostVM) {
-        requireValidDates(promotionPostVM);
-        return save(new Promotion(), promotionPostVM);
+        return save(new Promotion(), promotionPostVM, toPeriod(promotionPostVM));
     }
 
     @Override
@@ -41,12 +45,12 @@ public class PromotionServiceImpl implements PromotionService {
     public PromotionVM update(PromotionPostVM promotionPostVM, Long id) {
         promotionRepository.lockCoursesAndDates();
         Promotion promotion = find(id);
-        requireValidDates(promotionPostVM);
-        if (promotionRepository.existsOverlapOfAnyCourse(id, promotionPostVM.startTime(), promotionPostVM.endTime())) {
+        Period period = toPeriod(promotionPostVM);
+        if (promotionRepository.existsOverlapOfAnyCourse(id, period.start(), period.end())) {
             throw new ApplicationException(ErrorCode.PROMOTION_CONFLICT);
         }
         clearCachedPricesAfterCommit();
-        return save(promotion, promotionPostVM);
+        return save(promotion, promotionPostVM, period);
     }
 
     @Override
@@ -112,19 +116,26 @@ public class PromotionServiceImpl implements PromotionService {
                 .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, id));
     }
 
-    private static void requireValidDates(PromotionPostVM promotionPostVM) {
-        if (!promotionPostVM.startTime().isBefore(promotionPostVM.endTime())) {
+    private Period toPeriod(PromotionPostVM promotionPostVM) {
+        ZoneId zone = staffTimeZones.ofRequest(promotionPostVM.timezone());
+        Period period = new Period(
+                LocalTimes.toInstant(promotionPostVM.startTime(), zone),
+                LocalTimes.toInstant(promotionPostVM.endTime(), zone));
+        if (!period.start().isBefore(period.end())) {
             throw new ApplicationException(ErrorCode.PROMOTION_INVALID_DATE_RANGE);
         }
+        return period;
     }
 
-    private PromotionVM save(Promotion promotion, PromotionPostVM promotionPostVM) {
+    private PromotionVM save(Promotion promotion, PromotionPostVM promotionPostVM, Period period) {
         promotion.setName(promotionPostVM.name());
         promotion.setDiscountPercent(promotionPostVM.discountPercent());
-        promotion.setStartTime(promotionPostVM.startTime());
-        promotion.setEndTime(promotionPostVM.endTime());
+        promotion.setStartTime(period.start());
+        promotion.setEndTime(period.end());
         return PromotionVM.fromModel(promotionRepository.saveAndFlush(promotion));
     }
+
+    private record Period(Instant start, Instant end) {}
 
     /** Before the commit, a search could still read the old price and cache it again. */
     private void clearCachedPricesAfterCommit() {

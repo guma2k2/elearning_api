@@ -168,14 +168,14 @@ class LearningProgressTest extends LearningApiTest {
         updateCourse(course -> course.setFree(true));
         joinFreeCourse(otherStudent).andExpect(jsonPath("$.status").value("204"));
         enrolledStudent = otherStudent;
-        myCourses().andExpect(jsonPath("$.data[0].enrolled_at").value("2027-01-10T12:00:00"));
+        myCourses().andExpect(jsonPath("$.data[0].enrolled_at").value("2027-01-10T12:00:00Z"));
 
         createCourse();
         Long buyer = findStudent(otherStudent).getId();
         transaction.executeWithoutResult(_ -> events.publishEvent(completedOrder(buyer, courseId)));
         enrolledStudent = otherStudent;
         await().untilAsserted(() ->
-                myCourses().andExpect(jsonPath("$.data[0].enrolled_at").value("2027-01-10T12:00:00")));
+                myCourses().andExpect(jsonPath("$.data[0].enrolled_at").value("2027-01-10T12:00:00Z")));
     }
 
     private static OrderCompletedEvent completedOrder(Long buyer, Long course) {

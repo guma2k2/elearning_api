@@ -11,6 +11,8 @@ import com.backend.elearning.identity.model.User;
 import com.backend.elearning.order.internal.PurchaseEventRetry;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +57,7 @@ class EarningTest extends PayoutApiTest {
                         .containsEntry("percent", 50)
                         .containsEntry("payout_id", null)
                         .hasEntrySatisfying(
-                                "earned_at", time -> assertThat(time).hasToString("2027-01-10 12:00:00.0")));
+                                "earned_at", time -> assertThat(time).isEqualTo(Timestamp.from(utc(NOW)))));
         assertThat(earningsOf(instructor))
                 .extracting(earning -> earning.get("final_price"))
                 .containsExactlyInAnyOrder(126_000L, 270_000L);
@@ -135,7 +137,8 @@ class EarningTest extends PayoutApiTest {
         waitUntilEventsAreHandled();
 
         assertThat(amountsOf(owner)).containsExactly(100_000L);
-        assertThat(earningsOf(owner).getFirst().get("earned_at")).hasToString("2027-02-01 00:30:00.0");
+        assertThat(earningsOf(owner).getFirst().get("earned_at"))
+                .isEqualTo(Timestamp.from(Instant.parse("2027-02-01T00:30:00Z")));
     }
 
     @Test

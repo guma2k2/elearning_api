@@ -16,7 +16,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -74,10 +74,10 @@ public class Course extends AbstractAuditEntity {
     private Long price;
 
     /** Last change to the course or its sections, lectures, quizzes and questions. */
-    private LocalDateTime contentUpdatedAt;
+    private Instant contentUpdatedAt;
 
     /** Last time an admin approved or rechecked the course. */
-    private LocalDateTime reviewedAt;
+    private Instant reviewedAt;
 
     @ManyToOne
     @JoinColumn(name = "user_id")

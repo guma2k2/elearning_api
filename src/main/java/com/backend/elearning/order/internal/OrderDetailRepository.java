@@ -3,7 +3,7 @@ package com.backend.elearning.order.internal;
 import com.backend.elearning.order.api.CourseRevenueDto;
 import com.backend.elearning.order.api.DailyRevenueDto;
 import com.backend.elearning.order.model.OrderDetail;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -75,9 +75,7 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
         group by cast(o.completedAt as LocalDate)
     """)
     List<DailyRevenueDto> findDailyRevenue(
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end,
-            @Param("email") @Nullable String email);
+            @Param("start") Instant start, @Param("end") Instant end, @Param("email") @Nullable String email);
 
     /** Highest revenue first. Without an email, the courses of everyone count. */
     @Query("""
@@ -93,9 +91,7 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
         order by sum(od.finalPrice) desc, c.id
     """)
     List<CourseRevenueDto> findCourseRevenue(
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end,
-            @Param("email") @Nullable String email);
+            @Param("start") Instant start, @Param("end") Instant end, @Param("email") @Nullable String email);
 
     @Query("""
         select c

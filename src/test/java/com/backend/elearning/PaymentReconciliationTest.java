@@ -20,6 +20,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -137,8 +138,8 @@ class PaymentReconciliationTest extends PurchaseApiTest {
         check();
 
         assertBought(order);
-        assertThat(payment(order).getPayDate()).isEqualTo(LocalDateTime.of(2027, 1, 10, 12, 10));
-        assertThat(payment(order).getResultAt()).isEqualTo(EXPIRY);
+        assertThat(payment(order).getPayDate()).isEqualTo(Instant.parse("2027-01-10T05:10:00Z"));
+        assertThat(payment(order).getResultAt()).isEqualTo(utc(EXPIRY));
         assertThat(payment(order).getBankCode()).isEqualTo("NCB");
         assertThat(payment(order).getRefundAmount()).isNull();
         orderExpiry.closeExpiredOrders();
@@ -195,7 +196,7 @@ class PaymentReconciliationTest extends PurchaseApiTest {
         check();
 
         assertBought(order);
-        assertThat(payment(order).getPayDate()).isEqualTo(EXPIRY);
+        assertThat(payment(order).getPayDate()).isEqualTo(utc(EXPIRY));
     }
 
     // --- Other results
@@ -326,7 +327,7 @@ class PaymentReconciliationTest extends PurchaseApiTest {
         setTime(NOW.plusMinutes(9));
         String secondLink = body(requestPaymentLink(order));
         assertThat(List.of(firstLink, secondLink))
-                .allSatisfy(link -> assertThat(link).contains("vnp_CreateDate=20270110120100&"));
+                .allSatisfy(link -> assertThat(link).contains("vnp_CreateDate=20270110190100&"));
 
         setTime(EXPIRY);
         check();
@@ -337,8 +338,8 @@ class PaymentReconciliationTest extends PurchaseApiTest {
                 .containsEntry("vnp_Command", "querydr")
                 .containsEntry("vnp_TmnCode", "TESTTMN")
                 .containsEntry("vnp_TxnRef", txnRef(order))
-                .containsEntry("vnp_TransactionDate", "20270110120100")
-                .containsEntry("vnp_CreateDate", "20270110121500")
+                .containsEntry("vnp_TransactionDate", "20270110190100")
+                .containsEntry("vnp_CreateDate", "20270110191500")
                 .containsEntry("vnp_SecureHash", hash(SIGNED_REQUEST, request));
         assertThat(request.get("vnp_RequestId")).hasSizeBetween(1, 32);
         assertThat(request.get("vnp_OrderInfo")).matches("[0-9a-f]{32}");

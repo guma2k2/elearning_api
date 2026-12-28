@@ -11,7 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.payment.model.EPaymentStatus;
 import com.backend.elearning.payment.model.Payment;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,11 +26,11 @@ class RefundTest extends CourseApiTest {
     private static final String REFUNDS = "/api/v1/admin/payments/refunds";
     private static final String REFUNDED = "/api/v1/admin/payments/{id}/refunded";
     private static final UUID ORDER_ID = UUID.randomUUID();
-    private static final LocalDateTime PAY_DATE = LocalDateTime.of(2026, 12, 25, 10, 15);
+    private static final Instant PAY_DATE = Instant.parse("2026-12-25T10:15:00Z");
 
     @Test
     void adminSeesWaitingRefunds_oldestFirst() throws Exception {
-        UUID newer = savePayment(200_000L, PAY_DATE.plusDays(1));
+        UUID newer = savePayment(200_000L, PAY_DATE.plus(1, ChronoUnit.DAYS));
         UUID older = savePayment(180_000L, PAY_DATE);
         savePayment(null, PAY_DATE);
 
@@ -41,7 +42,7 @@ class RefundTest extends CourseApiTest {
                 .andExpect(jsonPath(own + ".amount").value(contains(500_000, 500_000)))
                 .andExpect(jsonPath(own + ".order_id").value(contains(ORDER_ID.toString(), ORDER_ID.toString())))
                 .andExpect(jsonPath(own + ".bank_tran_no").value(contains("VNP123", "VNP123")))
-                .andExpect(jsonPath(own + ".pay_date").value(contains("25/12/2026 10:15:00", "26/12/2026 10:15:00")));
+                .andExpect(jsonPath(own + ".pay_date").value(contains("2026-12-25T10:15:00Z", "2026-12-26T10:15:00Z")));
         listRefunds(as("admin", "ADMIN"), 1)
                 .andExpect(jsonPath("$.data.content.length()").value(1))
                 .andExpect(jsonPath("$.data.total_elements").value(greaterThanOrEqualTo(2)));
@@ -53,7 +54,7 @@ class RefundTest extends CourseApiTest {
 
         markRefunded(payment, as("admin", "ADMIN"))
                 .andExpect(jsonPath("$.status").value("204"));
-        LocalDateTime firstDate = refundedAt(payment);
+        Instant firstDate = refundedAt(payment);
         markRefunded(payment, as("admin", "ADMIN"))
                 .andExpect(jsonPath("$.status").value("204"));
 
@@ -96,11 +97,11 @@ class RefundTest extends CourseApiTest {
         return mockMvc.perform(put(REFUNDED, paymentId).with(caller));
     }
 
-    private LocalDateTime refundedAt(UUID paymentId) {
+    private Instant refundedAt(UUID paymentId) {
         return entityManager.find(Payment.class, paymentId).getRefundedAt();
     }
 
-    private UUID savePayment(Long refundAmount, LocalDateTime payDate) {
+    private UUID savePayment(Long refundAmount, Instant payDate) {
         return transaction.execute(_ -> {
             Payment payment = Payment.builder()
                     .orderId(ORDER_ID)

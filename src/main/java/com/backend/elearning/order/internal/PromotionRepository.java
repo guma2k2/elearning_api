@@ -2,7 +2,7 @@ package com.backend.elearning.order.internal;
 
 import com.backend.elearning.order.model.CourseAssignPromotion;
 import com.backend.elearning.order.model.Promotion;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -28,8 +28,7 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
         join p.courses c
         where c.id = :courseId and p.startTime < :end and p.endTime > :start
     """)
-    boolean existsOverlap(
-            @Param("courseId") Long courseId, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+    boolean existsOverlap(@Param("courseId") Long courseId, @Param("start") Instant start, @Param("end") Instant end);
 
     /** Checks all courses of the promotion for the case that it moves to these dates. */
     @Query("""
@@ -39,8 +38,7 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
         join Promotion other on other.id <> p.id and c member of other.courses
         where p.id = :id and other.startTime < :end and other.endTime > :start
     """)
-    boolean existsOverlapOfAnyCourse(
-            @Param("id") Long id, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+    boolean existsOverlapOfAnyCourse(@Param("id") Long id, @Param("start") Instant start, @Param("end") Instant end);
 
     /** Old data can have a course in two running promotions. The higher percentage applies. */
     @Query("""
@@ -50,7 +48,7 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
         where c.id in :courseIds and p.startTime <= :now and p.endTime > :now
         group by c.id
     """)
-    List<CourseDiscount> findDiscounts(@Param("courseIds") Collection<Long> courseIds, @Param("now") LocalDateTime now);
+    List<CourseDiscount> findDiscounts(@Param("courseIds") Collection<Long> courseIds, @Param("now") Instant now);
 
     /** The courses of this promotion, and those that no overlapping promotion has. */
     @Query("""

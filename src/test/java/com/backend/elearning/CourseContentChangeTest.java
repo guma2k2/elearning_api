@@ -11,7 +11,7 @@ import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.Question;
 import com.jayway.jsonpath.JsonPath;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -137,7 +137,7 @@ class CourseContentChangeTest extends CourseApiTest {
                 new Change(HttpMethod.PUT, QUESTIONS + questionId, questionBody(quizId, answerOf(questionId))),
                 new Change(HttpMethod.DELETE, QUESTIONS + questionId + "/answers/" + saveWrongAnswer(), ""),
                 new Change(HttpMethod.DELETE, QUESTIONS + questionId, ""))) {
-            LocalDateTime before = savedCourse().getContentUpdatedAt();
+            Instant before = savedCourse().getContentUpdatedAt();
             expectStatus(change.method() == HttpMethod.DELETE ? "204" : "200", change, staff);
             assertThat(savedCourse().getStatus()).as(change.toString()).isEqualTo(status);
             assertThat(savedCourse().getContentUpdatedAt())

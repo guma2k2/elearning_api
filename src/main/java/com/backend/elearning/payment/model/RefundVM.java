@@ -1,6 +1,6 @@
 package com.backend.elearning.payment.model;
 
-import com.backend.elearning.common.util.DateTimeUtils;
+import java.time.Instant;
 import java.util.UUID;
 
 public record RefundVM(
@@ -10,7 +10,7 @@ public record RefundVM(
         EPaymentMethod method,
         long amount,
         Long refundAmount,
-        String payDate,
+        Instant payDate,
         String bankTranNo) {
 
     public static RefundVM fromModel(Payment payment, String studentEmail) {
@@ -21,7 +21,7 @@ public record RefundVM(
                 payment.getMethod(),
                 payment.getAmount(),
                 payment.getRefundAmount(),
-                DateTimeUtils.convertLocalDateTimeToString(payment.getPayDate()),
+                payment.getPayDate(),
                 payment.getBankTranNo());
     }
 }

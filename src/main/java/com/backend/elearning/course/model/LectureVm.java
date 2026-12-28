@@ -1,6 +1,5 @@
 package com.backend.elearning.course.model;
 
-import com.backend.elearning.common.util.DateTimeUtils;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -28,9 +27,7 @@ public class LectureVm extends Curriculum {
                 lecture.getTitle(),
                 lecture.getNumber(),
                 ECurriculumType.lecture,
-                lecture.getUpdatedAt() != null
-                        ? DateTimeUtils.convertLocalDateTimeToMonthYearText(lecture.getUpdatedAt())
-                        : "");
+                lecture.getUpdatedAt());
         this.videoId = lecture.getVideoId();
         this.lectureDetails = lecture.getLectureDetails();
         this.duration = lecture.getDuration();
@@ -43,9 +40,7 @@ public class LectureVm extends Curriculum {
                 lecture.getTitle(),
                 lecture.getNumber(),
                 ECurriculumType.lecture,
-                lecture.getUpdatedAt() != null
-                        ? DateTimeUtils.convertLocalDateTimeToMonthYearText(lecture.getUpdatedAt())
-                        : "");
+                lecture.getUpdatedAt());
         this.videoId = lecture.getVideoId();
         this.lectureDetails = lecture.getLectureDetails();
         this.duration = lecture.getDuration();

@@ -4,8 +4,7 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.common.util.DateTimeUtils;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.identity.service.UserService;
@@ -31,7 +30,7 @@ import com.backend.elearning.payment.model.SePayQrVM;
 import com.backend.elearning.payment.model.SePayRequestVM;
 import com.backend.elearning.payment.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -61,14 +60,14 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentTransactionRepository transactionRepository;
     private final PaymentOutcome paymentOutcome;
     private final ApplicationEventPublisher eventPublisher;
-    private final VietnamClock clock;
+    private final UtcClock clock;
     private final UserService userService;
     private final StudentService studentService;
 
     @Override
     @Transactional
     public void createPayment(UUID orderId, Long studentId, long amount) {
-        LocalDateTime now = clock.now();
+        Instant now = clock.now();
         boolean nothingToPay = amount == 0;
         paymentRepository.save(Payment.builder()
                 .orderId(orderId)
@@ -138,7 +137,7 @@ public class PaymentServiceImpl implements PaymentService {
             throw new ApplicationException(ErrorCode.PAYMENT_NOT_REFUNDABLE, paymentId);
         }
         if (payment.getRefundedAt() == null) {
-            payment.setRefundedAt(LocalDateTime.now());
+            payment.setRefundedAt(clock.now());
         }
     }
 
@@ -163,7 +162,7 @@ public class PaymentServiceImpl implements PaymentService {
             Payment payment, String studentEmail, @Nullable MismatchedTransfers transfers) {
         Long receivedAmount = transfers == null ? null : transfers.amount();
         // Without a result from VNPay, the review is about the transfers.
-        LocalDateTime resultAt = payment.getResultAt() == null && transfers != null
+        Instant resultAt = payment.getResultAt() == null && transfers != null
                 ? transfers.firstReceivedAt()
                 : payment.getResultAt();
         return PaymentReviewVM.fromModel(payment, studentEmail, receivedAmount, resultAt);
@@ -390,11 +389,11 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     /** VNPay may leave out the time of the payment. */
-    private LocalDateTime findPayDate(Map<String, String> vnpParams) {
+    private Instant findPayDate(Map<String, String> vnpParams) {
         String payDate = vnpParams.get(VNPayParam.PAY_DATE);
         return payDate == null || payDate.isEmpty()
                 ? clock.now()
-                : DateTimeUtils.convertStringToLocalDateTime(payDate, DateTimeUtils.PAYMENT_TYPE);
+                : VNPayConfig.TIME_FORMAT.parse(payDate, Instant::from);
     }
 
     private static void setBankDetails(Payment payment, Map<String, String> vnpParams) {

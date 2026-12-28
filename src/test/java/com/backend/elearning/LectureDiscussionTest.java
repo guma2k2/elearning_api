@@ -16,6 +16,7 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -418,11 +419,11 @@ class LectureDiscussionTest extends DiscussionApiTest {
         transaction.executeWithoutResult(_ -> entityManager.persist(QuestionLecture.builder()
                 .title("Hidden")
                 .student(findStudent(enrolledStudent))
-                .lecture(persistLectureInNewSection(LocalDateTime.now()))
+                .lecture(persistLectureInNewSection(Instant.now()))
                 .build()));
     }
 
-    private Lecture persistLectureInNewSection(LocalDateTime deletedAt) {
+    private Lecture persistLectureInNewSection(Instant deletedAt) {
         Section section = Section.builder()
                 .title("Next")
                 .number(2)

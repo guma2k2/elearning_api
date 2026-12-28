@@ -121,7 +121,7 @@ class PaymentReviewTest extends PurchaseApiTest {
                 .containsEntry("reason", reason.name())
                 .containsEntry("txn_ref", payment(order).getTxnRef())
                 .containsEntry("bank_tran_no", BANK_TRAN_NO)
-                .containsEntry("result_at", "10/01/2027 12:00:00");
+                .containsEntry("result_at", "2027-01-10T12:00:00Z");
         assertThat(revenue()).isEqualTo(revenue);
     }
 
@@ -144,7 +144,7 @@ class PaymentReviewTest extends PurchaseApiTest {
 
         assertThat(isListed(order)).isFalse();
         assertFailed(order, EFailureCode.PAYMENT_FAILED);
-        assertThat(payment(order).getResultAt()).isEqualTo(NOW);
+        assertThat(payment(order).getResultAt()).isEqualTo(utc(NOW));
     }
 
     @Test
@@ -174,8 +174,8 @@ class PaymentReviewTest extends PurchaseApiTest {
 
         assertBought(order);
         assertThat(isListed(order)).isFalse();
-        assertThat(payment(order).getPayDate()).isEqualTo(decidedAt);
-        assertThat(payment(order).getReviewedAt()).isEqualTo(decidedAt);
+        assertThat(payment(order).getPayDate()).isEqualTo(utc(decidedAt));
+        assertThat(payment(order).getReviewedAt()).isEqualTo(utc(decidedAt));
         assertThat(payment(order).getReviewedBy()).isEqualTo(adminId);
         assertThat(payment(order).getRefundAmount()).isNull();
         assertThat(revenue()).isEqualTo(revenue + 200_000);
@@ -397,7 +397,7 @@ class PaymentReviewTest extends PurchaseApiTest {
 
     private long revenue() {
         LocalDateTime start = NOW.toLocalDate().withDayOfYear(1).atStartOfDay();
-        return orderDetailService.findDailyRevenue(start, start.plusYears(1), null).stream()
+        return orderDetailService.findDailyRevenue(utc(start), utc(start.plusYears(1)), null).stream()
                 .mapToLong(DailyRevenueDto::total)
                 .sum();
     }

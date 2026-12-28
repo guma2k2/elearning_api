@@ -12,7 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -58,9 +58,9 @@ public class Certificate {
     private String instructorName;
 
     @Column(nullable = false)
-    private LocalDateTime issuedAt;
+    private Instant issuedAt;
 
-    private LocalDateTime revokedAt;
+    private Instant revokedAt;
 
     // Without a foreign key, so the admin can still be deleted.
     private Long revokedBy;
@@ -71,7 +71,7 @@ public class Certificate {
         return revokedAt != null;
     }
 
-    public void revoke(LocalDateTime at, Long adminId, String reason) {
+    public void revoke(Instant at, Long adminId, String reason) {
         revokedAt = at;
         revokedBy = adminId;
         revokedReason = reason;

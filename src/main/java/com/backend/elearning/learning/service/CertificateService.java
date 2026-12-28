@@ -3,7 +3,7 @@ package com.backend.elearning.learning.service;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.RequiredItems;
 import com.backend.elearning.course.service.CourseService;
@@ -36,7 +36,7 @@ public class CertificateService {
     StudentService studentService;
     UserService userService;
     EnrollmentLookup enrollmentLookup;
-    VietnamClock clock;
+    UtcClock clock;
 
     /** Returns the existing certificate when the student already has one. */
     @Transactional

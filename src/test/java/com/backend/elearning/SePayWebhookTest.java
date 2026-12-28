@@ -15,7 +15,7 @@ import com.backend.elearning.payment.model.ETransactionStatus;
 import com.backend.elearning.payment.model.Payment;
 import com.backend.elearning.payment.model.PaymentTransaction;
 import com.jayway.jsonpath.JsonPath;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -59,7 +59,7 @@ class SePayWebhookTest extends SePayApiTest {
         assertThat(JsonPath.<String>read(response, "$.data.account_number")).isEqualTo("0123499999");
         assertThat(JsonPath.<String>read(response, "$.data.account_name")).isEqualTo("NGUYEN VAN A");
         assertThat(JsonPath.<Integer>read(response, "$.data.amount")).isEqualTo(200_000);
-        assertThat(JsonPath.<String>read(response, "$.data.expires_at")).isEqualTo("10/01/2027 12:15:00");
+        assertThat(JsonPath.<String>read(response, "$.data.expires_at")).isEqualTo("2027-01-10T12:15:00Z");
         assertThat(codeOf(order)).isEqualTo(code);
     }
 
@@ -130,8 +130,8 @@ class SePayWebhookTest extends SePayApiTest {
         assertThat(transaction.getAmount()).isEqualTo(PRICE);
         assertThat(transaction.getContent()).isEqualTo(code + " chuyen tien");
         assertThat(transaction.getReferenceCode()).isEqualTo("FT" + transaction.getProviderTransactionId());
-        assertThat(transaction.getPaidAt()).isEqualTo(LocalDateTime.of(2027, 1, 10, 12, 5, 37));
-        assertThat(transaction.getReceivedAt()).isEqualTo(NOW);
+        assertThat(transaction.getPaidAt()).isEqualTo(Instant.parse("2027-01-10T05:05:37Z"));
+        assertThat(transaction.getReceivedAt()).isEqualTo(utc(NOW));
         assertThat(transaction.getStatus()).isEqualTo(ETransactionStatus.APPLIED);
         Payment payment = payment(order);
         assertThat(transaction.getPayment().getId()).isEqualTo(payment.getId());

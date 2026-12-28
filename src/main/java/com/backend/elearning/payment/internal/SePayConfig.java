@@ -1,6 +1,5 @@
 package com.backend.elearning.payment.internal;
 
-import com.backend.elearning.common.util.DateTimeUtils;
 import com.backend.elearning.payment.model.Payment;
 import com.backend.elearning.payment.model.SePayQrVM;
 import java.nio.charset.StandardCharsets;
@@ -60,6 +59,6 @@ public class SePayConfig {
                 accountName,
                 payment.getAmount(),
                 payment.getPaymentCode(),
-                DateTimeUtils.convertLocalDateTimeToString(payment.getExpiresAt()));
+                payment.getExpiresAt());
     }
 }

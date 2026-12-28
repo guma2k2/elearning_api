@@ -121,8 +121,8 @@ public class UserControllerTest {
                 2,
                 1992,
                 ERole.ROLE_STUDENT);
-        UserVm createdUser =
-                new UserVm(1L, "new@example.com", "Jane", "Doe", "Female", true, "photoURL", "02/02/1992", "USER", null);
+        UserVm createdUser = new UserVm(
+                1L, "new@example.com", "Jane", "Doe", "Female", true, "photoURL", "02/02/1992", "USER", null);
 
         when(userService.create(userPostVm)).thenReturn(createdUser);
 

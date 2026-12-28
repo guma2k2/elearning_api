@@ -1,8 +1,8 @@
 package com.backend.elearning.course.model;
 
-import com.backend.elearning.common.util.DateTimeUtils;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserProfileVM;
+import java.time.Instant;
 import java.util.List;
 
 public record CourseVM(
@@ -16,8 +16,8 @@ public record CourseVM(
         String description,
         String level,
         String image,
-        String createdAt,
-        String updatedAt,
+        Instant createdAt,
+        Instant updatedAt,
         boolean free,
         Long price,
         Long discountedPrice,
@@ -56,10 +56,6 @@ public record CourseVM(
         Long price = course.getPrice() != null ? course.getPrice() : 0L;
         Long checkedDiscountedPrice = discountedPrice != null ? discountedPrice : 0L;
 
-        String createdAt =
-                course.getCreatedAt() != null ? DateTimeUtils.convertLocalDateTimeToString(course.getCreatedAt()) : "";
-        String updatedAt =
-                course.getUpdatedAt() != null ? DateTimeUtils.convertLocalDateTimeToString(course.getUpdatedAt()) : "";
         return new CourseVM(
                 course.getId(),
                 course.getTitle(),
@@ -71,8 +67,8 @@ public record CourseVM(
                 course.getDescription(),
                 level,
                 course.getImageId(),
-                createdAt,
-                updatedAt,
+                course.getCreatedAt(),
+                course.getUpdatedAt(),
                 course.isFree(),
                 price,
                 checkedDiscountedPrice,

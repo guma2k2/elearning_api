@@ -79,7 +79,7 @@ class CertificateTest extends LearningApiTest {
                         "instructor_name",
                         "In Structor",
                         "issued_at",
-                        "2027-01-10T12:00:00",
+                        "2027-01-10T12:00:00Z",
                         "revoked",
                         false));
     }
@@ -198,7 +198,7 @@ class CertificateTest extends LearningApiTest {
         assertThat(revocation(code))
                 .isEqualTo(first)
                 .containsEntry("revoked_reason", "Cheating")
-                .containsEntry("revoked_at", "2027-01-10 12:01:00")
+                .containsEntry("revoked_at", "2027-01-10 12:01:00+00")
                 .containsEntry(
                         "revoked_by",
                         jdbcTemplate.queryForObject(

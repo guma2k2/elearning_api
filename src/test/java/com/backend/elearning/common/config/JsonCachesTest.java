@@ -7,6 +7,7 @@ import com.backend.elearning.course.model.CategoryGetVM;
 import com.backend.elearning.course.model.CategoryListGetVM;
 import com.backend.elearning.course.model.CategoryVM;
 import com.backend.elearning.course.model.CourseListGetVM;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
@@ -32,7 +33,8 @@ class JsonCachesTest {
 
     @Test
     void cachedValuesSurviveARoundTrip() {
-        CategoryVM child = new CategoryVM(2, "Web", "Description", true, "", "", 1);
+        CategoryVM child =
+                new CategoryVM(2, "Web", "Description", true, Instant.parse("2027-01-10T12:00:00.123456Z"), null, 1);
 
         assertRoundTrip(
                 new TypeReference<List<CategoryListGetVM>>() {},

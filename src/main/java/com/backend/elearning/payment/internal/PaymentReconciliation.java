@@ -1,9 +1,9 @@
 package com.backend.elearning.payment.internal;
 
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.payment.model.Payment;
 import com.backend.elearning.payment.service.PaymentService;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +22,7 @@ public class PaymentReconciliation {
     PaymentRepository paymentRepository;
     PaymentService paymentService;
     VNPayQueryClient vnPayQueryClient;
-    VietnamClock clock;
+    UtcClock clock;
     AtomicBoolean running = new AtomicBoolean();
 
     /** Uses its own thread, because slow answers from VNPay would hold up the other jobs. */
@@ -44,7 +44,7 @@ public class PaymentReconciliation {
     }
 
     public void checkPayments() {
-        LocalDateTime now = clock.now();
+        Instant now = clock.now();
         for (Payment payment :
                 paymentRepository.findWithoutResult(now, now.minus(PaymentConstant.TIME_BETWEEN_CHECKS))) {
             try {

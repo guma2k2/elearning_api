@@ -5,7 +5,7 @@ import com.backend.elearning.order.model.InstructorEarning;
 import com.backend.elearning.order.model.OrderDetail;
 import com.backend.elearning.order.model.RevenueShare;
 import com.backend.elearning.order.service.RevenueShareService;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +24,7 @@ public class EarningRecorder {
     /**
      * @param completedAt when the order succeeded, not when it was paid, so a finished month gets no new earnings
      */
-    public void record(List<OrderDetail> soldDetails, LocalDateTime completedAt) {
+    public void record(List<OrderDetail> soldDetails, Instant completedAt) {
         RevenueShare share = revenueShareService.getShare();
         List<InstructorEarning> earnings = soldDetails.stream()
                 // The money of a course that an admin owns belongs to the platform.

@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.Answer;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.Question;
@@ -39,7 +39,7 @@ abstract class LearningApiTest extends CourseApiTest {
     protected static final String QUIZZES = "/api/v1/admin/quizzes";
 
     @MockitoSpyBean
-    protected VietnamClock clock;
+    protected UtcClock clock;
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
@@ -53,7 +53,7 @@ abstract class LearningApiTest extends CourseApiTest {
 
     protected void setTime(LocalDateTime newTime) {
         time = newTime;
-        doReturn(newTime).when(clock).now();
+        doReturn(utc(newTime)).when(clock).now();
     }
 
     protected void passSeconds(long seconds) {

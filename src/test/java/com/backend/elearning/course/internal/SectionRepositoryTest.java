@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.backend.elearning.TestConfig;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.Section;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +43,7 @@ public class SectionRepositoryTest {
 
     @Test
     void hiddenSectionIsNotFound() {
-        section.setDeletedAt(LocalDateTime.now());
+        section.setDeletedAt(Instant.now());
         sectionRepository.saveAndFlush(section);
 
         assertThat(sectionRepository.findCourseId(section.getId())).isEmpty();

@@ -47,7 +47,7 @@ class LearningQuizTest extends LearningApiTest {
                 .containsEntry("correct_count", correct)
                 .containsEntry("question_count", questions)
                 .containsEntry("passed", passed)
-                .containsEntry("submitted_at", "2027-01-10 12:00:00");
+                .containsEntry("submitted_at", "2027-01-10 12:00:00+00");
     }
 
     /** Leaves out the other questions. */

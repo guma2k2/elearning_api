@@ -1,6 +1,6 @@
 package com.backend.elearning.common.setting;
 
-import java.time.LocalDateTime;
+import com.backend.elearning.common.util.UtcClock;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +26,6 @@ public class SettingStore {
 
     @Transactional
     public void save(SettingGroup group, Object value, Long adminId) {
-        settingRepository.upsert(group.name(), jsonMapper.writeValueAsString(value), adminId, LocalDateTime.now());
+        settingRepository.upsert(group.name(), jsonMapper.writeValueAsString(value), adminId, UtcClock.read());
     }
 }
