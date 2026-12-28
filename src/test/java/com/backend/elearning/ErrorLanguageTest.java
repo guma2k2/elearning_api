@@ -36,10 +36,10 @@ class ErrorLanguageTest extends CourseApiTest {
     @Test
     void businessErrors() throws Exception {
         expectError(
-                () -> get("/api/v1/admin/courses/1234").with(asStaff(owner)),
+                () -> get("/api/v1/admin/courses/{id}", UNKNOWN_ID).with(asStaff(owner)),
                 ErrorCode.COURSE_NOT_FOUND,
-                "Course 1234 not found",
-                "Không tìm thấy khóa học 1234");
+                "Course 999999 not found",
+                "Không tìm thấy khóa học 999999");
     }
 
     @Test
