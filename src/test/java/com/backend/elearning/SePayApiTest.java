@@ -76,6 +76,8 @@ abstract class SePayApiTest extends PurchaseApiTest {
         execute("delete from payment_transaction");
         // A review of a transfer cannot be listed without the transfer.
         execute("update payment set review_reason = null where result_at is null");
+        // Every active admin is notified about money, so admins left by earlier tests would make each payment slower.
+        execute("update \"user\" set active = false where role = 'ROLE_ADMIN'");
     }
 
     protected void allowEverything() {
