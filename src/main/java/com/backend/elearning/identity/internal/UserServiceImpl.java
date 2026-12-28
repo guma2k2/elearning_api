@@ -24,6 +24,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -37,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final StaffEmails staffEmails;
     private final PasswordEncoder passwordEncoder;
     private final LoginSessionService loginSessionService;
     private final PasswordPolicyService passwordPolicyService;
@@ -45,11 +47,13 @@ public class UserServiceImpl implements UserService {
 
     public UserServiceImpl(
             UserRepository userRepository,
+            StaffEmails staffEmails,
             PasswordEncoder passwordEncoder,
             LoginSessionService loginSessionService,
             PasswordPolicyService passwordPolicyService,
             LanguageProperties languages) {
         this.userRepository = userRepository;
+        this.staffEmails = staffEmails;
         this.passwordEncoder = passwordEncoder;
         this.loginSessionService = loginSessionService;
         this.passwordPolicyService = passwordPolicyService;
@@ -92,9 +96,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserVm create(UserPostVm userPostVm) {
         passwordPolicyService.requireAcceptable(userPostVm.password());
-        if (userRepository.countByExistedEmail(userPostVm.email(), null) > 0L) {
-            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPostVm.email());
-        }
+        staffEmails.requireUnused(userPostVm.email(), null);
         User user = User.builder()
                 .email(userPostVm.email())
                 .firstName(userPostVm.firstName())
@@ -108,8 +110,7 @@ public class UserServiceImpl implements UserService {
                 // The request comes from the admin, so its language says nothing about this person.
                 .language(languages.defaultLanguage())
                 .build();
-        User savedUser = userRepository.saveAndFlush(user);
-        return UserVm.fromModel(savedUser);
+        return UserVm.fromModel(saveWithUniqueEmail(user));
     }
 
     @Override
@@ -134,8 +135,8 @@ public class UserServiceImpl implements UserService {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
         newPassword.ifPresent(passwordPolicyService::requireAcceptable);
-        if (userRepository.countByExistedEmail(email, userId) > 0) {
-            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, email);
+        if (emailChanged) {
+            staffEmails.requireUnused(email, userId);
         }
         user.setEmail(email);
         user.setFirstName(userPutVm.firstName());
@@ -153,11 +154,20 @@ public class UserServiceImpl implements UserService {
         Optional.ofNullable(userPutVm.language()).map(Locale::forLanguageTag).ifPresent(user::setLanguage);
 
         newPassword.ifPresent(pass -> user.setPassword(passwordEncoder.encode(pass)));
-        userRepository.save(user);
+        saveWithUniqueEmail(user);
         if (emailChanged || newPassword.isPresent() || !user.isActive()) {
             loginSessionService.endAllOfStaff(userId);
         }
         return UserVm.fromModel(user);
+    }
+
+    private User saveWithUniqueEmail(User user) {
+        try {
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException _) {
+            // Another staff user took the email after it was checked.
+            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, user.getEmail());
+        }
     }
 
     @Override

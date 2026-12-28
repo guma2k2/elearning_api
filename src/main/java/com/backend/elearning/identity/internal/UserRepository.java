@@ -36,6 +36,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
             """)
     Long countByExistedEmail(@Param("email") String email, @Param("id") Long id);
 
+    @Query("""
+        select count(u) > 0
+        from User u
+        where lower(u.email) = lower(:email) and (:id is null or u.id != :id)
+    """)
+    boolean existsByEmailIgnoringCase(@Param("email") String email, @Param("id") Long id);
+
     @Query(value = """
             select c
             from User c

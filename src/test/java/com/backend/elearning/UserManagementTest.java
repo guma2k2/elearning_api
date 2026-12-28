@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -170,6 +171,66 @@ class UserManagementTest extends CourseApiTest {
     void validationErrorsAreTranslated() throws Exception {
         send(post(USERS).header(HttpHeaders.ACCEPT_LANGUAGE, "vi"), with(newUser(), "gender", null))
                 .andExpect(jsonPath("$.message").value("gender không được để trống"));
+    }
+
+    @Test
+    void anEmailIsUsedOnlyOnceIgnoringCase() throws Exception {
+        String student = "Pupil-" + suffix;
+        String staff = "Staff-" + suffix;
+        transaction.executeWithoutResult(_ -> {
+            findStudent(enrolledStudent).setEmail(student);
+            findStaff(otherInstructor).setEmail(staff);
+        });
+
+        for (String taken : List.of(student, student.toUpperCase(Locale.ROOT), staff, staff.toUpperCase(Locale.ROOT))) {
+            expectNothingCreated(with(newUser(), "email", taken), ErrorCode.USER_EMAIL_DUPLICATED);
+            expectNothingUpdated(with(profile(), "email", taken), ErrorCode.USER_EMAIL_DUPLICATED);
+        }
+        String unused = "New-" + suffix;
+        update(owner, with(profile(), "email", unused))
+                .andExpect(jsonPath("$.data.email").value(unused));
+        // The own email does not count as taken.
+        update(unused, with(profile(), "email", unused.toLowerCase(Locale.ROOT)))
+                .andExpect(jsonPath("$.data.email").value(unused.toLowerCase(Locale.ROOT)));
+    }
+
+    @Test
+    void anUpdateWithoutAnEmailKeepsIt() throws Exception {
+        for (Map<String, Object> body : List.of(profile(), with(profile(), "email", null))) {
+            update(owner, body).andExpect(jsonPath("$.data.email").value(owner));
+        }
+    }
+
+    @Test
+    void anAccountWithADuplicateEmailCanStillChangeItsOtherFields() throws Exception {
+        String duplicate = "Twice-" + suffix;
+        transaction.executeWithoutResult(_ -> {
+            findStaff(owner).setEmail(duplicate);
+            findStaff(otherInstructor).setEmail(duplicate.toLowerCase(Locale.ROOT));
+        });
+
+        update(duplicate, with(profile(), "email", duplicate))
+                .andExpect(jsonPath("$.data.first_name").value("Changed"));
+    }
+
+    @Test
+    void onlyOneOfTwoRequestsAtOnceGetsTheEmail() throws Exception {
+        String created = "created-" + suffix;
+        String updated = "updated-" + suffix;
+
+        expectError(
+                sendWhileLocked(
+                        () -> findStaff(otherInstructor).setEmail(created),
+                        () -> create(with(newUser(), "email", created))),
+                "400",
+                ErrorCode.USER_EMAIL_DUPLICATED);
+        Long ownerId = findStaff(owner).getId();
+        expectError(
+                sendWhileLocked(
+                        () -> findStaff(created).setEmail(updated),
+                        () -> send(put(USERS + "/" + ownerId), with(profile(), "email", updated))),
+                "400",
+                ErrorCode.USER_EMAIL_DUPLICATED);
     }
 
     private void expectNothingCreated(Map<String, Object> body, ErrorCode expected) throws Exception {
