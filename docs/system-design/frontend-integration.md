@@ -26,6 +26,10 @@ API contract for client applications: path, access, validation, request and resp
 20. [Error codes](#20-error-codes)
 21. [Known issues](#21-known-issues)
 22. [Notifications](#22-notifications)
+23. [Account security: MFA and sessions](#23-account-security-mfa-and-sessions)
+24. [Certificates](#24-certificates)
+25. [Payouts](#25-payouts)
+26. [Admin settings](#26-admin-settings)
 
 ---
 
@@ -35,8 +39,14 @@ API contract for client applications: path, access, validation, request and resp
 
 - All paths start with `/api/v1`.
 - JSON requests need `Content-Type: application/json`.
-- Protected endpoints need `Authorization: Bearer <token>`. The token comes from login and lasts 15 days. There is no refresh token.
+- Protected endpoints need `Authorization: Bearer <token>`. The token comes from login and lasts 15 days. There is no refresh token. It stops working earlier when its [session](#sessions) ends, for example after a logout or a password change.
 - Do not send an expired token to public endpoints: any invalid token is rejected with `invalid_token`, even where no login is needed.
+
+### Language
+
+- Send `Accept-Language` with every request. The supported languages are `en` (default) and `vi`. The first supported one in the header counts, and `vi-VN` counts as `vi`.
+- Only the `message` of errors depends on it. `status`, the error codes in `data`, enum values and the `message` `success` never change.
+- Emails and [statistics](#18-statistics) use the `language` saved in the account instead. See [User](#user).
 
 ### Naming
 
@@ -53,8 +63,8 @@ API contract for client applications: path, access, validation, request and resp
 | `"204"` | Success, nothing to return | `null` |
 | `"400"` | Validation or business error | Error code (string) |
 | `"401"` | Not logged in, invalid token, or the account was deactivated | `"unauthenticated"` or `"invalid_token"` |
-| `"403"` | Role not allowed | `"unauthorized"` |
-| `"429"` | Too many requests | `"too_many_requests"` |
+| `"403"` | Role not allowed, or not enrolled in the course | `"unauthorized"` or `"course_not_enrolled"` |
+| `"429"` | Too many requests | `"too_many_requests"` or `"account_locked"` |
 
 Note that `status` is a string, not a number.
 
@@ -76,9 +86,9 @@ Error:
 { "status": "400", "message": "Course 99 not found", "data": "course_not_found" }
 ```
 
-Use `data` (the error code) for logic and `message` for display or logging. Only the first validation error is returned, and it does not name the field separately.
+Use `data` (the error code) for logic and `message` for display or logging. `message` is in the [language](#language) of the request. Only the first validation error is returned, and it does not name the field separately.
 
-Every JSON sample under **Response** is the complete body, including this envelope. The text next to **Response** names what `data` contains.
+Unless noted otherwise, every JSON sample under **Response** is the complete body, including this envelope. The text next to **Response** names what `data` contains.
 
 ### Pagination
 
@@ -89,7 +99,7 @@ Paged endpoints accept:
 | `pageNum` | integer | `0` | Starts at 0. Negative values fail |
 | `pageSize` | integer | `20` unless stated | At least 1 |
 
-The course lists (`/courses/search`, `/courses/category/{categoryName}`, `/admin/courses/paging`), the review lists (`/reviews/search/{courseId}`, `/admin/reviews/paging`) and the three lists of lecture questions (`/question-lecture/...`) accept a `pageSize` of 1 to 50. An invalid page returns `bad_request`. In the other lists it returns `internal_error`.
+Most lists accept a `pageSize` of 1 to 50, and an invalid page returns `bad_request`. The lists of coupons, promotions, orders and `/admin/payments` have no upper limit, and an invalid page returns `internal_error` there.
 
 They return this object in `data`, called **Page of X** below:
 
@@ -109,24 +119,33 @@ They return this object in `data`, called **Page of X** below:
 
 ### Dates
 
-| Direction | Format | Example |
+Every point in time in a response is in UTC, in ISO 8601, and ends in `Z`: `2026-12-23T15:20:50Z`. It can have up to 6 decimals of a second. A time without a value is `null`. Convert it to the viewer's time zone before showing it.
+
+| Value | Format | Example |
 |---|---|---|
-| Response timestamps (`created_at`, `updated_at`, `start_time`, `end_time`) | `dd/MM/yyyy HH:mm:ss` | `23/12/2026 22:20:50` |
-| Response `date_of_birth` | `yyyy-MM-dd`, or `""` | `1991-03-02` |
-| Request timestamps (coupon, promotion, statistics) | `yyyy-MM-dd HH:mm:ss` | `2026-01-31 00:00:00` |
+| Every time in a response, also in realtime messages | ISO 8601 in UTC | `2026-12-23T15:20:50Z` |
+| Times that people enter: `start_time`, `end_time`, `from`, `to` | Local time without a time zone, `yyyy-MM-ddTHH:mm:ss`. The seconds can be left out | `2026-01-31T00:00:00` |
+| `content_updated_at`, when an admin approves a course | Exactly the text that was received | `2026-12-26T10:15:30.123456Z` |
+| `date_of_birth` | `yyyy-MM-dd`, or `""` | `1991-03-02` |
+| `month` of a payout | `yyyy-MM` | `2027-01` |
 
-The request and response timestamp formats differ, so convert before sending a value back.
+**Times that people enter** are read in a time zone:
 
-Coupon and promotion times are Vietnam time (UTC+7), whatever the time zone of the server or the browser.
+- **Coupons, promotions and the order list** take an optional `timezone`. Without it, the time zone of the account is used.
+- **Statistics** always use the time zone of the account.
+- A time zone is an IANA name such as `Asia/Ho_Chi_Minh` or `UTC`. Offsets such as `+07:00` are refused.
+- An account has no time zone (`null`) until it is saved, and then counts as `UTC`. After a login, compare `user.timezone` with the browser's, and save it with the profile update if it is `null`.
+
+A time that ends in `Z` or an offset, has fractions of a second, or uses the old format with a space returns `bad_request`. The response has the same moment in UTC: `2026-01-01T00:00:00` in `Asia/Ho_Chi_Minh` comes back as `2025-12-31T17:00:00Z`.
 
 ### Validation rules that apply everywhere
 
 - **Required** below means the request fails or produces unusable data without the field.
-- Numbers and booleans marked required must be present and not `null`. Otherwise the result is `bad_request` with a technical message that is not suitable for display.
+- Numbers and booleans marked required must be present and not `null`. Otherwise the result is `bad_request`.
 - An unknown enum value in a **body** returns `invalid_enum_value` with the allowed values. Enum values are case-sensitive.
 - An unknown enum value in the **path or query** returns `invalid_enum_value` too. Any other badly typed value there returns `bad_request`, and a missing one returns `internal_error`.
 - Rules marked **client-side** are not checked by the server. Enforce them in the UI.
-- Text longer than these limits returns `internal_error`. For courses, sections, lectures, quizzes and questions it returns `bad_request`:
+- Text longer than these limits returns `bad_request`. In the registration and the student profile it returns `internal_error`:
 
 | Field | Max length |
 |---|---|
@@ -156,20 +175,28 @@ Coupon and promotion times are Vietnam time (UTC+7), whatever the time zone of t
 | Payment method | `VNPAY`, `SEPAY` |
 | Curriculum type | `lecture`, `quiz` |
 | Media type | `IMAGE`, `VIDEO`, `FILE` |
+| Certificate status | `NOT_AVAILABLE`, `IN_PROGRESS`, `READY`, `ISSUED`, `REVOKED` |
+| Language | `en`, `vi` |
 
 ### Rate limits
 
 | Action | Limit |
 |---|---|
-| Login | 10 per email per 15 minutes. Reset by a successful login |
+| Login with a password | An email is locked for 15 minutes after 10 failures. Admins can [change this](#26-admin-settings) |
+| Code of the login with MFA | 5 per account per 15 minutes. Reset by a successful login |
+| Turning MFA on or off (shared) | 5 per account per 15 minutes. Reset by a success |
 | Verify code | 5 per email per 15 minutes |
 | Register, resend code, forgot password (shared) | 3 per email per 15 minutes |
+| Student password change | 10 per 15 minutes. Reset by a success |
+| Request a student email change | 3 per 15 minutes |
+| Confirm a student email change | 5 per 15 minutes |
+| Staff password, email and payout account change (shared) | 10 per 15 minutes. Reset by a success |
 | Upload, presigned upload, video upload link (shared) | 60 per user per hour |
 | New lecture question | 10 per student per hour, across all courses |
 | New `student-answer` | 30 per student per hour, across all courses |
 | All `/auth` endpoints | 100 per IP per minute |
 
-The error `message` states the seconds to wait.
+They return `too_many_requests`, except the locked login, which returns `account_locked`. Both have `status` `"429"`, and the `message` states the seconds to wait.
 
 ### Access labels
 
@@ -197,11 +224,16 @@ These objects appear inside `data`, alone, in a list or in a page. They are buil
   "active": true,
   "photo_url": "",
   "date_of_birth": "1991-03-02",
-  "role": "ROLE_INSTRUCTOR"
+  "role": "ROLE_INSTRUCTOR",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "language": "vi"
 }
 ```
 
-`gender` and `date_of_birth` are `""` for students who have not set them.
+- `gender` and `date_of_birth` are `""` for students who have not set them.
+- `timezone` is an IANA name, or `null` until it is saved. See [Dates](#dates).
+- `language` is `en` or `vi`. A new account gets the language of the request that creates it, and staff created by an admin get `en`.
+- Both are changed with the profile update: `PUT /students/profile` for students, `PUT /admin/users/{id}` for staff.
 
 Instructors/admins and students are stored separately, so the same `id` can exist in both. Identify a person by `id` **and** `role`.
 
@@ -227,7 +259,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "headline": "Build REST APIs",
   "level": "Beginner",
   "slug": "spring-boot",
-  "total_duration_course": "2 phút 5 giây",
+  "total_duration_course": 125,
   "total_lectures": 2,
   "average_rating": 0.0,
   "rating_count": 0,
@@ -239,7 +271,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
 }
 ```
 
-- `total_duration_course` is display text in Vietnamese: `X phút Y giây`, or `X giờ Y phút` from one hour.
+- `total_duration_course` is in seconds, `0` without videos.
 - `total_lectures` counts lectures and quizzes.
 - `headline` and `image` can be `null`.
 - `price` is in VND.
@@ -274,8 +306,8 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "description": "Full description",
   "level": "Beginner",
   "image": "https://example.com/image.png",
-  "created_at": "23/12/2026 22:20:51",
-  "updated_at": "23/12/2026 22:20:52",
+  "created_at": "2026-12-23T15:20:51Z",
+  "updated_at": "2026-12-23T15:20:52Z",
   "free": false,
   "price": 200000,
   "discounted_price": 200000,
@@ -284,7 +316,7 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "rating_count": 0,
   "average_rating": 0.0,
   "total_lecture_course": 2,
-  "total_duration_course": "2 phút 5 giây",
+  "total_duration_course": 125,
   "created_by": "In Structor",
   "sections": [],
   "user": {
@@ -307,10 +339,10 @@ Instructors/admins and students are stored separately, so the same `id` can exis
 - `breadcrumb` is `parent category-category`. Without a parent, it starts with `-`, for example `-Web`.
 - `reason` is why an admin refused the course or took it down. It has a value only in the `/admin/courses` APIs and is cleared on approval. Everywhere else it is `""`.
 - The `/admin/courses` APIs also return two times, or `null` when there is none. The other APIs do not have these fields:
-  - `content_updated_at`: the last change to the course or its content, for example `"2026-12-26T10:15:30.123456"`. Keep the exact text, because an admin sends it back to approve the course.
+  - `content_updated_at`: the last change to the course or its content, for example `"2026-12-26T10:15:30.123456Z"`. Keep the exact text, because an admin sends it back to approve the course.
   - `reviewed_at`: the last approval or recheck by an admin.
-- A new course has `null` for `headline`, `objectives`, `requirements`, `target_audiences`, `description` and `image`, and `""` for `level`.
-- **Reduced form:** only `GET /courses/{id}` and `GET /admin/courses/{id}` fill everything. Create, update and the admin list return `sections: []`, `user: null`, `discounted_price: 0`, `total_lecture_course: 0`, `total_duration_course: ""` and a rating of `0`. The rating is also `0` in `GET /courses/{slug}/learn`.
+- Fields that were never filled in are `null`, and `level` is `""`.
+- **Reduced form:** only `GET /courses/{id}` and `GET /admin/courses/{id}` fill everything. Create, update and the admin list return `sections: []`, `user: null`, `discounted_price: 0`, `total_lecture_course: 0`, `total_duration_course: null` and a rating of `0`. `GET /courses/{slug}/learn` has the sections and `total_lecture_course`, but the same values for the other fields.
 
 ### Section
 
@@ -340,12 +372,12 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "formatted_duration": "02:05",
   "finished": false,
   "watching_second": 0,
-  "updated_at": "tháng 12 năm 2026"
+  "updated_at": "2026-12-23T15:20:52Z"
 }
 ```
 
 - `duration` is in seconds. `formatted_duration` is `mm:ss`, or `""` in create and update responses.
-- `updated_at` is Vietnamese display text, not a timestamp. This also applies to quizzes.
+- `finished` and `watching_second` are the student's saved progress in `GET /courses/{slug}/learn`. Everywhere else they are `false` and `0`.
 
 ### Quiz
 
@@ -358,11 +390,13 @@ Instructors/admins and students are stored separately, so the same `id` can exis
   "description": "Short quiz",
   "finished": false,
   "questions": [],
-  "updated_at": "tháng 12 năm 2026"
+  "updated_at": "2026-12-23T15:20:52Z"
 }
 ```
 
 `questions` is a list of [Question](#question). It is always empty in create and update responses.
+
+For students, `GET /courses/{slug}/learn` also returns `best_score`, the highest score from 0 to 100, or `null` without an attempt. `finished` is `true` once the student has passed.
 
 ### Question
 
@@ -379,8 +413,8 @@ Instructors/admins and students are stored separately, so the same `id` can exis
 ```
 
 - `type` decides whether to show radio buttons or checkboxes. See [Enums](#enums).
-- For `MULTIPLE_CHOICE`, count an answer as right only when the student chose every correct answer and no wrong one.
-- Questions created before types existed may have no correct answer.
+- **Students** get `reason` and `correct` only after they have finished the quiz. Until then both fields are left out of the answers. The server [checks the answers](#post-apiv1learning-quizzesquizidattempts).
+- Questions created before types existed may have no correct answer. They do not count in the score.
 - The order of `answers` is not guaranteed.
 
 ---
@@ -393,11 +427,11 @@ Instructors/admins and students are stored separately, so the same `id` can exis
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `email` | string | Yes | Email format (client-side) |
-| `password` | string | Yes | At least 6 characters (client-side) |
+| `email` | string | Yes | Email format |
+| `password` | string | Yes | |
 
 ```json
-{ "email": "student@example.com", "password": "secret1" }
+{ "email": "student@example.com", "password": "secret123" }
 ```
 
 **Response:** token and [User](#user)
@@ -417,13 +451,76 @@ Instructors/admins and students are stored separately, so the same `id` can exis
       "active": true,
       "photo_url": "",
       "date_of_birth": "",
-      "role": "ROLE_STUDENT"
-    }
+      "role": "ROLE_STUDENT",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "language": "vi"
+    },
+    "mfa_required": false,
+    "challenge_id": null
   }
 }
 ```
 
-**Errors:** `auth_error`, `too_many_requests`. An unverified or deactivated account returns `internal_error`.
+**With MFA on,** the login is not finished yet. There is no token, and `challenge_id` is valid for 5 minutes. Ask for the code of the authenticator app and call [`POST /auth/mfa/verify`](#post-apiv1authmfaverify):
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "token": null,
+    "user": null,
+    "mfa_required": true,
+    "challenge_id": "q3Jx...random...Zk8"
+  }
+}
+```
+
+So check `mfa_required` before you use `token`, also after a social login.
+
+**Errors:** `auth_error`, `account_locked` (too many failures, even if the password is right now), `account_not_verified` (offer "resend code"), `account_disabled`, `too_many_requests`
+
+### POST `/api/v1/auth/mfa/verify`
+
+Second step of a login with [MFA](#23-account-security-mfa-and-sessions). **Access:** Public
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `challenge_id` | string | Yes | From the first step |
+| `code` | string | Yes | 6 digits, sent as a string |
+
+```json
+{ "challenge_id": "q3Jx...random...Zk8", "code": "492039" }
+```
+
+**Response:** same as a login without MFA, with the token.
+
+**Errors:** `bad_request`, `invalid_code` (wrong, or already used: wait for the next code), `mfa_challenge_expired` (start the login again), `auth_error` and `account_disabled` (the account changed since the first step), `too_many_requests`
+
+### GET `/api/v1/auth/password-policy`
+
+The requirements for new passwords. Load them for every form with a new password, because [admins can change them](#26-admin-settings). **Access:** Public
+
+**Response:** the requirements
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "min_length": 8,
+    "max_length": 64,
+    "require_uppercase": false,
+    "require_lowercase": false,
+    "require_number": false,
+    "require_special": false
+  }
+}
+```
+
+- A password also takes at most 72 bytes. Accented letters take 2 to 3 bytes.
+- A special character is anything except a letter, a digit or a space.
+- A password that does not fit returns `password_policy_violated`. The `message` lists everything that is missing.
 
 ### POST `/api/v1/auth/register`
 
@@ -431,28 +528,28 @@ Creates a student and emails a 6-digit code that lasts 15 minutes. **Access:** P
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `first_name` | string | Yes | Not blank (client-side), max 20 |
-| `last_name` | string | Yes | Not blank (client-side), max 20 |
-| `email` | string | Yes | Email format (client-side), max 50, unique |
-| `password` | string | Yes | At least 6 characters (client-side) |
+| `first_name` | string | Yes | Not blank, max 20 |
+| `last_name` | string | Yes | Not blank, max 20 |
+| `email` | string | Yes | Email format, max 50, unique |
+| `password` | string | Yes | Not blank, fits the [password policy](#get-apiv1authpassword-policy) |
 
 ```json
 {
   "first_name": "An",
   "last_name": "Tran",
   "email": "student@example.com",
-  "password": "secret1"
+  "password": "secret123"
 }
 ```
 
-**Response:** same shape as login, with `user.active` = `false`. Verify the account, then log in.
+**Response:** same shape as login, with `token` = `null` and `user.active` = `false`. Verify the account, then log in.
 
 ```json
 {
   "status": "200",
   "message": "success",
   "data": {
-    "token": "eyJhbGciOiJIUzI1NiJ9...",
+    "token": null,
     "user": {
       "id": 1,
       "email": "student@example.com",
@@ -462,13 +559,17 @@ Creates a student and emails a 6-digit code that lasts 15 minutes. **Access:** P
       "active": false,
       "photo_url": "",
       "date_of_birth": "",
-      "role": "ROLE_STUDENT"
-    }
+      "role": "ROLE_STUDENT",
+      "timezone": null,
+      "language": "vi"
+    },
+    "mfa_required": false,
+    "challenge_id": null
   }
 }
 ```
 
-**Errors:** `user_email_duplicated`, `account_not_verified` (already registered but not verified: a new code was sent), `too_many_requests`
+**Errors:** `bad_request`, `password_policy_violated`, `user_email_duplicated`, `account_not_verified` (already registered but not verified: a new code was sent), `too_many_requests`
 
 ### POST `/api/v1/auth/verify`
 
@@ -502,7 +603,7 @@ Registration:
 }
 ```
 
-**Errors:** `student_not_found`, `invalid_code`, `code_expired`, `too_many_requests`
+**Errors:** `student_not_found`, `invalid_code` (wrong or expired), `account_disabled`, `too_many_requests`
 
 ### POST `/api/v1/auth/resend`
 
@@ -514,7 +615,7 @@ Registration:
 { "status": "200", "message": "success", "data": "Verification code sent" }
 ```
 
-**Errors:** `student_not_found`, `account_already_verified`, `too_many_requests`
+**Errors:** `student_not_found`, `account_already_verified`, `account_disabled`, `too_many_requests`
 
 ### POST `/api/v1/auth/forgotpassword`
 
@@ -526,7 +627,7 @@ Emails a reset code. Works for students only. **Access:** Public. **Query:** `em
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `student_not_found`, `too_many_requests`
+**Errors:** `student_not_found`, `account_disabled`, `too_many_requests`
 
 ### PUT `/api/v1/auth/password`
 
@@ -535,7 +636,7 @@ Emails a reset code. Works for students only. **Access:** Public. **Query:** `em
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `email` | string | Yes | Not blank. **Send the reset token here, not the email address** |
-| `password` | string | Yes | Not blank, at least 6 characters |
+| `password` | string | Yes | Not blank, fits the [password policy](#get-apiv1authpassword-policy) |
 
 ```json
 { "email": "WGRxNreoglS-lW-eyVpK_nDPuiqKWQC7o_Lr5Nti3LI", "password": "newsecret" }
@@ -547,7 +648,9 @@ Emails a reset code. Works for students only. **Access:** Public. **Query:** `em
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `bad_request`, `invalid_code` (token wrong, used or expired)
+**Errors:** `bad_request`, `password_policy_violated` (the token can still be used), `invalid_code` (token wrong, used or expired)
+
+The reset ends all sessions of the student and removes a login lock. MFA stays on.
 
 **Password reset flow:** `forgotpassword` → user enters the code → `verify` with `type: "forgot"` → `password` with the returned token.
 
@@ -581,7 +684,7 @@ Finishes a social login with the values the provider added to the redirect URL. 
 { "code": "4/0AX4...", "state": "LRWoruoAhCBo0MSq...", "registration_id": "google" }
 ```
 
-**Response:** same as login
+**Response:** same as login, also with MFA
 
 ```json
 {
@@ -598,8 +701,12 @@ Finishes a social login with the values the provider added to the redirect URL. 
       "active": true,
       "photo_url": "",
       "date_of_birth": "",
-      "role": "ROLE_STUDENT"
-    }
+      "role": "ROLE_STUDENT",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "language": "vi"
+    },
+    "mfa_required": false,
+    "challenge_id": null
   }
 }
 ```
@@ -629,8 +736,12 @@ Older Google-only login without a state check. Prefer `/auth/outbound`. **Access
       "active": true,
       "photo_url": "",
       "date_of_birth": "",
-      "role": "ROLE_STUDENT"
-    }
+      "role": "ROLE_STUDENT",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "language": "vi"
+    },
+    "mfa_required": false,
+    "challenge_id": null
   }
 }
 ```
@@ -639,7 +750,9 @@ Older Google-only login without a state check. Prefer `/auth/outbound`. **Access
 
 ### POST `/api/v1/auth/logout`
 
-**Response:** HTTP 200 with an **empty body**, not the usual envelope. The token stays valid on the server, so logging out means deleting it on the client.
+Ends the current [session](#sessions). Send the token in the `Authorization` header.
+
+**Response:** HTTP 200 with an **empty body**, not the usual envelope, also when the token is missing or no longer valid. The token stops working on the server. Delete it on the client too.
 
 ---
 
@@ -651,7 +764,7 @@ Older Google-only login without a state check. Prefer `/auth/outbound`. **Access
 
 **Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional, matches email)
 
-**Response:** Page of [User](#user)
+**Response:** Page of users, last updated first. They have `mfa_enabled` instead of `timezone` and `language`
 
 ```json
 {
@@ -672,7 +785,8 @@ Older Google-only login without a state check. Prefer `/auth/outbound`. **Access
         "active": true,
         "photo_url": "",
         "date_of_birth": "1991-03-02",
-        "role": "ROLE_INSTRUCTOR"
+        "role": "ROLE_INSTRUCTOR",
+        "mfa_enabled": false
       }
     ]
   }
@@ -703,20 +817,22 @@ Older Google-only login without a state check. Prefer `/auth/outbound`. **Access
     "role": "ROLE_INSTRUCTOR",
     "number_of_review": 0,
     "number_of_student": 0,
-    "courses": []
+    "courses": [],
+    "timezone": "Asia/Ho_Chi_Minh",
+    "language": "vi"
   }
 }
 ```
 
 `headline` and `courses` are never filled here. Use `GET /users/{id}` for courses.
 
-**Errors:** an unknown id returns `user_email_duplicated` instead of `user_not_found`.
+**Errors:** `user_not_found`
 
 ### GET `/api/v1/users/{id}`
 
 Profile with courses. **Access:** Admin
 
-**Response:** same shape as above, with `courses` as a list of [CourseCard](#coursecard) and `headline` as `""` when empty. The two counters are always 0.
+**Response:** same shape as above, without `timezone` and `language`, and with `courses` as a list of [CourseCard](#coursecard) and `headline` as `""` when empty. The two counters are always 0.
 
 ```json
 {
@@ -743,7 +859,7 @@ Profile with courses. **Access:** Admin
         "headline": "Build REST APIs",
         "level": "Beginner",
         "slug": "spring-boot",
-        "total_duration_course": "2 phút 5 giây",
+        "total_duration_course": 125,
         "total_lectures": 2,
         "average_rating": 0.0,
         "rating_count": 0,
@@ -766,22 +882,22 @@ Profile with courses. **Access:** Admin
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `email` | string | Yes | Email format, max 50, unique |
+| `email` | string | Yes | Email format, max 50. Not used by another user or a student, ignoring case |
 | `first_name` | string | Yes | Not blank, max 20 |
 | `last_name` | string | Yes | Not blank, max 20 |
-| `password` | string | Yes | Not null. At least 6 characters (client-side) |
+| `password` | string | Yes | Not blank, fits the [password policy](#get-apiv1authpassword-policy) |
 | `gender` | enum | Yes | `MALE`, `FEMALE` |
 | `active` | boolean | Yes | |
-| `photo` | string | No | Image URL |
-| `day`, `month`, `year` | integer | Yes | Must form a valid date of birth |
-| `role` | enum | Yes | `ROLE_ADMIN` or `ROLE_INSTRUCTOR`. Students register themselves |
+| `photo` | string | No | Image URL, max 255 |
+| `day`, `month`, `year` | integer | Yes | Must form a real date, from 1900-01-01 until today (UTC) |
+| `role` | enum | Yes | `ROLE_ADMIN` or `ROLE_INSTRUCTOR`. It cannot be changed later. Students register themselves |
 
 ```json
 {
   "email": "instructor@example.com",
   "first_name": "In",
   "last_name": "Structor",
-  "password": "secret1",
+  "password": "secret123",
   "gender": "FEMALE",
   "active": true,
   "photo": "",
@@ -807,22 +923,48 @@ Profile with courses. **Access:** Admin
     "active": true,
     "photo_url": "",
     "date_of_birth": "1991-03-02",
-    "role": "ROLE_INSTRUCTOR"
+    "role": "ROLE_INSTRUCTOR",
+    "timezone": null,
+    "language": "en"
   }
 }
 ```
 
-**Errors:** `bad_request`, `invalid_enum_value`, `user_email_duplicated`
+**Errors:** `bad_request`, `invalid_enum_value`, `password_policy_violated`, `user_email_duplicated`
 
 ### PUT `/api/v1/admin/users/{id}`
 
 **Access:** Admin for anyone, Instructor for their own account only
 
-**Request:** same fields as create, with these differences:
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `email` | string | No | Omit to keep. Otherwise as in create |
+| `first_name`, `last_name` | string | Yes | Not blank, max 20 |
+| `password` | string | No | Only for an admin who changes **another** user. Omit or send `""` to keep. Fits the [password policy](#get-apiv1authpassword-policy) |
+| `gender` | enum | Yes | `MALE`, `FEMALE` |
+| `active` | boolean | Yes | Ignored when the caller is an instructor |
+| `photo` | string | No | Max 255. Omit or send `""` to keep |
+| `day`, `month`, `year` | integer | Yes | As in create |
+| `timezone` | string | No | [Time zone](#dates). Omit to keep |
+| `language` | string | No | `en` or `vi`. Omit to keep |
 
-- `password` is optional. Omit it or send `""` to keep the current one.
-- `photo` is optional. Omit it or send `""` to keep the current one.
-- `active` must still be sent, but `active` and `role` are only applied when the caller is an admin.
+```json
+{
+  "first_name": "In",
+  "last_name": "Structor",
+  "gender": "FEMALE",
+  "active": true,
+  "day": 2,
+  "month": 3,
+  "year": 1991,
+  "timezone": "Asia/Ho_Chi_Minh",
+  "language": "vi"
+}
+```
+
+- **Own account:** nobody can change their own email or password here, which returns `bad_request`. Use the two endpoints below, which ask for the current password. An unchanged `email` is fine.
+- **Role:** it cannot be changed. A `role` in the request is ignored.
+- **Sessions:** a new email, a new password or `active: false` logs the user out everywhere.
 
 **Response:** [User](#user)
 
@@ -839,14 +981,56 @@ Profile with courses. **Access:** Admin
     "active": true,
     "photo_url": "",
     "date_of_birth": "1991-03-02",
-    "role": "ROLE_INSTRUCTOR"
+    "role": "ROLE_INSTRUCTOR",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "language": "vi"
   }
 }
 ```
 
-**Errors:** `bad_request`, `user_email_duplicated`, `user_not_found`, `unauthorized`
+**Errors:** `bad_request`, `invalid_enum_value`, `password_policy_violated`, `user_email_duplicated`, `user_not_found`, `unauthorized`, `own_account_not_allowed` (admins cannot deactivate themselves)
 
-Tokens are tied to the email. After users change their own email, they must log in again. When an admin changes the role of a staff user, that person must also log in again, even if the admin changed their own role.
+### PUT `/api/v1/admin/users/password`
+
+Changes your own password. **Access:** Admin, Instructor
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `current_password` | string | Yes | Not blank |
+| `new_password` | string | Yes | Not blank, fits the [password policy](#get-apiv1authpassword-policy) |
+
+```json
+{ "current_password": "secret123", "new_password": "newsecret" }
+```
+
+**Response:** No content. This device stays logged in, and all others are logged out.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `bad_request`, `password_policy_violated`, `current_password_incorrect`, `too_many_requests`
+
+### PUT `/api/v1/admin/users/email`
+
+Changes your own email. **Access:** Admin, Instructor
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `current_password` | string | Yes | Not blank |
+| `new_email` | string | Yes | Email format, max 50. Not used by another user or a student, ignoring case |
+
+```json
+{ "current_password": "secret123", "new_email": "new@example.com" }
+```
+
+**Response:** No content. You are logged out everywhere, also on this device, so go to login.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `bad_request` (also when the email is the current one), `current_password_incorrect`, `user_email_duplicated`, `too_many_requests`
 
 ### DELETE `/api/v1/admin/users/{id}`
 
@@ -858,23 +1042,25 @@ Tokens are tied to the email. After users change their own email, they must log 
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `user_not_found`. A user who has courses returns `internal_error`.
+**Errors:** `user_not_found`, `own_account_not_allowed`, `user_in_use` (the user has courses, answers, earnings or payouts: deactivate the account instead)
 
 ### PUT `/api/v1/admin/users/{id}/status/{status}`
 
 **Access:** Admin. **Path:** `status` = `true` or `false`. No body.
 
-**Response:** No content, also when the id does not exist
+**Response:** No content. Deactivating logs the user out everywhere
 
 ```json
 { "status": "204", "message": "success", "data": null }
 ```
 
+**Errors:** `user_not_found`, `own_account_not_allowed` (admins cannot deactivate themselves)
+
 ### GET `/api/v1/admin/students/paging`
 
 **Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional)
 
-**Response:** Page of students
+**Response:** Page of students, newest first
 
 ```json
 {
@@ -894,7 +1080,8 @@ Tokens are tied to the email. After users change their own email, they must log 
         "gender": "",
         "active": true,
         "photo": "",
-        "date_of_birth": ""
+        "date_of_birth": "",
+        "mfa_enabled": false
       }
     ]
   }
@@ -905,11 +1092,41 @@ Tokens are tied to the email. After users change their own email, they must log 
 
 **Access:** Admin. **Path:** `status` = `true` or `false`. No body.
 
-**Response:** No content, also when the id does not exist
+**Response:** No content. Deactivating logs the student out everywhere
 
 ```json
 { "status": "204", "message": "success", "data": null }
 ```
+
+**Errors:** `student_not_found`
+
+### DELETE `/api/v1/admin/students/{id}/login-lock`
+
+### DELETE `/api/v1/admin/users/{id}/login-lock`
+
+Unlocks the login of a student or a staff user after too many failed logins. **Access:** Admin
+
+**Response:** No content, also when the login is not locked
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `student_not_found` or `user_not_found`
+
+### DELETE `/api/v1/admin/students/{id}/mfa`
+
+### DELETE `/api/v1/admin/users/{id}/mfa`
+
+Removes the [MFA](#23-account-security-mfa-and-sessions) of someone who lost their phone, and logs them out everywhere. **Access:** Admin
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `student_not_found` or `user_not_found`, `mfa_not_enabled`, `bad_request` (the own account: use `POST /mfa/totp/disable`)
 
 ### PUT `/api/v1/students/profile`
 
@@ -918,26 +1135,28 @@ Tokens are tied to the email. After users change their own email, they must log 
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `id` | integer | Yes | Id of the logged-in student |
-| `email` | string | Yes | Email format (client-side), max 50, unique |
-| `first_name` | string | Yes | Not blank (client-side), max 20 |
-| `last_name` | string | Yes | Not blank (client-side), max 20 |
-| `password` | string | No | Omit or `""` to keep. At least 6 characters (client-side) |
+| `first_name`, `last_name` | string | No | Omit to keep. Not blank (client-side), max 20 |
 | `gender` | string | No | `MALE` or `FEMALE`. Omit to keep, do not send `""` |
 | `photo` | string | No | Omit or `""` to keep |
 | `day`, `month`, `year` | integer | No | Send all three or none. Must form a valid date |
+| `timezone` | string | No | [Time zone](#dates). Omit to keep |
+| `language` | string | No | `en` or `vi`. Omit to keep |
 
 ```json
 {
   "id": 1,
-  "email": "student@example.com",
   "first_name": "An",
   "last_name": "Tran",
   "gender": "MALE",
   "day": 1,
   "month": 2,
-  "year": 2000
+  "year": 2000,
+  "timezone": "Asia/Ho_Chi_Minh",
+  "language": "vi"
 }
 ```
+
+**Do not send `email` or `password`,** not even unchanged: both return `bad_request`. They have their own endpoints below.
 
 **Response:** [User](#user)
 
@@ -954,12 +1173,70 @@ Tokens are tied to the email. After users change their own email, they must log 
     "active": true,
     "photo_url": "",
     "date_of_birth": "2000-02-01",
-    "role": "ROLE_STUDENT"
+    "role": "ROLE_STUDENT",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "language": "vi"
   }
 }
 ```
 
-**Errors:** `user_email_duplicated`, `user_not_found`, `unauthorized` (the `id` is not the logged-in student). An invalid gender or date returns `internal_error`. After an email change the student must log in again.
+**Errors:** `bad_request` (also an unknown `timezone` or `language`), `unauthorized` (the `id` is not the logged-in student). An invalid gender or date returns `internal_error`.
+
+### PUT `/api/v1/students/password`
+
+**Access:** Student
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `current_password` | string | Yes | Not blank |
+| `new_password` | string | Yes | Not blank, fits the [password policy](#get-apiv1authpassword-policy) |
+
+```json
+{ "current_password": "secret123", "new_password": "newsecret" }
+```
+
+**Response:** same shape as [login](#post-apiv1authlogin), with a **new token**. All old tokens stop working, also the one of this request, so replace it at once. No MFA code is needed.
+
+**Errors:** `bad_request`, `password_policy_violated`, `current_password_incorrect`, `too_many_requests`
+
+Students who only use Google or GitHub got a generated password by email. They can also set one with the forgot-password flow.
+
+### POST `/api/v1/students/email/change-request`
+
+First step of an email change. Sends one code to the current email and another one to the new email. **Access:** Student
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `new_email` | string | Yes | Email format, max 50, unique |
+
+```json
+{ "new_email": "new@example.com" }
+```
+
+**Response:** No content. A new request replaces the old one.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `bad_request` (also when the email is the current one), `user_email_duplicated`, `too_many_requests`
+
+### PUT `/api/v1/students/email`
+
+Second step, within 15 minutes. **Access:** Student
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `current_email_code` | string | Yes | Code sent to the current email |
+| `new_email_code` | string | Yes | Code sent to the new email |
+
+```json
+{ "current_email_code": "123456", "new_email_code": "654321" }
+```
+
+**Response:** same shape as [login](#post-apiv1authlogin), with a **new token**. All old tokens stop working, also the one of this request.
+
+**Errors:** `bad_request`, `invalid_code` (one of them is wrong, or both expired), `user_email_duplicated`, `too_many_requests`
 
 ---
 
@@ -973,13 +1250,15 @@ Tokens are tied to the email. After users change their own email, they must log 
   "name": "Web",
   "description": "Web development",
   "is_publish": true,
-  "created_at": "23/12/2026 22:20:50",
-  "updated_at": "23/12/2026 22:20:50",
+  "created_at": "2026-12-23T15:20:50Z",
+  "updated_at": "2026-12-23T15:20:50Z",
   "parent_id": 1
 }
 ```
 
-`parent_id` is `-1` for a top-level category.
+- `parent_id` is `-1` for a top-level category.
+- Categories have at most 2 levels.
+- The public endpoints leave out hidden categories (`is_publish: false`) and the children of a hidden category. Courses in a hidden category can still be found and bought.
 
 ### GET `/api/v1/category/{id}`
 
@@ -996,14 +1275,14 @@ Tokens are tied to the email. After users change their own email, they must log 
     "name": "Web",
     "description": "Web development",
     "is_publish": true,
-    "created_at": "23/12/2026 22:20:50",
-    "updated_at": "23/12/2026 22:20:50",
+    "created_at": "2026-12-23T15:20:50Z",
+    "updated_at": "2026-12-23T15:20:50Z",
     "parent_id": 1
   }
 }
 ```
 
-**Errors:** `category_not_found`
+**Errors:** `category_not_found` (unknown or hidden)
 
 ### GET `/api/v1/category/name/{name}`
 
@@ -1024,7 +1303,7 @@ Tokens are tied to the email. After users change their own email, they must log 
 }
 ```
 
-Only one level of children is returned. **Errors:** `category_not_found`
+**Errors:** `category_not_found` (unknown or hidden)
 
 ### GET `/api/v1/category/parents`
 
@@ -1048,8 +1327,8 @@ Top-level categories with their children. **Access:** Public
           "name": "Web",
           "description": "Web development",
           "is_publish": true,
-          "created_at": "23/12/2026 22:20:50",
-          "updated_at": "23/12/2026 22:20:50",
+          "created_at": "2026-12-23T15:20:50Z",
+          "updated_at": "2026-12-23T15:20:50Z",
           "parent_id": 1
         }
       ]
@@ -1064,7 +1343,7 @@ Top-level categories with their children. **Access:** Public
 
 **Access:** Admin. **Query:** `pageNum`, `pageSize`, `keyword` (optional)
 
-**Response:** Page of Category
+**Response:** Page of Category, last updated first, with hidden ones
 
 ```json
 {
@@ -1081,8 +1360,8 @@ Top-level categories with their children. **Access:** Public
         "name": "Web",
         "description": "Web development",
         "is_publish": true,
-        "created_at": "23/12/2026 22:20:50",
-        "updated_at": "23/12/2026 22:20:50",
+        "created_at": "2026-12-23T15:20:50Z",
+        "updated_at": "2026-12-23T15:20:50Z",
         "parent_id": 1
       }
     ]
@@ -1090,16 +1369,24 @@ Top-level categories with their children. **Access:** Public
 }
 ```
 
+### GET `/api/v1/admin/category/{id}`
+
+One category, also a hidden one. **Access:** Admin
+
+**Response:** Category, as in `GET /category/{id}`
+
+**Errors:** `category_not_found`
+
 ### POST `/api/v1/admin/category`
 
 **Access:** Admin
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `name` | string | Yes | Not empty (client-side), max 40, unique |
-| `description` | string | No | |
+| `name` | string | Yes | Not blank, max 40, unique ignoring case. Spaces around it are removed |
+| `description` | string | No | Max 255 |
 | `is_publish` | boolean | Yes | |
-| `parent_id` | integer | No | Existing category. Omit for top level, do not send `-1` |
+| `parent_id` | integer | No | Existing top-level category. Omit for top level, do not send `-1` |
 
 ```json
 { "name": "Web", "description": "Web development", "is_publish": true, "parent_id": 1 }
@@ -1116,14 +1403,14 @@ Top-level categories with their children. **Access:** Public
     "name": "Web",
     "description": "Web development",
     "is_publish": true,
-    "created_at": "23/12/2026 22:20:50",
-    "updated_at": "23/12/2026 22:20:50",
+    "created_at": "2026-12-23T15:20:50Z",
+    "updated_at": "2026-12-23T15:20:50Z",
     "parent_id": 1
   }
 }
 ```
 
-**Errors:** `category_name_duplicated`, `category_not_found` (parent)
+**Errors:** `bad_request`, `category_name_duplicated`, `category_not_found` (parent), `category_too_deep` (the parent is not a top-level category)
 
 ### PUT `/api/v1/admin/category/{id}`
 
@@ -1135,7 +1422,7 @@ Top-level categories with their children. **Access:** Public
 { "status": "204", "message": "success", "data": null }
 ```
 
-**Errors:** `category_not_found`, `category_name_duplicated`, `parent_category_not_found`, `parent_category_cannot_be_itself` (the parent is the category itself or one of its descendants)
+**Errors:** `bad_request`, `category_not_found`, `category_name_duplicated`, `parent_category_not_found`, `category_too_deep` (the new parent is not a top-level category, or this category has children), `parent_category_cannot_be_itself` (the parent is the category itself or one of its descendants)
 
 ### DELETE `/api/v1/admin/category/{id}`
 
@@ -1187,7 +1474,7 @@ An empty `level=` or `free=` applies no filter.
         "headline": "Build REST APIs",
         "level": "Beginner",
         "slug": "spring-boot",
-        "total_duration_course": "2 phút 5 giây",
+        "total_duration_course": 125,
         "total_lectures": 2,
         "average_rating": 0.0,
         "rating_count": 0,
@@ -1219,7 +1506,7 @@ An empty `level=` or `free=` applies no filter.
       "headline": "Build REST APIs",
       "level": "Beginner",
       "slug": "spring-boot",
-      "total_duration_course": "2 phút 5 giây",
+      "total_duration_course": 125,
       "total_lectures": 2,
       "average_rating": 0.0,
       "rating_count": 0,
@@ -1266,8 +1553,8 @@ Only `PUBLISHED` courses, for every caller. Staff use `GET /admin/courses/{id}` 
     "description": "Full description",
     "level": "Beginner",
     "image": "https://example.com/image.png",
-    "created_at": "23/12/2026 22:20:51",
-    "updated_at": "23/12/2026 22:20:52",
+    "created_at": "2026-12-23T15:20:51Z",
+    "updated_at": "2026-12-23T15:20:52Z",
     "free": false,
     "price": 200000,
     "discounted_price": 200000,
@@ -1276,7 +1563,7 @@ Only `PUBLISHED` courses, for every caller. Staff use `GET /admin/courses/{id}` 
     "rating_count": 0,
     "average_rating": 0.0,
     "total_lecture_course": 2,
-    "total_duration_course": "2 phút 5 giây",
+    "total_duration_course": 125,
     "created_by": "In Structor",
     "sections": [
       {
@@ -1292,7 +1579,7 @@ Only `PUBLISHED` courses, for every caller. Staff use `GET /admin/courses/{id}` 
             "number": 1.1,
             "duration": 125.0,
             "formatted_duration": "02:05",
-            "updated_at": "tháng 12 năm 2026"
+            "updated_at": "2026-12-23T15:20:52Z"
           },
           {
             "id": 1,
@@ -1300,7 +1587,7 @@ Only `PUBLISHED` courses, for every caller. Staff use `GET /admin/courses/{id}` 
             "title": "Check your knowledge",
             "number": 1.2,
             "description": "Short quiz",
-            "updated_at": "tháng 12 năm 2026"
+            "updated_at": "2026-12-23T15:20:52Z"
           }
         ]
       }
@@ -1328,7 +1615,7 @@ Only `PUBLISHED` courses, for every caller. Staff use `GET /admin/courses/{id}` 
 
 ### GET `/api/v1/courses/{slug}/learn`
 
-Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as returned by the API. It is case-sensitive, and older courses can have capital letters and accents in their slug.
+Data for the learning screen. **Access:** Student (enrolled in the course), Instructor (own course), Admin. **Path:** `slug` exactly as returned by the API. It is case-sensitive, and older courses can have capital letters and accents in their slug.
 
 **Response:** the course and the item to open first
 
@@ -1348,8 +1635,8 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
       "description": "Full description",
       "level": "Beginner",
       "image": "https://example.com/image.png",
-      "created_at": "23/12/2026 22:20:51",
-      "updated_at": "23/12/2026 22:20:52",
+      "created_at": "2026-12-23T15:20:51Z",
+      "updated_at": "2026-12-23T15:20:52Z",
       "free": false,
       "price": 200000,
       "discounted_price": 200000,
@@ -1358,7 +1645,7 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
       "rating_count": 0,
       "average_rating": 0.0,
       "total_lecture_course": 2,
-      "total_duration_course": "2 phút 5 giây",
+      "total_duration_course": null,
       "created_by": "In Structor",
       "sections": [
         {
@@ -1377,8 +1664,8 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
               "duration": 125.0,
               "formatted_duration": "02:05",
               "finished": false,
-              "watching_second": 0,
-              "updated_at": "tháng 12 năm 2026"
+              "watching_second": 60,
+              "updated_at": "2026-12-23T15:20:52Z"
             },
             {
               "id": 1,
@@ -1386,7 +1673,8 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
               "title": "Check your knowledge",
               "number": 1.2,
               "description": "Short quiz",
-              "finished": false,
+              "finished": true,
+              "best_score": 100,
               "questions": [
                 {
                   "id": 1,
@@ -1403,7 +1691,7 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
                   ]
                 }
               ],
-              "updated_at": "tháng 12 năm 2026"
+              "updated_at": "2026-12-23T15:20:52Z"
             }
           ]
         }
@@ -1415,18 +1703,20 @@ Data for the learning screen. **Access:** Any user. **Path:** `slug` exactly as 
     },
     "section_id": 1,
     "curriculum_id": 1,
-    "second_watched": 0,
+    "second_watched": 60,
     "type": "lecture"
   }
 }
 ```
 
 - `course` is a [CourseDetail](#coursedetail) with sections, `learning: true` and `user: null`.
-- `section_id`, `curriculum_id` and `type` always point to the first item of the first section.
+- **Item to open first:** `section_id`, `curriculum_id` and `type` point to the item the student used last, or to the first item when nothing was used yet. `second_watched` is the saved position in a lecture, and `0` for a quiz.
+- **Course without items:** `section_id`, `curriculum_id` and `type` are `null`.
+- **Quizzes:** students get `best_score`, and see `reason` and `correct` only in quizzes they have finished. See [Quiz](#quiz).
+- **Course owner and admins:** they get every answer, no progress and no `best_score`.
 - Enrolled students can still open a course that was taken down.
-- Saved progress is not returned: `second_watched` and `watching_second` are 0, and `finished` is `false`.
 
-**Errors:** `course_not_found`. A course without sections, or with an empty first section, returns `internal_error`.
+**Errors:** `course_not_found`, `course_not_enrolled`, `unauthorized` (another owner's course)
 
 ### GET `/api/v1/admin/courses/paging`
 
@@ -1461,8 +1751,8 @@ The course whose own fields or status changed last comes first. Editing its sect
         "description": "Full description",
         "level": "Beginner",
         "image": "https://example.com/image.png",
-        "created_at": "23/12/2026 22:20:51",
-        "updated_at": "23/12/2026 22:20:52",
+        "created_at": "2026-12-23T15:20:51Z",
+        "updated_at": "2026-12-23T15:20:52Z",
         "free": false,
         "price": 200000,
         "discounted_price": 0,
@@ -1471,14 +1761,14 @@ The course whose own fields or status changed last comes first. Editing its sect
         "rating_count": 0,
         "average_rating": 0.0,
         "total_lecture_course": 0,
-        "total_duration_course": "",
+        "total_duration_course": null,
         "created_by": "In Structor",
         "sections": [],
         "user": null,
         "learning": false,
         "breadcrumb": "Dev-Web",
         "reason": "",
-        "content_updated_at": "2026-12-26T10:15:30.123456",
+        "content_updated_at": "2026-12-26T10:15:30.123456Z",
         "reviewed_at": null
       }
     ]
@@ -1493,7 +1783,7 @@ Creates a draft. **Access:** Admin, Instructor
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `title` | string | Yes | Not blank, max 60, unique |
-| `category_id` | integer | Yes | Existing category |
+| `category_id` | integer | Yes | Category that is not [hidden](#5-categories) |
 | `free` | boolean | Yes | |
 | `price` | integer | When `free` is `false` | VND, at least 1. Not saved for a free course |
 | `headline`, `objectives`, `requirements`, `target_audiences`, `description`, `image`, `level` | | No | Same as in the update. An empty `image` is saved as `null` |
@@ -1521,8 +1811,8 @@ The slug is made from the title: `a-z`, `0-9` and `-` only, without accents. If 
     "description": null,
     "level": "",
     "image": null,
-    "created_at": "23/12/2026 22:20:51",
-    "updated_at": "23/12/2026 22:20:52",
+    "created_at": "2026-12-23T15:20:51Z",
+    "updated_at": "2026-12-23T15:20:52Z",
     "free": false,
     "price": 200000,
     "discounted_price": 0,
@@ -1531,22 +1821,20 @@ The slug is made from the title: `a-z`, `0-9` and `-` only, without accents. If 
     "rating_count": 0,
     "average_rating": 0.0,
     "total_lecture_course": 0,
-    "total_duration_course": "",
+    "total_duration_course": null,
     "created_by": "In Structor",
     "sections": [],
     "user": null,
     "learning": false,
     "breadcrumb": "Dev-Web",
     "reason": "",
-    "content_updated_at": "2026-12-26T10:15:30.123456",
+    "content_updated_at": "2026-12-26T10:15:30.123456Z",
     "reviewed_at": null
   }
 }
 ```
 
-**Errors:** `course_title_duplicated`, `category_not_found`, `bad_request` (invalid `title` or `price`, or missing `category_id`)
-
-Other fields are ignored here. Save them with the update endpoint, and **set `level` as soon as possible**: see [Known issues](#21-known-issues).
+**Errors:** `course_title_duplicated`, `category_not_found` (unknown or hidden), `invalid_enum_value`, `bad_request` (invalid `title` or `price`, or missing `category_id`)
 
 ### PUT `/api/v1/admin/courses/{id}`
 
@@ -1564,7 +1852,7 @@ Other fields are ignored here. Save them with the update endpoint, and **set `le
 | `free` | boolean | Yes | |
 | `price` | integer | When `free` is `false` | VND, at least 1. Not saved for a free course |
 | `image` | string | No | Image URL, max 255. Send `""` to keep the current one |
-| `category_id` | integer | Yes | Existing category |
+| `category_id` | integer | Yes | The current category, or another one that is not [hidden](#5-categories) |
 
 ```json
 {
@@ -1601,8 +1889,8 @@ This is a full update: optional fields that are omitted are cleared, including `
     "description": "Full description",
     "level": "Beginner",
     "image": "https://example.com/image.png",
-    "created_at": "23/12/2026 22:20:51",
-    "updated_at": "23/12/2026 22:20:52",
+    "created_at": "2026-12-23T15:20:51Z",
+    "updated_at": "2026-12-23T15:20:52Z",
     "free": false,
     "price": 200000,
     "discounted_price": 0,
@@ -1611,20 +1899,20 @@ This is a full update: optional fields that are omitted are cleared, including `
     "rating_count": 0,
     "average_rating": 0.0,
     "total_lecture_course": 0,
-    "total_duration_course": "",
+    "total_duration_course": null,
     "created_by": "In Structor",
     "sections": [],
     "user": null,
     "learning": false,
     "breadcrumb": "Dev-Web",
     "reason": "",
-    "content_updated_at": "2026-12-26T10:15:30.123456",
+    "content_updated_at": "2026-12-26T10:15:30.123456Z",
     "reviewed_at": null
   }
 }
 ```
 
-**Errors:** `course_not_found`, `category_not_found`, `course_title_duplicated`, `course_under_review`, `invalid_enum_value`, `bad_request` (invalid `title` or `price`, or missing `category_id`)
+**Errors:** `course_not_found`, `category_not_found` (unknown or hidden), `course_title_duplicated`, `course_under_review`, `invalid_enum_value`, `bad_request` (invalid `title` or `price`, or missing `category_id`)
 
 ### GET `/api/v1/admin/courses/{id}`
 
@@ -1684,10 +1972,10 @@ Cancels the submission, or stops selling the course. No body. **Access:** the ow
 |---|---|---|---|
 | `status` | enum | Yes | `PUBLISHED` or `UNPUBLISHED` |
 | `reason` | string | When `status` is `UNPUBLISHED` | Not blank, max 255 |
-| `content_updated_at` | string | When `status` is `PUBLISHED` | Exactly as returned when the admin loaded the course. Omit it when it was `null` |
+| `content_updated_at` | string | When `status` is `PUBLISHED` | Exactly as returned when the admin loaded the course. Omit it when it was `null`. See [Dates](#dates) |
 
 ```json
-{ "status": "PUBLISHED", "content_updated_at": "2026-12-26T10:15:30.123456" }
+{ "status": "PUBLISHED", "content_updated_at": "2026-12-26T10:15:30.123456Z" }
 ```
 
 ```json
@@ -1808,7 +2096,7 @@ Every create, update and delete in this section returns `course_under_review` wh
         "formatted_duration": "02:05",
         "finished": false,
         "watching_second": 0,
-        "updated_at": "tháng 12 năm 2026"
+        "updated_at": "2026-12-23T15:20:52Z"
       },
       {
         "id": 1,
@@ -1828,7 +2116,7 @@ Every create, update and delete in this section returns `course_under_review` wh
             ]
           }
         ],
-        "updated_at": "tháng 12 năm 2026"
+        "updated_at": "2026-12-23T15:20:52Z"
       }
     ]
   }
@@ -1857,7 +2145,7 @@ Every create, update and delete in this section returns `course_under_review` wh
 }
 ```
 
-**Errors:** `section_not_found`, `bad_request` (wrong `course_id`; see also [Known issues](#21-known-issues))
+**Errors:** `section_not_found`, `bad_request` (wrong `course_id`)
 
 #### DELETE `/api/v1/admin/sections/{id}`
 
@@ -1905,7 +2193,7 @@ The video and the text can also be added later with the update endpoint.
     "formatted_duration": "",
     "finished": false,
     "watching_second": 0,
-    "updated_at": "tháng 12 năm 2026"
+    "updated_at": "2026-12-23T15:20:52Z"
   }
 }
 ```
@@ -1953,7 +2241,7 @@ This is a full update: omitting `video` or `lecture_details` clears it. An uncha
     "formatted_duration": "",
     "finished": false,
     "watching_second": 0,
-    "updated_at": "tháng 12 năm 2026"
+    "updated_at": "2026-12-23T15:20:52Z"
   }
 }
 ```
@@ -1999,7 +2287,7 @@ This is a full update: omitting `video` or `lecture_details` clears it. An uncha
     "description": "Short quiz",
     "finished": false,
     "questions": [],
-    "updated_at": "tháng 12 năm 2026"
+    "updated_at": "2026-12-23T15:20:52Z"
   }
 }
 ```
@@ -2024,7 +2312,7 @@ This is a full update: omitting `video` or `lecture_details` clears it. An uncha
     "description": "Short quiz",
     "finished": false,
     "questions": [],
-    "updated_at": "tháng 12 năm 2026"
+    "updated_at": "2026-12-23T15:20:52Z"
   }
 }
 ```
@@ -2138,7 +2426,7 @@ Deletes the quiz with its questions.
 }
 ```
 
-**Errors:** `question_not_found`, `answer_not_found`, `invalid_correct_answers`, `invalid_enum_value`, `bad_request` (wrong `quiz_id`; see also [Known issues](#21-known-issues))
+**Errors:** `question_not_found`, `answer_not_found`, `invalid_correct_answers`, `invalid_enum_value`, `bad_request` (wrong `quiz_id`)
 
 #### DELETE `/api/v1/admin/questions/{id}`
 
@@ -2181,7 +2469,7 @@ Deletes one answer for good. The remaining answers must still fit the `type`, so
     "headline": "Build REST APIs",
     "level": "Beginner",
     "slug": "spring-boot",
-    "total_duration_course": "2 phút 5 giây",
+    "total_duration_course": 125,
     "total_lectures": 2,
     "average_rating": 0.0,
     "rating_count": 0,
@@ -2223,7 +2511,7 @@ Send only `AVAILABLE` courses to `POST /orders`. The other items stay in the car
         "headline": "Build REST APIs",
         "level": "Beginner",
         "slug": "spring-boot",
-        "total_duration_course": "2 phút 5 giây",
+        "total_duration_course": 125,
         "total_lectures": 2,
         "average_rating": 0.0,
         "rating_count": 0,
@@ -2258,7 +2546,7 @@ No body.
       "headline": "Build REST APIs",
       "level": "Beginner",
       "slug": "spring-boot",
-      "total_duration_course": "2 phút 5 giây",
+      "total_duration_course": 125,
       "total_lectures": 2,
       "average_rating": 0.0,
       "rating_count": 0,
@@ -2309,8 +2597,8 @@ Switches `buy_later` between `true` and `false`. No body.
   "id": 1,
   "code": "SAVE20",
   "discount_percent": 20,
-  "start_time": "01/01/2026 00:00:00",
-  "end_time": "31/12/2027 23:59:59"
+  "start_time": "2025-12-31T17:00:00Z",
+  "end_time": "2027-12-31T16:59:59Z"
 }
 ```
 
@@ -2321,8 +2609,8 @@ Switches `buy_later` between `true` and `false`. No body.
   "id": 1,
   "code": "SAVE20",
   "discount_percent": 20,
-  "start_time": "01/01/2026 00:00:00",
-  "end_time": "31/12/2027 23:59:59",
+  "start_time": "2025-12-31T17:00:00Z",
+  "end_time": "2027-12-31T16:59:59Z",
   "max_uses": 100,
   "used_count": 12
 }
@@ -2348,8 +2636,8 @@ Checks a coupon before ordering. **Access:** Public
     "id": 1,
     "code": "SAVE20",
     "discount_percent": 20,
-    "start_time": "01/01/2026 00:00:00",
-    "end_time": "31/12/2027 23:59:59"
+    "start_time": "2025-12-31T17:00:00Z",
+    "end_time": "2027-12-31T16:59:59Z"
   }
 }
 ```
@@ -2378,8 +2666,8 @@ This is only a preview. It does not know the student, so `POST /orders` can stil
         "id": 1,
         "code": "SAVE20",
         "discount_percent": 20,
-        "start_time": "01/01/2026 00:00:00",
-        "end_time": "31/12/2027 23:59:59",
+        "start_time": "2025-12-31T17:00:00Z",
+        "end_time": "2027-12-31T16:59:59Z",
         "max_uses": 100,
         "used_count": 12
       }
@@ -2397,16 +2685,18 @@ This is only a preview. It does not know the student, so `POST /orders` can stil
 | `code` | string | Yes | 1 to 50 unaccented letters, digits, `-` or `_`. Unique, ignoring case |
 | `discount_percent` | integer | Yes | Whole number from 1 to 100 |
 | `max_uses` | integer | No | At least 1. Omit it or send `null` for no limit |
-| `start_time` | string | Yes | `yyyy-MM-dd HH:mm:ss` |
-| `end_time` | string | Yes | `yyyy-MM-dd HH:mm:ss`, after `start_time` |
+| `start_time` | string | Yes | Local time, `yyyy-MM-ddTHH:mm:ss` |
+| `end_time` | string | Yes | Local time, `yyyy-MM-ddTHH:mm:ss`, after `start_time` |
+| `timezone` | string | No | Time zone of both times. Without it, that of the account. See [Dates](#dates) |
 
 ```json
 {
   "code": "SAVE20",
   "discount_percent": 20,
   "max_uses": 100,
-  "start_time": "2026-01-01 00:00:00",
-  "end_time": "2027-12-31 23:59:59"
+  "start_time": "2026-01-01T00:00:00",
+  "end_time": "2027-12-31T23:59:59",
+  "timezone": "Asia/Ho_Chi_Minh"
 }
 ```
 
@@ -2420,8 +2710,8 @@ This is only a preview. It does not know the student, so `POST /orders` can stil
     "id": 1,
     "code": "SAVE20",
     "discount_percent": 20,
-    "start_time": "01/01/2026 00:00:00",
-    "end_time": "31/12/2027 23:59:59",
+    "start_time": "2025-12-31T17:00:00Z",
+    "end_time": "2027-12-31T16:59:59Z",
     "max_uses": 100,
     "used_count": 0
   }
@@ -2444,8 +2734,8 @@ This is only a preview. It does not know the student, so `POST /orders` can stil
     "id": 1,
     "code": "SAVE20",
     "discount_percent": 20,
-    "start_time": "01/01/2026 00:00:00",
-    "end_time": "31/12/2027 23:59:59",
+    "start_time": "2025-12-31T17:00:00Z",
+    "end_time": "2027-12-31T16:59:59Z",
     "max_uses": 100,
     "used_count": 12
   }
@@ -2453,6 +2743,8 @@ This is only a preview. It does not know the student, so `POST /orders` can stil
 ```
 
 **Errors:** `bad_request`, `coupon_not_found`, `coupon_code_duplicated`, `coupon_invalid_date_range`
+
+The times in the response are in UTC. To fill in the form again, convert them to the time zone that you send with the update.
 
 ### DELETE `/api/v1/admin/coupons/{id}`
 
@@ -2479,8 +2771,8 @@ This is only a preview. It does not know the student, so `POST /orders` can stil
   "id": 1,
   "name": "New Year Sale",
   "discount_percent": 10,
-  "start_time": "01/01/2026 00:00:00",
-  "end_time": "31/01/2026 23:59:59"
+  "start_time": "2025-12-31T17:00:00Z",
+  "end_time": "2026-01-31T16:59:59Z"
 }
 ```
 
@@ -2508,8 +2800,8 @@ This is only a preview. It does not know the student, so `POST /orders` can stil
         "id": 1,
         "name": "New Year Sale",
         "discount_percent": 10,
-        "start_time": "01/01/2026 00:00:00",
-        "end_time": "31/01/2026 23:59:59"
+        "start_time": "2025-12-31T17:00:00Z",
+        "end_time": "2026-01-31T16:59:59Z"
       }
     ]
   }
@@ -2522,15 +2814,17 @@ This is only a preview. It does not know the student, so `POST /orders` can stil
 |---|---|---|---|
 | `name` | string | Yes | Not blank, at most 255 characters |
 | `discount_percent` | integer | Yes | Whole number from 1 to 100 |
-| `start_time` | string | Yes | `yyyy-MM-dd HH:mm:ss` |
-| `end_time` | string | Yes | `yyyy-MM-dd HH:mm:ss`, after `start_time` |
+| `start_time` | string | Yes | Local time, `yyyy-MM-ddTHH:mm:ss` |
+| `end_time` | string | Yes | Local time, `yyyy-MM-ddTHH:mm:ss`, after `start_time` |
+| `timezone` | string | No | Time zone of both times. Without it, that of the account. See [Dates](#dates) |
 
 ```json
 {
   "name": "New Year Sale",
   "discount_percent": 10,
-  "start_time": "2026-01-01 00:00:00",
-  "end_time": "2026-01-31 23:59:59"
+  "start_time": "2026-01-01T00:00:00",
+  "end_time": "2026-01-31T23:59:59",
+  "timezone": "Asia/Ho_Chi_Minh"
 }
 ```
 
@@ -2544,8 +2838,8 @@ This is only a preview. It does not know the student, so `POST /orders` can stil
     "id": 1,
     "name": "New Year Sale",
     "discount_percent": 10,
-    "start_time": "01/01/2026 00:00:00",
-    "end_time": "31/01/2026 23:59:59"
+    "start_time": "2025-12-31T17:00:00Z",
+    "end_time": "2026-01-31T16:59:59Z"
   }
 }
 ```
@@ -2566,13 +2860,15 @@ This is only a preview. It does not know the student, so `POST /orders` can stil
     "id": 1,
     "name": "New Year Sale",
     "discount_percent": 10,
-    "start_time": "01/01/2026 00:00:00",
-    "end_time": "31/01/2026 23:59:59"
+    "start_time": "2025-12-31T17:00:00Z",
+    "end_time": "2026-01-31T16:59:59Z"
   }
 }
 ```
 
 **Errors:** `bad_request`, `promotion_not_found`, `promotion_invalid_date_range`, `promotion_conflict` (one of its courses is in another promotion that overlaps the new dates)
+
+The times in the response are in UTC. To fill in the form again, convert them to the time zone that you send with the update.
 
 ### DELETE `/api/v1/admin/promotions/{promotionId}`
 
@@ -2617,7 +2913,7 @@ No body.
   "id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
   "student": "student@example.com",
   "coupon": "SAVE20",
-  "created_at": "23/12/2026 22:21:37",
+  "created_at": "2026-12-23T15:21:37Z",
   "status": "PENDING",
   "failure_code": null,
   "order_details": [
@@ -2706,7 +3002,7 @@ Orders of the logged-in student, newest first. **Access:** Student.
       "id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
       "student": "student@example.com",
       "coupon": "SAVE20",
-      "created_at": "23/12/2026 22:21:37",
+      "created_at": "2026-12-23T15:21:37Z",
       "status": "PENDING",
       "failure_code": null,
       "order_details": [
@@ -2745,7 +3041,7 @@ Orders of the logged-in student, newest first. **Access:** Student.
       "id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
       "student": "student@example.com",
       "coupon": "SAVE20",
-      "created_at": "23/12/2026 22:21:37",
+      "created_at": "2026-12-23T15:21:37Z",
       "status": "PENDING",
       "failure_code": null,
       "order_details": [
@@ -2798,7 +3094,7 @@ Best-selling courses on sale, by number of sales. Unpaid and failed orders do no
       "headline": "Build REST APIs",
       "level": "Beginner",
       "slug": "spring-boot",
-      "total_duration_course": "2 phút 5 giây",
+      "total_duration_course": 125,
       "total_lectures": 2,
       "average_rating": 0.0,
       "rating_count": 0,
@@ -2819,7 +3115,8 @@ Best-selling courses on sale, by number of sales. Unpaid and failed orders do no
 | Query | Type | Required | Notes |
 |---|---|---|---|
 | `pageNum`, `pageSize` | integer | No | |
-| `date` | string | No | Order date, `yyyy-MM-dd` |
+| `from`, `to` | string | No | Order time from and to, both included. Local times, `yyyy-MM-ddTHH:mm:ss`. Each can be used alone |
+| `timezone` | string | No | Time zone of `from` and `to`. Without it, that of the account. See [Dates](#dates) |
 | `status` | enum | No | |
 | `orderId` | string (UUID) | No | |
 
@@ -2839,7 +3136,7 @@ Best-selling courses on sale, by number of sales. Unpaid and failed orders do no
         "id": "01a2b656-d650-7c44-9d0a-3f6b2e81c7d5",
         "student": "student@example.com",
         "coupon": "SAVE20",
-        "created_at": "23/12/2026 22:21:37",
+        "created_at": "2026-12-23T15:21:37Z",
         "status": "PENDING",
         "failure_code": null,
         "reason_failed": null,
@@ -2864,6 +3161,8 @@ Best-selling courses on sale, by number of sales. Unpaid and failed orders do no
   }
 }
 ```
+
+**Errors:** `bad_request` (an invalid time or time zone, or `from` after `to`), `invalid_enum_value`
 
 ### PUT `/api/v1/admin/orders/{orderId}/status`
 
@@ -2961,7 +3260,7 @@ If VNPay still confirms a payment after the order expired, the order becomes `SU
     "account_name": "NGUYEN VAN A",
     "amount": 396000,
     "content": "EL7K2M9QX4TB",
-    "expires_at": "27/12/2026 10:30:00"
+    "expires_at": "2026-12-27T03:30:00Z"
   }
 }
 ```
@@ -3007,7 +3306,7 @@ Payments that an admin has to check, oldest first. **Query:** `pageNum`, `pageSi
   "reason": "AMOUNT_MISMATCH",
   "txn_ref": "fb79a3acbeb04a7da1e3fe58e66e075e",
   "bank_tran_no": "FT26361000001",
-  "result_at": "27/12/2026 10:15:30"
+  "result_at": "2026-12-27T03:15:30Z"
 }
 ```
 
@@ -3043,7 +3342,7 @@ Money that the system could not use for an order, oldest first. **Query:** `page
   "content": "chuyen tien mua khoa hoc",
   "reference_code": "FT26361000001",
   "order_id": null,
-  "paid_at": "27/12/2026 10:21:37"
+  "paid_at": "2026-12-27T03:21:37Z"
 }
 ```
 
@@ -3080,7 +3379,7 @@ Money that has to be paid back because the student already owned a course, oldes
   "method": "VNPAY",
   "amount": 396000,
   "refund_amount": 126000,
-  "pay_date": "27/12/2026 10:10:00",
+  "pay_date": "2026-12-27T03:10:00Z",
   "bank_tran_no": "VNP14514775"
 }
 ```
@@ -3101,7 +3400,7 @@ Marks the money as paid back. No body. Repeating the call is safe.
 
 ### GET `/api/v1/learning-course/student`
 
-Enrolled courses.
+Enrolled courses, the last used one first.
 
 **Response:** list of enrolled courses
 
@@ -3117,7 +3416,7 @@ Enrolled courses.
         "content": "Great course",
         "rating_star": 4,
         "status": "PUBLISHED",
-        "updated_at": "23/12/2026 22:21:41",
+        "updated_at": "2026-12-23T15:21:41Z",
         "reason": ""
       },
       "course": {
@@ -3126,7 +3425,7 @@ Enrolled courses.
         "headline": "Build REST APIs",
         "level": "Beginner",
         "slug": "spring-boot",
-        "total_duration_course": "2 phút 5 giây",
+        "total_duration_course": 125,
         "total_lectures": 2,
         "average_rating": 0.0,
         "rating_count": 0,
@@ -3136,7 +3435,10 @@ Enrolled courses.
         "free": false,
         "created_by": "In Structor"
       },
-      "percent_finished": 50
+      "percent_finished": 50,
+      "enrolled_at": "2026-12-20T08:00:00Z",
+      "certificate_status": "IN_PROGRESS",
+      "certificate_code": null
     }
   ]
 }
@@ -3144,7 +3446,17 @@ Enrolled courses.
 
 - `course` is a [CourseCard](#coursecard).
 - `review` is the student's own review, or `null`.
-- `percent_finished` is 0 to 100. It counts finished lectures and quizzes, without deleted ones.
+- `percent_finished` is 0 to 100, rounded down. It counts finished lectures and quizzes, without deleted ones and without quizzes that have no question to grade.
+- `enrolled_at` can be `null` for old enrollments.
+- `certificate_code` is only set when `certificate_status` is `ISSUED`:
+
+| `certificate_status` | Meaning |
+|---|---|
+| `NOT_AVAILABLE` | The course has no quiz to grade, so it offers no certificate |
+| `IN_PROGRESS` | Lectures or quizzes are still unfinished |
+| `READY` | Everything is finished. Get it with [`POST /certificates`](#24-certificates) |
+| `ISSUED` | The student has the certificate |
+| `REVOKED` | An admin took it back |
 
 ### POST `/api/v1/learning-course`
 
@@ -3160,44 +3472,85 @@ Enrols in a **free** course. **Query:** `courseId` (required). No body.
 
 ### POST `/api/v1/learning-lectures`
 
-Creates or updates progress on a lecture.
+Saves the progress on a lecture. Call it regularly while the video plays, at least every 60 seconds, and when it is paused or closed.
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `lecture_id` | integer | Yes | Existing lecture |
-| `watching_second` | integer | Yes | Current position in seconds, 0 or more (client-side) |
-| `finished` | boolean | Yes | Overwrites the saved value, so keep sending `true` once finished |
+| `watching_second` | integer | Yes | Current position in seconds, 0 or more |
+| `finished` | boolean | Yes | Only used for a lecture without a video |
 
 ```json
-{ "lecture_id": 1, "watching_second": 20, "finished": false }
+{ "lecture_id": 1, "watching_second": 60, "finished": false }
 ```
 
-**Response:** No content.
+**Response:** the saved progress
 
 ```json
-{ "status": "204", "message": "success", "data": null }
+{
+  "status": "200",
+  "message": "success",
+  "data": { "finished": false, "watching_second": 60, "watched_second": 45 }
+}
 ```
 
-**Errors:** `lecture_not_found`
+- **Lecture with a video:** the server decides. It is finished once `watched_second` reaches 90% of the duration.
+- **How `watched_second` grows:** the first save adds nothing. Every later one adds the time played since the save before, at most at double speed and at most 120 seconds. Skipping forward adds nothing for the skipped part, so save less than 60 seconds apart to count all of a video at double speed.
+- **Lecture without a video:** send `finished: true` when the student has read it.
+- A finished lecture stays finished. Use `finished` from the response, not your own value.
 
-### POST `/api/v1/learning-quizzes`
+**Errors:** `bad_request`, `lecture_not_found`, `course_not_enrolled`
 
-Creates or updates progress on a quiz. The client checks the answers.
+### POST `/api/v1/learning-quizzes/{quizId}/attempts`
+
+Checks the answers of a student. The quiz is finished with a score of 80 or more. Students can try as often as they want.
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `quiz_id` | integer | Yes | Existing quiz |
-| `finished` | boolean | Yes | Overwrites the saved value |
+| `answers` | object[] | Yes | Each question at most once |
+| `answers[].question_id` | integer | Yes | Question of this quiz |
+| `answers[].answer_ids` | integer[] | No | Chosen answers of this question |
 
 ```json
-{ "quiz_id": 1, "finished": true }
+{
+  "answers": [
+    { "question_id": 1, "answer_ids": [1] }
+  ]
+}
 ```
 
-**Response:** No content. An unknown quiz returns `internal_error`.
+**Response:** the result
 
 ```json
-{ "status": "204", "message": "success", "data": null }
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "score": 100,
+    "passed": true,
+    "finished": true,
+    "correct_count": 1,
+    "question_count": 1,
+    "questions": [
+      {
+        "question_id": 1,
+        "correct": true,
+        "answers": [
+          { "id": 1, "correct": true, "reason": "Basic math" },
+          { "id": 2, "correct": false, "reason": "" }
+        ]
+      }
+    ]
+  }
+}
 ```
+
+- `score` is 0 to 100, rounded down. `passed` is about this attempt. `finished` stays `true` after a later attempt that failed.
+- `answers` with the solution is only present once the quiz is finished. Before that, the student only sees which questions were right.
+- A question that is left out counts as wrong. A `MULTIPLE_CHOICE` question is right only with every correct answer and no wrong one.
+- Questions without a correct answer do not count and are left out of the result.
+
+**Errors:** `bad_request`, `quiz_not_found`, `course_not_enrolled`, `question_not_found`, `answer_not_found`, `quiz_not_gradable` (no question has a correct answer)
 
 ---
 
@@ -3208,32 +3561,32 @@ Creates or updates progress on a quiz. The client checks the answers.
 **Note** (object inside `data`)
 
 ```json
-{ "id": 1, "content": "Remember this", "second": "12", "lecture_id": 1 }
+{ "id": 1, "content": "Remember this", "second": "12", "lecture_id": 1, "lecture_title": "What is Spring?" }
 ```
 
 `second` is the video position. It is a **number in requests but a string in responses**.
 
 ### GET `/api/v1/notes/section/{sectionId}`
 
-**Response:** list of the student's Notes in the section
+**Response:** list of the student's Notes in the section, by lecture and position
 
 ```json
 {
   "status": "200",
   "message": "success",
-  "data": [{"id": 1, "content": "Remember this", "second": "12", "lecture_id": 1}]
+  "data": [{"id": 1, "content": "Remember this", "second": "12", "lecture_id": 1, "lecture_title": "What is Spring?"}]
 }
 ```
 
 ### GET `/api/v1/notes/course/{courseId}`
 
-**Response:** list of the student's Notes in the course
+**Response:** list of the student's Notes in the course, by section, lecture and position
 
 ```json
 {
   "status": "200",
   "message": "success",
-  "data": [{"id": 1, "content": "Remember this", "second": "12", "lecture_id": 1}]
+  "data": [{"id": 1, "content": "Remember this", "second": "12", "lecture_id": 1, "lecture_title": "What is Spring?"}]
 }
 ```
 
@@ -3241,8 +3594,8 @@ Creates or updates progress on a quiz. The client checks the answers.
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `content` | string | Yes | Not empty (client-side), max 500 |
-| `second` | integer | Yes | 0 or more (client-side) |
+| `content` | string | Yes | Not blank, max 500 |
+| `second` | integer | Yes | 0 or more |
 | `lecture_id` | integer | Yes | Existing lecture |
 
 ```json
@@ -3255,11 +3608,11 @@ Creates or updates progress on a quiz. The client checks the answers.
 {
   "status": "200",
   "message": "success",
-  "data": { "id": 1, "content": "Remember this", "second": "12", "lecture_id": 1 }
+  "data": { "id": 1, "content": "Remember this", "second": "12", "lecture_id": 1, "lecture_title": "What is Spring?" }
 }
 ```
 
-**Errors:** `lecture_not_found`
+**Errors:** `bad_request`, `lecture_not_found`, `course_not_enrolled`
 
 ### PUT `/api/v1/notes`
 
@@ -3268,8 +3621,8 @@ The id goes in the body, not in the path. The lecture cannot be changed.
 | Field | Type | Required | Validation |
 |---|---|---|---|
 | `id` | integer | Yes | Existing note |
-| `content` | string | Yes | Not empty (client-side), max 500 |
-| `second` | integer | Yes | 0 or more (client-side) |
+| `content` | string | Yes | Not blank, max 500 |
+| `second` | integer | Yes | 0 or more |
 
 ```json
 { "id": 1, "content": "Updated note", "second": 13 }
@@ -3281,11 +3634,11 @@ The id goes in the body, not in the path. The lecture cannot be changed.
 {
   "status": "200",
   "message": "success",
-  "data": { "id": 1, "content": "Updated note", "second": "13", "lecture_id": 1 }
+  "data": { "id": 1, "content": "Updated note", "second": "13", "lecture_id": 1, "lecture_title": "What is Spring?" }
 }
 ```
 
-**Errors:** `note_not_found`, `unauthorized` (another student's note)
+**Errors:** `bad_request`, `note_not_found`, `unauthorized` (another student's note), `course_not_enrolled`
 
 ### DELETE `/api/v1/notes/{id}`
 
@@ -3316,8 +3669,8 @@ The id goes in the body, not in the path. The lecture cannot be changed.
     "photo": "",
     "role": "ROLE_STUDENT"
   },
-  "created_at": "23/12/2026 22:21:41",
-  "updated_at": "23/12/2026 22:21:41",
+  "created_at": "2026-12-23T15:21:41Z",
+  "updated_at": "2026-12-23T15:21:41Z",
   "status": "UNDER_REVIEW",
   "reason": ""
 }
@@ -3359,8 +3712,8 @@ The id goes in the body, not in the path. The lecture cannot be changed.
           "photo": "",
           "role": "ROLE_STUDENT"
         },
-        "created_at": "23/12/2026 22:21:41",
-        "updated_at": "23/12/2026 22:21:41",
+        "created_at": "2026-12-23T15:21:41Z",
+        "updated_at": "2026-12-23T15:21:41Z",
         "status": "PUBLISHED",
         "reason": ""
       }
@@ -3408,8 +3761,8 @@ Only `PUBLISHED` reviews are returned and counted in the percentages. To recogni
       "photo": "",
       "role": "ROLE_STUDENT"
     },
-    "created_at": "23/12/2026 22:21:41",
-    "updated_at": "23/12/2026 22:21:41",
+    "created_at": "2026-12-23T15:21:41Z",
+    "updated_at": "2026-12-23T15:21:41Z",
     "status": "UNDER_REVIEW",
     "reason": ""
   }
@@ -3451,8 +3804,8 @@ A student has one review per course, whatever its status. A second one returns `
       "photo": "",
       "role": "ROLE_STUDENT"
     },
-    "created_at": "23/12/2026 22:21:41",
-    "updated_at": "23/12/2026 22:21:41",
+    "created_at": "2026-12-23T15:21:41Z",
+    "updated_at": "2026-12-23T15:21:41Z",
     "status": "UNDER_REVIEW",
     "reason": ""
   }
@@ -3518,8 +3871,8 @@ A student has one review per course, whatever its status. A second one returns `
           "level": "Beginner",
           "image": "https://example.com/image.png"
         },
-        "created_at": "23/12/2026 22:21:41",
-        "updated_at": "23/12/2026 22:21:41",
+        "created_at": "2026-12-23T15:21:41Z",
+        "updated_at": "2026-12-23T15:21:41Z",
         "status": "UNDER_REVIEW",
         "reason": ""
       }
@@ -3553,14 +3906,14 @@ Text is returned exactly as entered and can contain HTML, so escape it before yo
     "role": "ROLE_STUDENT"
   },
   "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
-  "created_at": "23/12/2026 22:21:41",
-  "updated_at": "23/12/2026 22:21:41",
+  "created_at": "2026-12-23T15:21:41Z",
+  "updated_at": "2026-12-23T15:21:41Z",
   "answers": [
     {
       "id": 1,
       "content": "See the next lecture",
-      "created_at": "23/12/2026 22:21:41",
-      "updated_at": "23/12/2026 22:21:41",
+      "created_at": "2026-12-23T15:21:41Z",
+      "updated_at": "2026-12-23T15:21:41Z",
       "user": {
         "id": 1,
         "first_name": "An",
@@ -3572,8 +3925,8 @@ Text is returned exactly as entered and can contain HTML, so escape it before yo
     {
       "id": 1,
       "content": "You can use constructor injection",
-      "created_at": "23/12/2026 22:21:41",
-      "updated_at": "23/12/2026 22:21:41",
+      "created_at": "2026-12-23T15:21:41Z",
+      "updated_at": "2026-12-23T15:21:41Z",
       "user": {
         "id": 2,
         "first_name": "In",
@@ -3594,8 +3947,8 @@ Text is returned exactly as entered and can contain HTML, so escape it before yo
 {
   "id": 1,
   "content": "See the next lecture",
-  "created_at": "23/12/2026 22:21:41",
-  "updated_at": "23/12/2026 22:21:41",
+  "created_at": "2026-12-23T15:21:41Z",
+  "updated_at": "2026-12-23T15:21:41Z",
   "user": {
     "id": 1,
     "first_name": "An",
@@ -3640,14 +3993,14 @@ Text is returned exactly as entered and can contain HTML, so escape it before yo
           "role": "ROLE_STUDENT"
         },
         "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
-        "created_at": "23/12/2026 22:21:41",
-        "updated_at": "23/12/2026 22:21:41",
+        "created_at": "2026-12-23T15:21:41Z",
+        "updated_at": "2026-12-23T15:21:41Z",
         "answers": [
           {
             "id": 1,
             "content": "See the next lecture",
-            "created_at": "23/12/2026 22:21:41",
-            "updated_at": "23/12/2026 22:21:41",
+            "created_at": "2026-12-23T15:21:41Z",
+            "updated_at": "2026-12-23T15:21:41Z",
             "user": {
               "id": 1,
               "first_name": "An",
@@ -3659,8 +4012,8 @@ Text is returned exactly as entered and can contain HTML, so escape it before yo
           {
             "id": 1,
             "content": "You can use constructor injection",
-            "created_at": "23/12/2026 22:21:41",
-            "updated_at": "23/12/2026 22:21:41",
+            "created_at": "2026-12-23T15:21:41Z",
+            "updated_at": "2026-12-23T15:21:41Z",
             "user": {
               "id": 2,
               "first_name": "In",
@@ -3700,14 +4053,14 @@ Text is returned exactly as entered and can contain HTML, so escape it before yo
       "role": "ROLE_STUDENT"
     },
     "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
-    "created_at": "23/12/2026 22:21:41",
-    "updated_at": "23/12/2026 22:21:41",
+    "created_at": "2026-12-23T15:21:41Z",
+    "updated_at": "2026-12-23T15:21:41Z",
     "answers": [
       {
         "id": 1,
         "content": "See the next lecture",
-        "created_at": "23/12/2026 22:21:41",
-        "updated_at": "23/12/2026 22:21:41",
+        "created_at": "2026-12-23T15:21:41Z",
+        "updated_at": "2026-12-23T15:21:41Z",
         "user": {
           "id": 1,
           "first_name": "An",
@@ -3719,8 +4072,8 @@ Text is returned exactly as entered and can contain HTML, so escape it before yo
       {
         "id": 1,
         "content": "You can use constructor injection",
-        "created_at": "23/12/2026 22:21:41",
-        "updated_at": "23/12/2026 22:21:41",
+        "created_at": "2026-12-23T15:21:41Z",
+        "updated_at": "2026-12-23T15:21:41Z",
         "user": {
           "id": 2,
           "first_name": "In",
@@ -3770,8 +4123,8 @@ Text is returned exactly as entered and can contain HTML, so escape it before yo
       "role": "ROLE_STUDENT"
     },
     "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
-    "created_at": "23/12/2026 22:21:41",
-    "updated_at": "23/12/2026 22:21:41"
+    "created_at": "2026-12-23T15:21:41Z",
+    "updated_at": "2026-12-23T15:21:41Z"
   }
 }
 ```
@@ -3800,8 +4153,8 @@ Text is returned exactly as entered and can contain HTML, so escape it before yo
       "role": "ROLE_STUDENT"
     },
     "lecture": { "id": 1, "title": "What is Spring?", "section_id": 1 },
-    "created_at": "23/12/2026 22:21:41",
-    "updated_at": "23/12/2026 22:21:41"
+    "created_at": "2026-12-23T15:21:41Z",
+    "updated_at": "2026-12-23T15:21:41Z"
   }
 }
 ```
@@ -3848,8 +4201,8 @@ Both take the same request:
   "data": {
     "id": 1,
     "content": "See the next lecture",
-    "created_at": "23/12/2026 22:21:41",
-    "updated_at": "23/12/2026 22:21:41",
+    "created_at": "2026-12-23T15:21:41Z",
+    "updated_at": "2026-12-23T15:21:41Z",
     "user": {
       "id": 1,
       "first_name": "An",
@@ -3882,8 +4235,8 @@ Both take the same request:
   "data": {
     "id": 1,
     "content": "See lecture 3",
-    "created_at": "23/12/2026 22:21:41",
-    "updated_at": "23/12/2026 22:21:41",
+    "created_at": "2026-12-23T15:21:41Z",
+    "updated_at": "2026-12-23T15:21:41Z",
     "user": {
       "id": 1,
       "first_name": "An",
@@ -3932,8 +4285,8 @@ These paths have no `/api/v1` prefix.
 {
   "id": 1,
   "content": "See the next lecture",
-  "created_at": "23/12/2026 22:21:41",
-  "updated_at": "23/12/2026 22:21:41",
+  "created_at": "2026-12-23T15:21:41Z",
+  "updated_at": "2026-12-23T15:21:41Z",
   "user": {
     "id": 1,
     "first_name": "An",
@@ -3964,7 +4317,9 @@ When the login session ends, for example after a logout, the server closes the c
 
 **Access** for every endpoint in this section: Admin (whole platform), Instructor (own courses)
 
-A **sale** is a course in a `SUCCESS` order that the student did not have yet. A course that was paid for twice is refunded, so it is not a second sale. Revenue is what students paid for the sales, after promotions and coupons. It belongs to the time the order succeeded, in Vietnam time.
+A **sale** is a course in a `SUCCESS` order that the student did not have yet. A course that was paid for twice is refunded, so it is not a second sale. Revenue is what students paid for the sales, after promotions and coupons. It belongs to the time the order succeeded.
+
+Months, days, `from` and `to` are in the **time zone of the account**. There is no `timezone` parameter here. Names are in the `language` of the account. See [User](#user).
 
 ### GET `/api/v1/statistic/dashboard`
 
@@ -3995,12 +4350,13 @@ Revenue over time. **Query:** `year` (required, 1 to 9999), `month` (optional, 1
 {
   "status": "200",
   "message": "success",
-  "data": [{"name": "Th 1", "total": 396000}, {"name": "Th 2", "total": 270000}]
+  "data": [{"name": "Month 1", "total": 396000}, {"name": "Month 2", "total": 270000}]
 }
 ```
 
-- Without `month`: 12 items, `Th 1` to `Th 12`.
-- With `month`: one item per day of that month, from `Day 1`.
+- Without `month`: 12 items, from `Month 1`, or `Th 1` in Vietnamese.
+- With `month`: one item per day of that month, from `Day 1`, or `Ngày 1` in Vietnamese.
+- The items are in order, so you can also use their position instead of `name`.
 - Periods without revenue are included with `0`.
 - `total` is in VND.
 
@@ -4008,7 +4364,7 @@ Revenue over time. **Query:** `year` (required, 1 to 9999), `month` (optional, 1
 
 ### GET `/api/v1/statistic/course`
 
-Sales and revenue per course. **Query:** `from` and `to` (both required and both included, `yyyy-MM-dd HH:mm:ss`, URL-encoded)
+Sales and revenue per course. **Query:** `from` and `to` (both required and both included, local times `yyyy-MM-ddTHH:mm:ss`)
 
 **Response:** list of the courses with at least one sale, highest revenue first
 
@@ -4026,13 +4382,13 @@ Sales and revenue per course. **Query:** `from` and `to` (both required and both
 
 ### GET `/api/v1/statistic/time/export`
 
-The same query parameters, numbers and errors as `/statistic/time`.
+The same query parameters, numbers and errors as `/statistic/time`, and also `export_failed`.
 
 **Response:** the file `statistics.xlsx` as binary, not the envelope
 
 ### GET `/api/v1/statistic/course/export`
 
-The same query parameters, numbers and errors as `/statistic/course`.
+The same query parameters, numbers and errors as `/statistic/course`, and also `export_failed`.
 
 **Response:** the file `statistics.xlsx` as binary, not the envelope
 
@@ -4223,14 +4579,14 @@ Errors specific to an endpoint are listed there. These can come from any endpoin
 | Code (`data`) | `status` | Meaning | Suggested handling |
 |---|---|---|---|
 | `unauthenticated` | 401 | No token | Go to login |
-| `invalid_token` | 401 | Token expired or invalid, the account's email changed, or the account was deactivated | Delete the token, go to login |
+| `invalid_token` | 401 | Token expired or invalid, or its [session](#sessions) ended: logout, password or email change, deactivation, or ended from another device | Delete the token, go to login |
 | `unauthorized` | 403 | Role not allowed | Show "no permission" |
 | `too_many_requests` | 429 | Rate limit reached | Show `message` |
-| `bad_request` | 400 | Validation failed, or the body is not valid JSON | Show a form error |
+| `bad_request` | 400 | Validation failed, a value has the wrong type, or the body is not valid JSON | Show a form error |
 | `invalid_enum_value` | 400 | Value not in the enum | Fix the request |
-| `internal_error` | 400 | Unhandled case: bad path or query value, unknown URL, wrong method, or a server fault | Show a generic error |
+| `internal_error` | 400 | Unhandled case: missing query parameter, unknown URL, wrong method, or a server fault | Show a generic error |
 
-A few `message` values contain a raw `%s`, for example `Student %s not found`. Prefer your own text for each code.
+`status` is always in the body, and HTTP itself returns 200. `account_locked` also has `status` `"429"`, and `course_not_enrolled` has `"403"`.
 
 ---
 
@@ -4240,11 +4596,8 @@ Current server behaviour that affects the UI.
 
 | Area | Behaviour | Workaround |
 |---|---|---|
-| New course without `level` | Every course list that includes it returns `internal_error`: search, category, best sellers, profile | Set `level` with an update right after creating a course |
-| `GET /courses/{slug}/learn` | Does not return saved progress | `percent_finished` in `GET /learning-course/student` is the only progress available |
-| `PUT /admin/sections/{id}` | Returns `bad_request` when the course id is above 127 | None |
-| `PUT /admin/questions/{id}` | Returns `bad_request` when the quiz id is above 127 | None |
-| Login with an unverified or deactivated account | Returns `internal_error`, not a specific code | Offer "resend code" when login fails with `internal_error` |
+| `PUT /students/profile` | An invalid `gender` or date returns `internal_error` | Check them in the form |
+| Lists of coupons, promotions, orders and `/admin/payments` | An invalid `pageNum` or `pageSize` returns `internal_error` | Send `pageNum` from 0 and `pageSize` from 1 |
 
 ---
 
@@ -4270,7 +4623,7 @@ Current server behaviour that affects the UI.
     "excerpt": "Only for unchecked exceptions by default."
   },
   "read": false,
-  "created_at": "2027-01-15T10:30:00"
+  "created_at": "2027-01-15T10:30:00Z"
 }
 ```
 
@@ -4326,3 +4679,519 @@ New notifications arrive on `/user/queue/notifications` as a Notification object
 With `realtime` off, the notification is neither pushed nor shown in the list.
 
 **Errors:** `bad_request` when a type or a switch is missing or null
+
+---
+
+## 23. Account security: MFA and sessions
+
+**Access** for every endpoint in this section: every logged-in account, for itself only.
+
+### MFA
+
+MFA is optional for every account. It uses an authenticator app such as Google Authenticator, with a new 6-digit code every 30 seconds.
+
+**To turn it on:**
+
+1. Call `POST /mfa/totp/setup` with the current password.
+2. Show `otpauth_uri` as a QR code, and `secret` as text for typing it in. The website draws the QR code itself.
+3. Call `POST /mfa/totp/confirm` with a code from the app, within 15 minutes. MFA is off until then.
+
+From then on, every login needs a code, also with Google and GitHub: see [`POST /auth/mfa/verify`](#post-apiv1authmfaverify). Each code works only once, so the code of step 3 cannot be used to log in.
+
+People who lost their phone ask an admin, who can [remove their MFA](#delete-apiv1adminstudentsidmfa).
+
+### GET `/api/v1/mfa/totp`
+
+**Response:** whether MFA is on
+
+```json
+{ "status": "200", "message": "success", "data": { "enabled": false } }
+```
+
+### POST `/api/v1/mfa/totp/setup`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `current_password` | string | Yes | Not blank |
+
+```json
+{ "current_password": "secret123" }
+```
+
+**Response:** the secret. It is returned only here. Calling it again before confirming replaces the secret.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+    "otpauth_uri": "otpauth://totp/Elearning:an%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Elearning"
+  }
+}
+```
+
+**Errors:** `bad_request`, `current_password_incorrect`, `mfa_already_enabled`, `too_many_requests`
+
+### POST `/api/v1/mfa/totp/confirm`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `code` | string | Yes | 6 digits |
+
+```json
+{ "code": "492039" }
+```
+
+**Response:** No content. MFA is on, all other devices are logged out, and the account gets an email.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `bad_request`, `invalid_code`, `mfa_not_enabled` (no setup, or it is older than 15 minutes: start again), `mfa_already_enabled`, `too_many_requests`
+
+### POST `/api/v1/mfa/totp/disable`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `current_password` | string | Yes | Not blank |
+| `code` | string | Yes | 6 digits |
+
+```json
+{ "current_password": "secret123", "code": "492039" }
+```
+
+**Response:** No content. Sessions stay.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `bad_request`, `current_password_incorrect`, `invalid_code`, `mfa_not_enabled`, `too_many_requests`
+
+### Sessions
+
+Every login creates a session that lasts 15 days. When a session ends, its token stops working and returns `invalid_token`.
+
+| Action | Sessions that end |
+|---|---|
+| Logout | This one |
+| Staff change their own password, or anyone turns MFA on | All others |
+| Student changes their password or email | All. The response has a new token |
+| Password reset by email, staff email change, deactivation, MFA removed by an admin, new password or email set by an admin | All |
+
+### GET `/api/v1/sessions`
+
+**Response:** list of the devices that are logged in, last used first
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "id": "6f1d7a52-1c0b-4c57-9f0e-2a4a8f6f3b10",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ...",
+      "ip_address": "203.0.113.7",
+      "created_at": "2026-12-20T08:00:00Z",
+      "last_seen_at": "2026-12-23T15:20:50Z",
+      "expires_at": "2027-01-04T08:00:00Z",
+      "current": true
+    }
+  ]
+}
+```
+
+- `current` is `true` for the session of this request.
+- `user_agent` can be `null`.
+- `last_seen_at` is updated at most every 5 minutes.
+
+### DELETE `/api/v1/sessions/{id}`
+
+Logs out one device. With the id of the current session it is the same as a logout.
+
+**Response:** No content
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `session_not_found` (unknown, already ended, or of another account)
+
+### DELETE `/api/v1/sessions`
+
+Logs out all other devices. The current session stays.
+
+**Response:** No content, also when there are no others
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+---
+
+## 24. Certificates
+
+A student gets a certificate for a course after finishing every lecture and every quiz. `certificate_status` in [`GET /learning-course/student`](#get-apiv1learning-coursestudent) says when it is ready.
+
+**Certificate** (object inside `data`)
+
+```json
+{
+  "code": "7KQ2M9XWPA4TRB6E",
+  "student_name": "An Tran",
+  "course_title": "Spring Boot",
+  "instructor_name": "In Structor",
+  "issued_at": "2026-12-23T15:20:50Z",
+  "revoked": false
+}
+```
+
+- The names and the title are those from the day it was issued.
+- `code` has 16 capital letters and digits. Put a link to your verify page with this code on the certificate.
+- The server sends only this data. The website draws the certificate.
+
+### POST `/api/v1/certificates`
+
+**Access:** Student
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `course_id` | integer | Yes | Course that the student is enrolled in |
+
+```json
+{ "course_id": 1 }
+```
+
+**Response:** Certificate. Calling it again returns the same one.
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "code": "7KQ2M9XWPA4TRB6E",
+    "student_name": "An Tran",
+    "course_title": "Spring Boot",
+    "instructor_name": "In Structor",
+    "issued_at": "2026-12-23T15:20:50Z",
+    "revoked": false
+  }
+}
+```
+
+**Errors:** `bad_request`, `course_not_enrolled`, `certificate_revoked`, `certificate_not_available` (the course has no quiz to grade), `certificate_not_ready` (the `message` has the number of unfinished items), `student_name_required` (send the student to their profile first)
+
+### GET `/api/v1/certificates`
+
+**Access:** Student
+
+**Response:** list of the student's own Certificates, newest first, also revoked ones
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": [
+    {
+      "code": "7KQ2M9XWPA4TRB6E",
+      "student_name": "An Tran",
+      "course_title": "Spring Boot",
+      "instructor_name": "In Structor",
+      "issued_at": "2026-12-23T15:20:50Z",
+      "revoked": false
+    }
+  ]
+}
+```
+
+### GET `/api/v1/certificates/{code}`
+
+Lets anyone check a certificate. **Access:** Public
+
+**Response:** Certificate, as above. Show clearly when `revoked` is `true`.
+
+**Errors:** `certificate_not_found`
+
+### PUT `/api/v1/admin/certificates/{code}/revoke`
+
+Takes a certificate back. This cannot be undone. **Access:** Admin
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `reason` | string | Yes | Not blank, max 255. Never shown to anyone else |
+
+```json
+{ "reason": "Issued by mistake" }
+```
+
+**Response:** No content. Repeating the call is safe.
+
+```json
+{ "status": "204", "message": "success", "data": null }
+```
+
+**Errors:** `bad_request`, `certificate_not_found`
+
+---
+
+## 25. Payouts
+
+Instructors earn a [share](#26-admin-settings) of every sale of their courses. Courses owned by an admin earn nothing. An admin pays them by bank transfer outside the system, and then marks the month as paid here. All amounts are in VND.
+
+A month is one in the time zone of the instructor. Endpoints under `/payouts` are for **Instructor** only, and those under `/admin/payouts` for **Admin**.
+
+### GET `/api/v1/payouts/account`
+
+**Response:** the bank account, or `data: null` when none is saved
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": { "bank_name": "Vietcombank", "account_number": "0123456789", "account_name": "IN STRUCTOR" }
+}
+```
+
+### PUT `/api/v1/payouts/account`
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `bank_name` | string | Yes | Not blank, max 100 |
+| `account_number` | string | Yes | 6 to 30 letters or digits, without spaces |
+| `account_name` | string | Yes | Not blank, max 100 |
+| `current_password` | string | Yes | Not blank |
+
+```json
+{
+  "bank_name": "Vietcombank",
+  "account_number": "0123456789",
+  "account_name": "IN STRUCTOR",
+  "current_password": "secret123"
+}
+```
+
+**Response:** the saved account, as in `GET /payouts/account`
+
+**Errors:** `bad_request`, `current_password_incorrect`, `too_many_requests`
+
+### GET `/api/v1/payouts/balance`
+
+**Response:** what the instructor has not been paid yet
+
+```json
+{ "status": "200", "message": "success", "data": { "unpaid_amount": 250000, "payable_amount": 100000 } }
+```
+
+`payable_amount` is the part of `unpaid_amount` from finished months. The rest is from the current month.
+
+### GET `/api/v1/payouts/earnings`
+
+**Query:** `pageNum`, `pageSize` (at most `50`)
+
+**Response:** Page of earnings, newest first
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 10,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "course_title": "Spring Boot",
+        "final_price": 200000,
+        "instructor_percent": 50,
+        "amount": 100000,
+        "earned_at": "2026-11-23T15:20:50Z",
+        "paid": false
+      }
+    ]
+  }
+}
+```
+
+`final_price` is what the student paid, and `amount` the share of the instructor, rounded down.
+
+### GET `/api/v1/payouts`
+
+**Query:** `pageNum`, `pageSize` (at most `50`)
+
+**Response:** Page of the payouts to this instructor, newest first
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 10,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "month": "2026-11",
+        "amount": 100000,
+        "reference": "FT26335123456",
+        "paid_at": "2026-12-02T03:00:00Z",
+        "account_number": "0123456789"
+      }
+    ]
+  }
+}
+```
+
+### GET `/api/v1/admin/payouts/due`
+
+Who has to be paid for a month.
+
+| Query | Type | Required | Notes |
+|---|---|---|---|
+| `month` | string | Yes | `yyyy-MM`. A month that is over everywhere, so from 12:00 UTC on the 1st of the next month |
+| `pageNum`, `pageSize` | integer | No | `pageSize` at most `50` |
+
+**Response:** Page of instructors
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "page_number": 0,
+    "page_size": 10,
+    "total_pages": 1,
+    "total_elements": 1,
+    "content": [
+      {
+        "instructor_id": 2,
+        "full_name": "In Structor",
+        "email": "instructor@example.com",
+        "amount": 100000,
+        "earning_count": 1,
+        "account": { "bank_name": "Vietcombank", "account_number": "0123456789", "account_name": "IN STRUCTOR" }
+      }
+    ]
+  }
+}
+```
+
+- `amount` includes unpaid earnings from earlier months.
+- `account` is `null` when the instructor saved none. They cannot be marked as paid yet.
+
+**Errors:** `bad_request` (a missing or invalid `month`, or one that is not over)
+
+### POST `/api/v1/admin/payouts`
+
+Marks the money as paid. Call it after the bank transfer. It cannot be undone.
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| `instructor_id` | integer | Yes | |
+| `month` | string | Yes | `yyyy-MM`, as in the list |
+| `amount` | integer | Yes | The `amount` from the list |
+| `reference` | string | Yes | Reference of the bank transfer. Not blank, max 100 |
+
+```json
+{ "instructor_id": 2, "month": "2026-11", "amount": 100000, "reference": "FT26335123456" }
+```
+
+**Response:** the payout
+
+```json
+{
+  "status": "200",
+  "message": "success",
+  "data": {
+    "id": 1,
+    "instructor_id": 2,
+    "full_name": "In Structor",
+    "email": "instructor@example.com",
+    "month": "2026-11",
+    "amount": 100000,
+    "reference": "FT26335123456",
+    "paid_at": "2026-12-02T03:00:00Z",
+    "paid_by": 1,
+    "account": { "bank_name": "Vietcombank", "account_number": "0123456789", "account_name": "IN STRUCTOR" }
+  }
+}
+```
+
+`paid_by` is the id of the admin.
+
+**Errors:** `bad_request`, `user_not_found`, `payout_nothing_to_pay` (also when it was already marked), `payout_account_missing`, `payout_amount_changed` (load the list again)
+
+### GET `/api/v1/admin/payouts`
+
+**Query:** `pageNum`, `pageSize` (at most `50`)
+
+**Response:** Page of all payouts, newest first. Each one has the fields of the response above. `account` is the one the money went to.
+
+---
+
+## 26. Admin settings
+
+**Access** for every endpoint in this section: Admin
+
+Each group has a `GET` and a `PUT`. Both return the saved values in `data`. A `PUT` needs **every** field, and applies from the next request. Invalid or missing values return `bad_request`.
+
+[Notifications](#get-put-apiv1adminsettingsnotifications) are a fourth group.
+
+### GET, PUT `/api/v1/admin/settings/password-policy`
+
+Requirements for new passwords. Existing passwords keep working.
+
+| Field | Type | Default | Limits |
+|---|---|---|---|
+| `enabled` | boolean | `true` | When `false`, only the limits of 8 characters and 72 bytes apply |
+| `min_length` | integer | `8` | 8 to `max_length` |
+| `max_length` | integer | `64` | `min_length` to 72 |
+| `require_uppercase`, `require_lowercase`, `require_number`, `require_special` | boolean | `false` | |
+
+```json
+{
+  "enabled": true,
+  "min_length": 8,
+  "max_length": 64,
+  "require_uppercase": false,
+  "require_lowercase": false,
+  "require_number": false,
+  "require_special": false
+}
+```
+
+Forms for a new password use the public [`GET /auth/password-policy`](#get-apiv1authpassword-policy) instead.
+
+### GET, PUT `/api/v1/admin/settings/account-lockout`
+
+When failed logins lock an email.
+
+| Field | Type | Default | Limits |
+|---|---|---|---|
+| `enabled` | boolean | `true` | When `false`, a login is limited to 10 per email per 15 minutes, with `too_many_requests` |
+| `threshold` | integer | `10` | Failures until the lock, 5 to 20 |
+| `lockout_minutes` | integer | `15` | How long it is locked, 1 to 1440 |
+| `reset_after_minutes` | integer | `15` | Minutes without a failure until the count starts again, 1 to `lockout_minutes` |
+
+```json
+{ "enabled": true, "threshold": 10, "lockout_minutes": 15, "reset_after_minutes": 15 }
+```
+
+A lock only stops logins with a password. It ends after a password reset by email, or when an admin [removes it](#delete-apiv1adminstudentsidlogin-lock).
+
+### GET, PUT `/api/v1/admin/settings/revenue-share`
+
+The share of a sale that the instructor gets.
+
+| Field | Type | Default | Limits |
+|---|---|---|---|
+| `instructor_percent` | integer | `50` | Whole number, 0 to 100 |
+
+```json
+{ "instructor_percent": 50 }
+```
+
+A change applies only to orders that succeed after it.
