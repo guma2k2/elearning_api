@@ -21,6 +21,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** Every place that sets a password applies the same requirements (spec 008). */
@@ -85,6 +87,19 @@ class PasswordPolicyTest extends LoginSecurityTest {
         expectRefused(
                 set(place, "matkhau"),
                 "Password must have at least 10 characters, contain an uppercase letter and contain a number");
+    }
+
+    @Test
+    void theMessageIsInTheLanguageOfTheRequest() throws Exception {
+        savePolicy(new PasswordPolicy(true, 8, 64, false, false, true, false));
+
+        ResultActions result = mockMvc.perform(post("/api/v1/auth/register")
+                .header(HttpHeaders.ACCEPT_LANGUAGE, "vi-VN,vi;q=0.9,en;q=0.8")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email": "a@example.com", "first_name": "New", "last_name": "Name", "password": "matkhau"}"""));
+
+        expectRefused(result, "Mật khẩu phải có ít nhất 8 ký tự và chứa một chữ số");
     }
 
     @ParameterizedTest

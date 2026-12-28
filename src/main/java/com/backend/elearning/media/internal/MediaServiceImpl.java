@@ -15,6 +15,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -23,6 +24,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.multipart.MultipartFile;
 
+@Slf4j
 @Service
 public class MediaServiceImpl implements MediaService {
 
@@ -75,7 +77,8 @@ public class MediaServiceImpl implements MediaService {
         try {
             return restClient.get().uri(uri).retrieve().body(byte[].class);
         } catch (RestClientException e) {
-            throw new ApplicationException(ErrorCode.MEDIA_UPLOAD_FAILED, e.getMessage());
+            log.error("Could not download a file", e);
+            throw new ApplicationException(ErrorCode.MEDIA_UPLOAD_FAILED);
         }
     }
 

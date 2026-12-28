@@ -1,5 +1,6 @@
 package com.backend.elearning.common.language;
 
+import com.backend.elearning.common.exception.ErrorCode;
 import java.util.Arrays;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
@@ -12,10 +13,17 @@ import org.springframework.context.MessageSource;
 @RequiredArgsConstructor
 public class Translator {
 
+    private static final String ERROR_PREFIX = "error.";
+
     private final MessageSource messageSource;
 
     public String translate(Locale language, String key, Object... args) {
         return fill(language, messageSource.getMessage(key, null, language), args);
+    }
+
+    public String translate(Locale language, ErrorCode errorCode, Object... args) {
+        String key = ERROR_PREFIX + errorCode.getCode();
+        return fill(language, messageSource.getMessage(key, null, errorCode.getMessage(), language), args);
     }
 
     /** For a text whose English version is in the code. */

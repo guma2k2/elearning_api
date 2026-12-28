@@ -200,6 +200,6 @@ public class S3MediaStorage implements MediaStorage {
     // AWS messages can name the bucket and account, so they are logged instead of returned.
     private ApplicationException storageFailure(Exception e) {
         log.error("S3 request failed", e);
-        return new ApplicationException(ErrorCode.MEDIA_UPLOAD_FAILED, "storage is unavailable");
+        return new ApplicationException(ErrorCode.MEDIA_UPLOAD_FAILED);
     }
 }

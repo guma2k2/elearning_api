@@ -1,7 +1,9 @@
 package com.backend.elearning;
 
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.setting.SettingGroup;
@@ -15,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -99,6 +102,17 @@ class StudentAccountLimitTest extends CourseApiTest {
 
         expectLimit(CODE_ATTEMPTS, ErrorCode.INVALID_CODE, () -> sendAsStudent(put("/api/v1/students/email"), """
                 {"current_email_code": "000000", "new_email_code": "111111"}"""));
+    }
+
+    @Test
+    void theLimitIsExplainedInTheLanguageOfTheRequest() throws Exception {
+        String body = """
+                {"current_email_code": "000000", "new_email_code": "111111"}""";
+        expectLimit(CODE_ATTEMPTS, ErrorCode.INVALID_CODE, () -> sendAsStudent(put("/api/v1/students/email"), body));
+
+        sendAsStudent(put("/api/v1/students/email").header(HttpHeaders.ACCEPT_LANGUAGE, "vi"), body)
+                .andExpect(jsonPath("$.message")
+                        .value(matchesPattern("Quá nhiều yêu cầu\\. Vui lòng thử lại sau \\d+ giây")));
     }
 
     /** Expects exactly this many answers before the limit is reached. */

@@ -29,6 +29,7 @@ import java.util.stream.IntStream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Font;
@@ -40,6 +41,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -171,7 +173,8 @@ public class StatisticService {
             workbook.close();
 
         } catch (IOException e) {
-            throw new ApplicationException(ErrorCode.EXPORT_FAILED, e.getMessage());
+            log.error("Could not write an Excel file", e);
+            throw new ApplicationException(ErrorCode.EXPORT_FAILED);
         }
         return outputStream.toByteArray();
     }
@@ -226,7 +229,8 @@ public class StatisticService {
             workbook.close();
 
         } catch (IOException e) {
-            throw new ApplicationException(ErrorCode.EXPORT_FAILED, e.getMessage());
+            log.error("Could not write an Excel file", e);
+            throw new ApplicationException(ErrorCode.EXPORT_FAILED);
         }
         return outputStream.toByteArray();
     }

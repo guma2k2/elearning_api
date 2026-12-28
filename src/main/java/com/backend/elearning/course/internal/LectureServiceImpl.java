@@ -2,6 +2,7 @@ package com.backend.elearning.course.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.language.Phrase;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.Lecture;
@@ -26,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LectureServiceImpl implements LectureService {
 
     /** Named in the error when a course has no lecture with a video. */
-    static final String LECTURE_VIDEO = "lecture video";
+    static final Phrase LECTURE_VIDEO = Phrase.of("phrase.course.lecture_video", "lecture video");
 
     private final LectureRepository lectureRepository;
 

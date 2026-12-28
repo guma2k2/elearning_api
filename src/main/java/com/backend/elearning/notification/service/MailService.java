@@ -10,6 +10,7 @@ import java.util.Map;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -35,7 +37,8 @@ public class MailService {
             helper.setText(html, true);
             mailSender.send(message);
         } catch (MessagingException | MailException ex) {
-            throw new ApplicationException(ErrorCode.MAIL_SEND_FAILED, ex.getMessage());
+            log.error("Could not send an email", ex);
+            throw new ApplicationException(ErrorCode.MAIL_SEND_FAILED);
         }
     }
 }

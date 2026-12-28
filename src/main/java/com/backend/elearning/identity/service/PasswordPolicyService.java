@@ -2,6 +2,7 @@ package com.backend.elearning.identity.service;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.language.Phrase;
 import com.backend.elearning.identity.internal.PasswordGenerator;
 import com.backend.elearning.identity.model.PasswordRequirements;
 import java.util.List;
@@ -24,20 +25,13 @@ public class PasswordPolicyService {
     }
 
     public void requireAcceptable(String newPassword) {
-        List<String> unmet = getRequirements().findUnmet(newPassword);
+        List<Phrase> unmet = getRequirements().findUnmet(newPassword);
         if (!unmet.isEmpty()) {
-            throw new ApplicationException(ErrorCode.PASSWORD_POLICY_VIOLATED, joinToSentence(unmet));
+            throw new ApplicationException(ErrorCode.PASSWORD_POLICY_VIOLATED, Phrase.sentenceOf(unmet));
         }
     }
 
     public String generate() {
         return passwordGenerator.generate(getRequirements());
-    }
-
-    private static String joinToSentence(List<String> parts) {
-        if (parts.size() == 1) {
-            return parts.getFirst();
-        }
-        return String.join(", ", parts.subList(0, parts.size() - 1)) + " and " + parts.getLast();
     }
 }
