@@ -14,10 +14,8 @@ import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.CategoryGetVM;
 import com.backend.elearning.course.model.CategoryPostVM;
 import com.backend.elearning.course.model.CategoryVM;
-import com.backend.elearning.course.model.Course;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -105,7 +103,7 @@ public class CategoryServiceTest {
         category.setUpdatedAt(Instant.now());
 
         when(categoryRepository.countExistByName(categoryPostVM.name(), null)).thenReturn(0L);
-        when(categoryRepository.findById(parentId)).thenReturn(Optional.of(parentCategory));
+        when(categoryRepository.findByIdForShare(parentId)).thenReturn(Optional.of(parentCategory));
         when(categoryRepository.saveAndFlush(any(Category.class))).thenReturn(category);
 
         // When
@@ -118,7 +116,7 @@ public class CategoryServiceTest {
         assertEquals(parentCategory.getId(), result.parentId());
 
         verify(categoryRepository, times(1)).countExistByName(categoryPostVM.name(), null);
-        verify(categoryRepository, times(1)).findById(parentId);
+        verify(categoryRepository, times(1)).findByIdForShare(parentId);
         verify(categoryRepository, times(1)).saveAndFlush(any(Category.class));
     }
 
@@ -130,13 +128,13 @@ public class CategoryServiceTest {
                 new CategoryPostVM(null, "CategoryName", "Category Description", true, parentId);
 
         when(categoryRepository.countExistByName(categoryPostVM.name(), null)).thenReturn(0L);
-        when(categoryRepository.findById(parentId)).thenReturn(Optional.empty());
+        when(categoryRepository.findByIdForShare(parentId)).thenReturn(Optional.empty());
 
         // When and then
         assertThrows(ApplicationException.class, () -> categoryService.create(categoryPostVM));
 
         verify(categoryRepository, times(1)).countExistByName(categoryPostVM.name(), null);
-        verify(categoryRepository, times(1)).findById(parentId);
+        verify(categoryRepository, times(1)).findByIdForShare(parentId);
         verify(categoryRepository, never()).saveAndFlush(any(Category.class));
     }
 
@@ -173,6 +171,7 @@ public class CategoryServiceTest {
         CategoryPostVM categoryPutVM =
                 new CategoryPostVM(categoryId, "ExistingName", "Updated Description", true, null);
 
+        when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(new Category("OldName")));
         when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId))
                 .thenReturn(1L);
 
@@ -180,7 +179,6 @@ public class CategoryServiceTest {
         assertThrows(ApplicationException.class, () -> categoryService.update(categoryPutVM, categoryId));
 
         verify(categoryRepository, times(1)).countExistByName(categoryPutVM.name(), categoryId);
-        verify(categoryRepository, never()).findByIdWithParent(anyInt());
         verify(categoryRepository, never()).saveAndFlush(any(Category.class));
     }
 
@@ -212,13 +210,13 @@ public class CategoryServiceTest {
         when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId))
                 .thenReturn(0L);
         when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(existingCategory));
-        when(categoryRepository.findById(parentId)).thenReturn(Optional.empty());
+        when(categoryRepository.findByIdForShare(parentId)).thenReturn(Optional.empty());
 
         // when & then
         assertThrows(ApplicationException.class, () -> categoryService.update(categoryPutVM, categoryId));
 
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
-        verify(categoryRepository, times(1)).findById(parentId);
+        verify(categoryRepository, times(1)).findByIdForShare(parentId);
         verify(categoryRepository, never()).saveAndFlush(any(Category.class));
     }
 
@@ -237,14 +235,14 @@ public class CategoryServiceTest {
         when(categoryRepository.countExistByName(categoryPutVM.name(), categoryId))
                 .thenReturn(0L);
         when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(existingCategory));
-        when(categoryRepository.findById(parentId)).thenReturn(Optional.of(parentCategory));
+        when(categoryRepository.findByIdForShare(parentId)).thenReturn(Optional.of(parentCategory));
 
         // when
         categoryService.update(categoryPutVM, categoryId);
 
         // then
         verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
-        verify(categoryRepository, times(1)).findById(parentId);
+        verify(categoryRepository, times(1)).findByIdForShare(parentId);
         verify(categoryRepository, times(1)).saveAndFlush(existingCategory);
 
         assertEquals(categoryPutVM.name(), existingCategory.getName());
@@ -259,17 +257,16 @@ public class CategoryServiceTest {
         Integer categoryId = 1;
         Category category = new Category();
         category.setId(categoryId);
-        category.setChildrenList(Collections.emptyList());
 
-        when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(category));
-        when(courseRepository.findByCategoryId(categoryId)).thenReturn(Collections.emptyList());
+        when(categoryRepository.findByIdForUpdate(categoryId)).thenReturn(Optional.of(category));
+        when(courseRepository.existsByCategoryId(categoryId)).thenReturn(false);
 
         // when
         categoryService.delete(categoryId);
 
         // then
-        verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
-        verify(courseRepository, times(1)).findByCategoryId(categoryId);
+        verify(categoryRepository, times(1)).findByIdForUpdate(categoryId);
+        verify(courseRepository, times(1)).existsByCategoryId(categoryId);
         verify(categoryRepository, times(1)).delete(category);
     }
 
@@ -278,13 +275,13 @@ public class CategoryServiceTest {
         // given
         Integer categoryId = 1;
 
-        when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.empty());
+        when(categoryRepository.findByIdForUpdate(categoryId)).thenReturn(Optional.empty());
 
         // when & then
         assertThrows(ApplicationException.class, () -> categoryService.delete(categoryId));
 
-        verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
-        verify(courseRepository, never()).findByCategoryId(anyInt());
+        verify(categoryRepository, times(1)).findByIdForUpdate(categoryId);
+        verify(courseRepository, never()).existsByCategoryId(anyInt());
         verify(categoryRepository, never()).delete(any(Category.class));
     }
 
@@ -294,15 +291,15 @@ public class CategoryServiceTest {
         Integer categoryId = 1;
         Category category = new Category();
         category.setId(categoryId);
-        category.setChildrenList(List.of(new Category())); // Simulating a child category
 
-        when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByIdForUpdate(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.existsByParentId(categoryId)).thenReturn(true);
 
         // when & then
         assertThrows(ApplicationException.class, () -> categoryService.delete(categoryId));
 
-        verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
-        verify(courseRepository, never()).findByCategoryId(anyInt());
+        verify(categoryRepository, times(1)).findByIdForUpdate(categoryId);
+        verify(courseRepository, never()).existsByCategoryId(anyInt());
         verify(categoryRepository, never()).delete(any(Category.class));
     }
 
@@ -312,16 +309,15 @@ public class CategoryServiceTest {
         Integer categoryId = 1;
         Category category = new Category();
         category.setId(categoryId);
-        category.setChildrenList(Collections.emptyList());
 
-        when(categoryRepository.findByIdWithParent(categoryId)).thenReturn(Optional.of(category));
-        when(courseRepository.findByCategoryId(categoryId)).thenReturn(List.of(new Course())); // Simulating a course
+        when(categoryRepository.findByIdForUpdate(categoryId)).thenReturn(Optional.of(category));
+        when(courseRepository.existsByCategoryId(categoryId)).thenReturn(true);
 
         // when & then
         assertThrows(ApplicationException.class, () -> categoryService.delete(categoryId));
 
-        verify(categoryRepository, times(1)).findByIdWithParent(categoryId);
-        verify(courseRepository, times(1)).findByCategoryId(categoryId);
+        verify(categoryRepository, times(1)).findByIdForUpdate(categoryId);
+        verify(courseRepository, times(1)).existsByCategoryId(categoryId);
         verify(categoryRepository, never()).delete(any(Category.class));
     }
 

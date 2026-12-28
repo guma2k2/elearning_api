@@ -45,6 +45,7 @@ public enum ErrorCode {
     PARENT_CATEGORY_NOT_FOUND("parent_category_not_found", "Parent category %s not found"),
     PARENT_CATEGORY_CANNOT_BE_ITSELF("parent_category_cannot_be_itself", "Parent category cannot be itself"),
     CATEGORY_NAME_DUPLICATED("category_name_duplicated", "Category name %s already exists"),
+    CATEGORY_TOO_DEEP("category_too_deep", "Categories can have at most 2 levels"),
     CATEGORY_HAS_CHILDREN("category_has_children", "Category has children and cannot be deleted"),
     CATEGORY_HAS_COURSES("category_has_courses", "Category has courses and cannot be deleted"),
     COURSE_NOT_FOUND("course_not_found", "Course %s not found"),

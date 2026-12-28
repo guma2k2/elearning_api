@@ -1,11 +1,13 @@
 package com.backend.elearning.course.internal;
 
 import com.backend.elearning.course.model.Category;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -16,9 +18,20 @@ public interface CategoryRepository extends JpaRepository<Category, Integer> {
     @Query(value = """
             select count(1)
             from Category c
-            where c.name = :name and (c.id != :id or :id is null)
+            where lower(c.name) = lower(:name) and (c.id != :id or :id is null)
             """)
     Long countExistByName(@Param("name") String name, @Param("id") Integer id);
+
+    boolean existsByParentId(Integer parentId);
+
+    // Waits for a deletion of the category, and makes one wait until what is saved in it is committed.
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select c from Category c where c.id = :id")
+    Optional<Category> findByIdForShare(@Param("id") Integer id);
+
+    // Native, because Hibernate locks with "for no key update", which does not wait for a new course or child category.
+    @Query(value = "select * from category where id = :id for update", nativeQuery = true)
+    Optional<Category> findByIdForUpdate(@Param("id") Integer id);
 
     @Query(value = """
             select c

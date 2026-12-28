@@ -90,15 +90,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
             """)
     List<CourseRating> findRatings(@Param("courseIds") Collection<Long> courseIds);
 
-    @Query(value = """
-            select c
-            from Course c
-            left join fetch c.sections s
-            join fetch c.category ca
-            left join fetch ca.parent
-            where ca.id = :id
-            """)
-    List<Course> findByCategoryId(@Param("id") Integer categoryId);
+    boolean existsByCategoryId(Integer categoryId);
 
     @Query(value = """
             select c
