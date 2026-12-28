@@ -13,13 +13,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Runs the script of spec 016, parts C and D, on the tables from before it. */
 class ReviewScriptTest {
 
     private static final Path SCRIPT = Path.of("docs/sql/limit_reviews_and_widen_discussions.sql");
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:15");
+    private static final TestDatabase POSTGRES = new TestDatabase();
 
     private static JdbcTemplate jdbcTemplate;
 

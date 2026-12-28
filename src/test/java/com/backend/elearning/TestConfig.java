@@ -11,6 +11,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public class TestConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return new BCryptPasswordEncoder(PasswordTestConfig.STRENGTH);
     }
 }

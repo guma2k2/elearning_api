@@ -11,13 +11,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Runs the script of spec 016, part B, on a database from before it, with only the columns that the script needs. */
 class RevenueScriptTest {
 
     private static final Path SCRIPT = Path.of("docs/sql/add_revenue_statistics.sql");
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:15");
+    private static final TestDatabase POSTGRES = new TestDatabase();
     private static final String PAID_AT = "2026-11-30 23:59:00";
     private static final String EARNED_AT = "2026-12-01 00:00:10";
 
