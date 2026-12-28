@@ -54,6 +54,7 @@ class NotificationRealtimeTest extends WebSocketApiTest {
         assertThat(secondTab.expectFrameWith("Only for you")).contains("NEW_ANSWER");
         Map<String, Object> message =
                 JsonPath.read(pushed.substring(pushed.indexOf("\n\n") + 2).replace("\0", ""), "$");
+        assertThat((String) message.get("created_at")).endsWith("Z");
         assertThat(new NotificationClient(mockMvc).list(asker)).containsExactly(message);
         staffWithSameIdAndEmail.expectNothingWith("Only for you");
         owned.expectNothingWith("Only for you");

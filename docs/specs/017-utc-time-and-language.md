@@ -348,31 +348,31 @@ The response has the updated profile, with `timezone` and `language`.
 
 ### A. UTC time
 
-- [ ] The time tests give the same results when the JVM runs in UTC and in Vietnam time.
-- [ ] No entity or response has a `LocalDateTime` any more.
-- [ ] The app works on an old database with `timestamp` columns, and on a new one created by Hibernate.
-- [ ] Every point in time in a response ends in `Z`, including realtime messages. Empty values are `null`.
-- [ ] A coupon with `start_time` `2027-02-01T00:00:00` is saved as `2027-01-31T17:00:00Z` with `timezone` `Asia/Ho_Chi_Minh` in the request, and also when only the account has it. The `timezone` of the request wins over the account's. Without both, it is saved as `2027-02-01T00:00:00Z`. The same goes for promotions.
-- [ ] `2027-02-01T00:00` gives the same result as `2027-02-01T00:00:00`, both in a body and in a URL.
-- [ ] Each wrong value in rule 7 returns `bad_request` and saves nothing, both in a body and in a URL.
-- [ ] Coupons and promotions are right in their first and last second. An order expires after exactly 15 minutes.
-- [ ] An order at `2027-01-31T23:00:00Z` is on 1 February for a caller with `Asia/Ho_Chi_Minh`, and on 31 January for a caller without a time zone. The result is the same on both column types, for admins and instructors, and in the Excel file.
-- [ ] An order at `2027-01-31T17:00:00Z` counts for February in the statistics, the balance and the payout of an instructor in Vietnam, and for January in all three for an instructor in New York. Both are right in the same list of an admin.
-- [ ] The payout of January returns `bad_request` at `2027-02-01T11:59:59Z` and works at `2027-02-01T12:00:00Z`.
-- [ ] After an instructor changes the time zone, an earning that was already paid is not paid again, and an unpaid one is in a later payout. When the total changes between the list and the payout, the response is `payout_amount_changed`.
-- [ ] `Asia/Saigon` gives the same result as `Asia/Ho_Chi_Minh`. `+07:00`, `GMT+7`, `SystemV/PST8`, `abc` and an empty string return `bad_request`, in a request and in a profile update.
+- [x] The time tests give the same results when the JVM runs in UTC and in Vietnam time.
+- [x] No entity or response has a `LocalDateTime` any more.
+- [x] The app works on an old database with `timestamp` columns, and on a new one created by Hibernate.
+- [x] Every point in time in a response ends in `Z`, including realtime messages. Empty values are `null`.
+- [x] A coupon with `start_time` `2027-02-01T00:00:00` is saved as `2027-01-31T17:00:00Z` with `timezone` `Asia/Ho_Chi_Minh` in the request, and also when only the account has it. The `timezone` of the request wins over the account's. Without both, it is saved as `2027-02-01T00:00:00Z`. The same goes for promotions.
+- [x] `2027-02-01T00:00` gives the same result as `2027-02-01T00:00:00`, both in a body and in a URL.
+- [x] Each wrong value in rule 7 returns `bad_request` and saves nothing, both in a body and in a URL.
+- [x] Coupons and promotions are right in their first and last second. An order expires after exactly 15 minutes.
+- [x] An order at `2027-01-31T23:00:00Z` is on 1 February for a caller with `Asia/Ho_Chi_Minh`, and on 31 January for a caller without a time zone. The result is the same on both column types, for admins and instructors, and in the Excel file.
+- [x] An order at `2027-01-31T17:00:00Z` counts for February in the statistics, the balance and the payout of an instructor in Vietnam, and for January in all three for an instructor in New York. Both are right in the same list of an admin.
+- [x] The payout of January returns `bad_request` at `2027-02-01T11:59:59Z` and works at `2027-02-01T12:00:00Z`.
+- [x] After an instructor changes the time zone, an earning that was already paid is not paid again, and an unpaid one is in a later payout. When the total changes between the list and the payout, the response is `payout_amount_changed`.
+- [x] `Asia/Saigon` gives the same result as `Asia/Ho_Chi_Minh`. `+07:00`, `GMT+7`, `SystemV/PST8`, `abc` and an empty string return `bad_request`, in a request and in a profile update.
 - [ ] A new and an existing account have `timezone` `null`. A student, an instructor and an admin can each change `timezone` and `language` with their profile update. Without these fields, or with null, the saved values stay. Saved coupons do not move.
-- [ ] A student without a last name can save `timezone` with only `id` and `timezone`. Missing or null names keep the saved ones.
+- [x] A student without a last name can save `timezone` with only `id` and `timezone`. Missing or null names keep the saved ones.
 - [ ] `GET /api/v1/admin/users/{id}` returns `timezone` and `language`. `GET /api/v1/users/{id}` does not.
-- [ ] A student cannot change another student, and an instructor cannot change another staff user, as today. An admin can.
-- [ ] In `America/New_York`, `2027-03-14T02:30:00` is saved as `2027-03-14T07:30:00Z`, and `2027-11-07T01:30:00` as `2027-11-07T05:30:00Z`.
-- [ ] On the days when `America/New_York` changes its clocks (23 and 25 hours), no order is lost or counted twice.
-- [ ] The order list filters correctly with both `from` and `to`, only one of them, or none. With `to` at 23:59:59, an order at 23:59:59.5 is in the list and one at 00:00:00 is not, the same as in the revenue per course. `from` after `to` returns `bad_request`.
-- [ ] `vnp_CreateDate`, `vnp_ExpireDate` and the times in VNPay queries are Vietnam time. Times from VNPay and SePay are saved as the right moment.
-- [ ] An admin can approve a course with the `content_updated_at` they just received. A course edited since then gives `course_content_changed`.
-- [ ] A course with lectures of 125 and 205 seconds returns `total_duration_course` `330` on the detail page, in the search, the cart, my courses and the best sellers. A course without videos has `0`. A course that was just created has `null`.
-- [ ] The best sellers, the course search and the courses of a category are still right while Redis holds the old text.
-- [ ] An answer from 31 December still comes before one from 2 January of the next year.
+- [x] A student cannot change another student, and an instructor cannot change another staff user, as today. An admin can.
+- [x] In `America/New_York`, `2027-03-14T02:30:00` is saved as `2027-03-14T07:30:00Z`, and `2027-11-07T01:30:00` as `2027-11-07T05:30:00Z`.
+- [x] On the days when `America/New_York` changes its clocks (23 and 25 hours), no order is lost or counted twice.
+- [x] The order list filters correctly with both `from` and `to`, only one of them, or none. With `to` at 23:59:59, an order at 23:59:59.5 is in the list and one at 00:00:00 is not, the same as in the revenue per course. `from` after `to` returns `bad_request`.
+- [x] `vnp_CreateDate`, `vnp_ExpireDate` and the times in VNPay queries are Vietnam time. Times from VNPay and SePay are saved as the right moment.
+- [x] An admin can approve a course with the `content_updated_at` they just received. A course edited since then gives `course_content_changed`.
+- [x] A course with lectures of 125 and 205 seconds returns `total_duration_course` `330` on the detail page, in the search, the cart, my courses and the best sellers. A course without videos has `0`. A course that was just created has `null`.
+- [x] The best sellers, the course search and the courses of a category are still right while Redis holds the old text.
+- [x] An answer from 31 December still comes before one from 2 January of the next year.
 
 ### B. Language
 
