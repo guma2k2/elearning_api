@@ -60,7 +60,7 @@ import org.springframework.transaction.support.TransactionOperations;
 /** Calls the real endpoints, with the real security rules, on a new course for each test. */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({PostgresTestConfig.class, MailTestConfig.class})
+@Import({PostgresTestConfig.class, MailTestConfig.class, PasswordTestConfig.class})
 @ActiveProfiles("test")
 // Every value that application.yml reads from the environment is fixed, so no real service can be reached.
 @TestPropertySource(properties = """

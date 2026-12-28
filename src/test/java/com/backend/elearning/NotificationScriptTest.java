@@ -11,13 +11,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Runs the script of spec 015 on a database from before it, with only the columns that the script needs. */
 class NotificationScriptTest {
 
     private static final Path SCRIPT = Path.of("docs/sql/add_notifications.sql");
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:15");
+    private static final TestDatabase POSTGRES = new TestDatabase();
 
     private static JdbcTemplate jdbcTemplate;
 
