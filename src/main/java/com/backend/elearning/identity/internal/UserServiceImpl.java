@@ -63,8 +63,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public PageResponse<UserListGetVM> getUsers(int pageNum, int pageSize, String keyword) {
         log.info("received pageNum: {}, pageSize: {}, keyword: {}", pageNum, pageSize, keyword);
-        Sort sort = Sort.by(sortBy);
-        sort.descending();
+        Sort sort = Sort.by(Sort.Direction.DESC, sortBy, "id");
         Pageable pageable = PageRequest.of(pageNum, pageSize, sort);
         Page<User> userPage = userRepository.findAllCustom(pageable, keyword);
         List<User> users = userPage.getContent();

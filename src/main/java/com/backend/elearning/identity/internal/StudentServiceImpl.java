@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,7 +38,7 @@ public class StudentServiceImpl implements StudentService {
 
     @Override
     public PageResponse<StudentListGetVM> getStudents(int pageNum, int pageSize, String keyword) {
-        Pageable pageable = PageRequest.of(pageNum, pageSize);
+        Pageable pageable = PageRequest.of(pageNum, pageSize, Sort.by(Sort.Direction.DESC, "id"));
         Page<Student> studentPage = keyword != null
                 ? studentRepository.findAllWithKeyword(pageable, keyword)
                 : studentRepository.findAll(pageable);

@@ -14,6 +14,7 @@ import com.backend.elearning.discussion.model.UserAnswer;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.order.model.EOrderStatus;
+import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.HashMap;
@@ -39,6 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
 class UserManagementTest extends CourseApiTest {
 
     private static final String USERS = "/api/v1/admin/users";
+    private static final String STUDENTS = "/api/v1/admin/students";
     private static final JsonMapper JSON = new JsonMapper();
 
     @Autowired
@@ -58,6 +60,9 @@ class UserManagementTest extends CourseApiTest {
                 .active(true)
                 .role(ERole.ROLE_ADMIN)
                 .build()));
+        // The API saves no user without these, but the tests do, and the list needs them.
+        jdbcTemplate.update("""
+                update "user" set gender = coalesce(gender, 'FEMALE'), date_of_birth = coalesce(date_of_birth, now())""");
     }
 
     @ParameterizedTest
@@ -278,7 +283,7 @@ class UserManagementTest extends CourseApiTest {
         jdbcTemplate.update("update \"user\" set id = ? where email = ?", id, admin);
         jdbcTemplate.update("update student set id = ? where email = ?", id, otherStudent);
 
-        asAdmin(put("/api/v1/admin/students/{id}/status/false", id))
+        asAdmin(put(STUDENTS + "/{id}/status/false", id))
                 .andExpect(jsonPath("$.status").value("204"));
 
         assertThat(jdbcTemplate.queryForObject("select active from student where id = ?", Boolean.class, id))
@@ -305,10 +310,59 @@ class UserManagementTest extends CourseApiTest {
         }
         for (boolean active : List.of(true, false)) {
             expectError(
-                    asAdmin(put("/api/v1/admin/students/{id}/status/{status}", UNKNOWN_ID, active)),
+                    asAdmin(put(STUDENTS + "/{id}/status/{status}", UNKNOWN_ID, active)),
                     "400",
                     ErrorCode.STUDENT_NOT_FOUND);
         }
+    }
+
+    @Test
+    void theUserUpdatedLastIsOnTop() throws Exception {
+        update(owner, profile());
+        assertThat(emails(USERS)).startsWith(owner);
+        update(otherInstructor, profile());
+        assertThat(emails(USERS)).startsWith(otherInstructor, owner);
+
+        // A new status is no update.
+        asAdmin(put(USERS + "/{id}/status/false", findStaff(owner).getId()));
+        assertThat(emails(USERS)).startsWith(otherInstructor, owner);
+
+        jdbcTemplate.update(
+                "update \"user\" set updated_at = '2100-01-01' where email in (?, ?)", owner, otherInstructor);
+        assertThat(emails(USERS)).startsWith(otherInstructor, owner);
+        jdbcTemplate.update("update \"user\" set updated_at = now() where email in (?, ?)", owner, otherInstructor);
+    }
+
+    @Test
+    void theNewestStudentIsOnTop() throws Exception {
+        // The other test classes use the same database, so ids from other tests could be higher.
+        jdbcTemplate.update("update student set id = 600001 where email = ?", otherStudent);
+        String newest = newStudent();
+        jdbcTemplate.update("update student set id = 600002 where email = ?", newest);
+
+        assertThat(emails(STUDENTS)).startsWith(newest, otherStudent);
+        String shared = "-" + suffix;
+        jdbcTemplate.update("update student set email = 'a' || ? where id = 600001", shared);
+        jdbcTemplate.update("update student set email = 'b' || ? where id = 600002", shared);
+        assertThat(emails(STUDENTS + "?keyword=" + shared)).containsExactly("b" + shared, "a" + shared);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {USERS, STUDENTS})
+    void pagesHaveFrom1To50Entries(String list) throws Exception {
+        for (int pageSize : List.of(1, 50)) {
+            asAdmin(get(list + "/paging").param("pageSize", String.valueOf(pageSize)))
+                    .andExpect(jsonPath("$.data.page_size").value(pageSize));
+        }
+        for (String page : List.of("pageSize=0", "pageSize=51", "pageNum=-1")) {
+            expectError(asAdmin(get(list + "/paging?" + page)), "400", ErrorCode.BAD_REQUEST);
+        }
+    }
+
+    private List<String> emails(String list) throws Exception {
+        String path = list.contains("?") ? list.replace("?", "/paging?") : list + "/paging";
+        return JsonPath.read(
+                asAdmin(get(path)).andReturn().getResponse().getContentAsString(), "$.data.content[*].email");
     }
 
     /** What keeps a user from being deleted. */

@@ -15,6 +15,8 @@ import com.backend.elearning.identity.service.StudentAccountService;
 import com.backend.elearning.identity.service.StudentService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,8 +42,15 @@ public class StudentController {
 
     @GetMapping("/admin/students/paging")
     public ResponseEntity<ApiResponse<PageResponse<StudentListGetVM>>> getStudents(
-            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
-            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
+            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER)
+                    @Min(value = 0, message = Constants.PageableConstant.INVALID_PAGE_NUMBER)
+                    int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE)
+                    @Min(value = 1, message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    @Max(
+                            value = Constants.PageableConstant.MAX_PAGE_SIZE,
+                            message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    int pageSize,
             @RequestParam(value = "keyword", required = false) String keyword) {
         return ResponseEntity.ok(ApiResponse.success(studentService.getStudents(pageNum, pageSize, keyword)));
     }
