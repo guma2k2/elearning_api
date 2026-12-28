@@ -125,8 +125,12 @@ public class CourseServiceTest {
                 .lastName("last name")
                 .email(email)
                 .build();
-        Category category =
-                Category.builder().id(1).name("cat name").parent(null).build();
+        Category category = Category.builder()
+                .id(1)
+                .name("cat name")
+                .publish(true)
+                .parent(null)
+                .build();
 
         Course course = Course.builder()
                 .id(1L)
@@ -149,8 +153,8 @@ public class CourseServiceTest {
         when(securityContext.getAuthentication()).thenReturn(authentication);
         when(authentication.getName()).thenReturn(email);
         given(courseRepository.countExistByTitle(coursePostVM.title(), null)).willReturn(0L);
-        given(categoryRepository.findById(coursePostVM.categoryId())).willReturn(Optional.of(new Category()));
-        given(userService.getByEmail(anyString())).willReturn(user);
+        given(categoryRepository.findByIdForShare(coursePostVM.categoryId())).willReturn(Optional.of(category));
+        given(userService.getByEmailForShare(anyString())).willReturn(user);
         given(courseRepository.save(Mockito.any(Course.class))).willReturn(course);
 
         // When
@@ -205,6 +209,7 @@ public class CourseServiceTest {
         Category category = new Category();
         category.setId(2);
         category.setName("cat name");
+        category.setPublish(true);
         category.setParent(null);
 
         Course oldCourse = new Course();
@@ -233,7 +238,7 @@ public class CourseServiceTest {
 
         when(courseEdits.startCourseEdit(courseId)).thenReturn(oldCourse);
         when(courseRepository.countExistByTitle(coursePutVM.title(), courseId)).thenReturn(0L);
-        when(categoryRepository.findById(coursePutVM.categoryId())).thenReturn(Optional.of(category));
+        when(categoryRepository.findByIdForShare(coursePutVM.categoryId())).thenReturn(Optional.of(category));
         when(courseRepository.save(oldCourse)).thenReturn(oldCourse);
 
         CourseVM result = courseService.update(coursePutVM, courseId).course();
@@ -250,7 +255,7 @@ public class CourseServiceTest {
         assertEquals(coursePutVM.image(), result.image());
 
         verify(courseRepository).countExistByTitle(coursePutVM.title(), courseId);
-        verify(categoryRepository).findById(coursePutVM.categoryId());
+        verify(categoryRepository).findByIdForShare(coursePutVM.categoryId());
         verify(courseRepository).save(oldCourse);
     }
 

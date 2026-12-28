@@ -53,8 +53,7 @@ public class CategoryRepositoryTest {
 
         parentCategory.setChildrenList(List.of(childCategory1, childCategory2));
 
-        // Saving the parent category which will cascade to children
-        categoryRepository.save(parentCategory);
+        categoryRepository.saveAll(List.of(parentCategory, childCategory1, childCategory2));
     }
 
     @Test

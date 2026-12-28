@@ -8,6 +8,9 @@ import com.backend.elearning.course.model.CategoryListGetVM;
 import com.backend.elearning.course.model.CategoryPostVM;
 import com.backend.elearning.course.model.CategoryVM;
 import com.backend.elearning.course.service.CategoryService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -48,10 +51,22 @@ public class CategoryController {
         return ResponseEntity.ok(ApiResponse.success(categoryListGetVMS));
     }
 
+    @GetMapping("/admin/category/{id}")
+    public ResponseEntity<ApiResponse<CategoryVM>> getCategoryForAdmin(@PathVariable("id") Integer categoryId) {
+        return ResponseEntity.ok(ApiResponse.success(categoryService.getCategoryForAdmin(categoryId)));
+    }
+
     @GetMapping("/admin/category/paging")
     public ResponseEntity<ApiResponse<PageResponse<CategoryVM>>> getPageableCategory(
-            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
-            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
+            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER)
+                    @Min(value = 0, message = Constants.PageableConstant.INVALID_PAGE_NUMBER)
+                    int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE)
+                    @Min(value = 1, message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    @Max(
+                            value = Constants.PageableConstant.MAX_PAGE_SIZE,
+                            message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    int pageSize,
             @RequestParam(value = "keyword", required = false) String keyword) {
 
         PageResponse<CategoryVM> pageableCategories = categoryService.getPageableCategories(pageNum, pageSize, keyword);
@@ -59,14 +74,14 @@ public class CategoryController {
     }
 
     @PostMapping("/admin/category")
-    public ResponseEntity<ApiResponse<CategoryVM>> create(@RequestBody CategoryPostVM categoryPostVM) {
+    public ResponseEntity<ApiResponse<CategoryVM>> create(@Valid @RequestBody CategoryPostVM categoryPostVM) {
         CategoryVM categoryVM = categoryService.create(categoryPostVM);
         return ResponseEntity.ok(ApiResponse.success(categoryVM));
     }
 
     @PutMapping("/admin/category/{id}")
     public ResponseEntity<ApiResponse<CategoryVM>> update(
-            @RequestBody CategoryPostVM categoryPostVM, @PathVariable("id") Integer id) {
+            @Valid @RequestBody CategoryPostVM categoryPostVM, @PathVariable("id") Integer id) {
         categoryService.update(categoryPostVM, id);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }

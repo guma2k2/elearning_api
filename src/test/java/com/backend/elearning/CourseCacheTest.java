@@ -5,11 +5,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
+import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.course.model.Category;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -72,6 +75,42 @@ class CourseCacheTest extends CourseApiTest {
 
         expectListed(category, 0);
         assertThat(cacheManager.clearedInTransaction).isNotEmpty().containsOnly(false);
+    }
+
+    @Test
+    void hidingAndPublishingACategoryShowsAtOnceInTheCachedLists() throws Exception {
+        Category category = transaction.execute(_ -> {
+            Category saved = entityManager.find(Course.class, courseId).getCategory();
+            Hibernate.initialize(saved);
+            return saved;
+        });
+        String path = "$.data[?(@.id == %d)]".formatted(category.getId());
+        mockMvc.perform(get("/api/v1/category/parents"))
+                .andExpect(jsonPath(path).isNotEmpty());
+        mockMvc.perform(get("/api/v1/category/name/{name}", category.getName()))
+                .andExpect(jsonPath("$.data.id").value(category.getId()));
+        cacheManager.clearedInTransaction.clear();
+
+        publish(category, false);
+
+        mockMvc.perform(get("/api/v1/category/parents"))
+                .andExpect(jsonPath(path).isEmpty());
+        expectError(
+                mockMvc.perform(get("/api/v1/category/name/{name}", category.getName())),
+                "400",
+                ErrorCode.CATEGORY_NOT_FOUND);
+        publish(category, true);
+        mockMvc.perform(get("/api/v1/category/parents"))
+                .andExpect(jsonPath(path).isNotEmpty());
+        assertThat(cacheManager.clearedInTransaction).isNotEmpty().containsOnly(false);
+    }
+
+    private void publish(Category category, boolean published) throws Exception {
+        mockMvc.perform(put("/api/v1/admin/category/{id}", category.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"%s\", \"is_publish\": %s}".formatted(category.getName(), published))
+                        .with(as("admin", "ADMIN")))
+                .andExpect(jsonPath("$.status").value("204"));
     }
 
     private void expectListed(String category, int courses) throws Exception {

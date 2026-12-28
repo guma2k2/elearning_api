@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -45,6 +46,9 @@ public class UserServiceTest {
     private UserRepository userRepository;
 
     @Mock
+    private StaffEmails staffEmails;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     @Mock
@@ -59,6 +63,7 @@ public class UserServiceTest {
     void beforeEach() {
         userService = new UserServiceImpl(
                 userRepository,
+                staffEmails,
                 passwordEncoder,
                 loginSessionService,
                 passwordPolicyService,
@@ -106,7 +111,7 @@ public class UserServiceTest {
                 assertThrows(ApplicationException.class, () -> userService.update(escalatingRequest(), 2L));
 
         assertEquals(ErrorCode.UNAUTHORIZED, ex.getErrorCode());
-        verify(userRepository, never()).save(any());
+        verify(userRepository, never()).saveAndFlush(any());
     }
 
     private static User instructor() {
@@ -123,20 +128,7 @@ public class UserServiceTest {
 
     private static UserPutVm escalatingRequest() {
         return new UserPutVm(
-                2L,
-                "teacher@example.com",
-                "Changed",
-                "Name",
-                null,
-                EGender.MALE,
-                false,
-                null,
-                1,
-                1,
-                1990,
-                ERole.ROLE_ADMIN,
-                null,
-                null);
+                2L, "teacher@example.com", "Changed", "Name", null, EGender.MALE, false, null, 1, 1, 1990, null, null);
     }
 
     @Test
@@ -179,7 +171,6 @@ public class UserServiceTest {
                 .gender(newUser.getGender())
                 .build();
 
-        when(userRepository.countByExistedEmail(userPostVm.email(), null)).thenReturn(0L);
         when(passwordEncoder.encode(userPostVm.password())).thenReturn("encodedPassword");
         when(userRepository.saveAndFlush(Mockito.any(User.class))).thenReturn(savedUser);
 
@@ -212,7 +203,8 @@ public class UserServiceTest {
                 1990,
                 ERole.ROLE_ADMIN);
 
-        when(userRepository.countByExistedEmail(userPostVm.email(), null)).thenReturn(1L);
+        ApplicationException duplicate = new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPostVm.email());
+        doThrow(duplicate).when(staffEmails).requireUnused(userPostVm.email(), null);
 
         // when & then
         ApplicationException exception = assertThrows(ApplicationException.class, () -> userService.create(userPostVm));
@@ -225,23 +217,12 @@ public class UserServiceTest {
     @Test
     void shouldThrowDuplicateException_whenEmailAlreadyExists() {
         UserPutVm userPutVm = new UserPutVm(
-                1L,
-                "duplicate@example.com",
-                "John",
-                "Doe",
-                null,
-                EGender.MALE,
-                true,
-                null,
-                1,
-                1,
-                1990,
-                ERole.ROLE_STUDENT,
-                null,
-                null);
+                1L, "duplicate@example.com", "John", "Doe", null, EGender.MALE, true, null, 1, 1, 1990, null, null);
         Long userId = 1L;
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(new User()));
-        when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(1L);
+        doThrow(new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPutVm.email()))
+                .when(staffEmails)
+                .requireUnused(userPutVm.email(), userId);
 
         assertThrows(ApplicationException.class, () -> userService.update(userPutVm, userId));
     }
@@ -249,20 +230,7 @@ public class UserServiceTest {
     @Test
     void shouldThrowNotFoundException_whenUserIdNotFound() {
         UserPutVm userPutVm = new UserPutVm(
-                1L,
-                "newemail@example.com",
-                "John",
-                "Doe",
-                null,
-                EGender.MALE,
-                true,
-                null,
-                1,
-                1,
-                1990,
-                ERole.ROLE_STUDENT,
-                null,
-                null);
+                1L, "newemail@example.com", "John", "Doe", null, EGender.MALE, true, null, 1, 1, 1990, null, null);
         Long userId = 999L;
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.empty());
 
@@ -272,23 +240,9 @@ public class UserServiceTest {
     @Test
     void shouldUpdateUserDetails_whenValidUserPutVmAndUserIdProvided() {
         UserPutVm userPutVm = new UserPutVm(
-                1L,
-                "newemail@example.com",
-                "John",
-                "Doe",
-                null,
-                EGender.FEMALE,
-                true,
-                null,
-                1,
-                1,
-                1990,
-                ERole.ROLE_ADMIN,
-                null,
-                null);
+                1L, "newemail@example.com", "John", "Doe", null, EGender.FEMALE, true, null, 1, 1, 1990, null, null);
         Long userId = 1L;
-        User user = new User();
-        when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
+        User user = User.builder().role(ERole.ROLE_INSTRUCTOR).build();
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
 
         userService.update(userPutVm, userId);
@@ -297,9 +251,8 @@ public class UserServiceTest {
         assertEquals(userPutVm.firstName(), user.getFirstName());
         assertEquals(userPutVm.lastName(), user.getLastName());
         assertEquals(userPutVm.active(), user.isActive());
-        assertEquals(userPutVm.role(), user.getRole());
         assertEquals(LocalDate.of(userPutVm.year(), userPutVm.month(), userPutVm.day()), user.getDateOfBirth());
-        verify(userRepository).save(user);
+        verify(userRepository).saveAndFlush(user);
     }
 
     @Test
@@ -316,19 +269,17 @@ public class UserServiceTest {
                 1,
                 1,
                 1990,
-                ERole.ROLE_ADMIN,
                 null,
                 null);
         Long userId = 1L;
-        User user = new User();
-        when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
+        User user = User.builder().role(ERole.ROLE_INSTRUCTOR).build();
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
         when(passwordEncoder.encode(userPutVm.password())).thenReturn("encodedPassword");
 
         userService.update(userPutVm, userId);
 
         assertEquals("encodedPassword", user.getPassword());
-        verify(userRepository).save(user);
+        verify(userRepository).saveAndFlush(user);
     }
 
     @Test
@@ -345,24 +296,22 @@ public class UserServiceTest {
                 1,
                 1,
                 1990,
-                ERole.ROLE_ADMIN,
                 null,
                 null);
         Long userId = 1L;
-        User user = new User();
-        when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
+        User user = User.builder().role(ERole.ROLE_INSTRUCTOR).build();
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
 
         userService.update(userPutVm, userId);
 
         assertEquals("newphoto.png", user.getPhoto());
-        verify(userRepository).save(user);
+        verify(userRepository).saveAndFlush(user);
     }
 
     @Test
     void shouldThrowNotFoundException_whenDeletingNonExistentUser() {
         Long userId = 999L;
-        when(userRepository.findByIdCustom(userId)).thenReturn(Optional.empty());
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.empty());
 
         assertThrows(ApplicationException.class, () -> userService.delete(userId));
     }
@@ -371,7 +320,7 @@ public class UserServiceTest {
     void shouldDeleteUserSuccessfully() {
         Long userId = 1L;
         User user = new User();
-        when(userRepository.findByIdCustom(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
 
         userService.delete(userId);
 

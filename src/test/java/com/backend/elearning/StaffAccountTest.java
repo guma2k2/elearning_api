@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -281,10 +282,26 @@ class StaffAccountTest extends CourseApiTest {
         String token = tokenOf(instructor);
         List<Object> before = row(instructor);
 
-        expectError(changeEmail(token, PASSWORD, studentEmail), "400", ErrorCode.USER_EMAIL_DUPLICATED);
-        expectError(changeEmail(token, PASSWORD, otherStaff.getEmail()), "400", ErrorCode.USER_EMAIL_DUPLICATED);
+        for (String taken : List.of(studentEmail, otherStaff.getEmail())) {
+            for (String sameEmail : List.of(taken, taken.toUpperCase(Locale.ROOT))) {
+                expectError(changeEmail(token, PASSWORD, sameEmail), "400", ErrorCode.USER_EMAIL_DUPLICATED);
+            }
+        }
 
         assertThat(row(instructor)).isEqualTo(before);
+    }
+
+    /** Only the checks for staff ignore case (spec 018, rule 11). */
+    @Test
+    void studentsCanStillRegisterWithATakenEmailInAnotherCase() throws Exception {
+        for (String taken : List.of(studentEmail, otherStaff.getEmail())) {
+            mockMvc.perform(post("/api/v1/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"email": "%s", "first_name": "An", "last_name": "Le", "password": "%s"}
+                                    """.formatted(taken.toUpperCase(Locale.ROOT), PASSWORD)))
+                    .andExpect(jsonPath("$.status").value("200"));
+        }
     }
 
     @Test

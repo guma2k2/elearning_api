@@ -8,18 +8,20 @@ import com.backend.elearning.course.model.CategoryGetVM;
 import com.backend.elearning.course.model.CategoryListGetVM;
 import com.backend.elearning.course.model.CategoryPostVM;
 import com.backend.elearning.course.model.CategoryVM;
-import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.service.CategoryService;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Slf4j
@@ -38,8 +40,7 @@ public class CategoryServiceImpl implements CategoryService {
     public PageResponse<CategoryVM> getPageableCategories(int pageNum, int pageSize, String keyword) {
         log.info("received pageNum: {}, pageSize: {}, keyword: {}", pageNum, pageSize, keyword);
         List<CategoryVM> categoryGetVms = new ArrayList<>();
-        Sort sort = Sort.by(SORT_BY);
-        sort.descending();
+        Sort sort = Sort.by(Sort.Direction.DESC, SORT_BY, "id");
         Pageable pageable = PageRequest.of(pageNum, pageSize, sort);
         Page<Category> categoryPage = categoryRepository.findAllCustom(pageable, keyword);
         List<Category> categories = categoryPage.getContent();
@@ -59,11 +60,10 @@ public class CategoryServiceImpl implements CategoryService {
                 CourseCacheConfig.COURSES_BY_CATEGORY
             },
             allEntries = true)
+    @Transactional
     public CategoryVM create(CategoryPostVM categoryPostVM) {
         log.info("received request: {}", categoryPostVM);
-        if (categoryRepository.countExistByName(categoryPostVM.name(), null) > 0L) {
-            throw new ApplicationException(ErrorCode.CATEGORY_NAME_DUPLICATED, categoryPostVM.name());
-        }
+        requireUnusedName(categoryPostVM.name(), null);
         Category category = Category.builder()
                 .name(categoryPostVM.name())
                 .description(categoryPostVM.description())
@@ -71,13 +71,13 @@ public class CategoryServiceImpl implements CategoryService {
                 .build();
         if (categoryPostVM.parentId() != null) {
             Category parent = categoryRepository
-                    .findById(categoryPostVM.parentId())
+                    .findByIdForShare(categoryPostVM.parentId())
                     .orElseThrow(
                             () -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryPostVM.parentId()));
+            requireLevelOne(parent);
             category.setParent(parent);
         }
-        Category savedCategory = categoryRepository.saveAndFlush(category);
-        return CategoryVM.fromModel(savedCategory);
+        return CategoryVM.fromModel(saveWithUniqueName(category));
     }
 
     @Override
@@ -85,9 +85,19 @@ public class CategoryServiceImpl implements CategoryService {
         log.info("received categoryId: {}", categoryId);
         Category category = categoryRepository
                 .findByIdWithParent(categoryId)
+                .filter(Category::isVisible)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
         CategoryVM categoryVM = CategoryVM.fromModel(category);
         return categoryVM;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CategoryVM getCategoryForAdmin(Integer categoryId) {
+        return categoryRepository
+                .findByIdWithParent(categoryId)
+                .map(CategoryVM::fromModel)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
     }
 
     @Override
@@ -108,31 +118,65 @@ public class CategoryServiceImpl implements CategoryService {
                 CourseCacheConfig.COURSES_BY_CATEGORY
             },
             allEntries = true)
+    @Transactional
     public void update(CategoryPostVM categoryPutVM, Integer categoryId) {
         log.info("received categoryPutVM: {}", categoryPutVM);
-        if (categoryRepository.countExistByName(categoryPutVM.name(), categoryId) > 0l) {
-            throw new ApplicationException(ErrorCode.CATEGORY_NAME_DUPLICATED, categoryPutVM.name());
-        }
         Category category = categoryRepository
                 .findByIdWithParent(categoryId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
+        if (!categoryPutVM.name().equals(category.getName())) {
+            requireUnusedName(categoryPutVM.name(), categoryId);
+        }
+        // Before any change to the category, because its queries would write the change without the check of the name.
+        Category parent = findParent(category, categoryPutVM.parentId());
         category.setName(categoryPutVM.name());
         category.setDescription(categoryPutVM.description());
         category.setPublish(categoryPutVM.isPublish());
-        if (categoryPutVM.parentId() == null) {
-            category.setParent(null);
-        } else {
-            Category parentCategory = categoryRepository
-                    .findById(categoryPutVM.parentId())
-                    .orElseThrow(() ->
-                            new ApplicationException(ErrorCode.PARENT_CATEGORY_NOT_FOUND, categoryPutVM.parentId()));
+        category.setParent(parent);
+        saveWithUniqueName(category);
+    }
 
-            if (!checkParent(category.getId(), parentCategory)) {
-                throw new ApplicationException(ErrorCode.PARENT_CATEGORY_CANNOT_BE_ITSELF);
-            }
-            category.setParent(parentCategory);
+    /** The levels are only checked for a new parent, so a category that is already too deep can still be changed. */
+    private @Nullable Category findParent(Category category, @Nullable Integer parentId) {
+        Category oldParent = category.getParent();
+        if (parentId == null) {
+            return null;
         }
-        categoryRepository.saveAndFlush(category);
+        if (oldParent != null && parentId.equals(oldParent.getId())) {
+            return oldParent;
+        }
+        Category parent = categoryRepository
+                .findByIdForShare(parentId)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.PARENT_CATEGORY_NOT_FOUND, parentId));
+        if (!checkParent(category.getId(), parent)) {
+            throw new ApplicationException(ErrorCode.PARENT_CATEGORY_CANNOT_BE_ITSELF);
+        }
+        requireLevelOne(parent);
+        if (categoryRepository.existsByParentId(category.getId())) {
+            throw new ApplicationException(ErrorCode.CATEGORY_TOO_DEEP);
+        }
+        return parent;
+    }
+
+    private static void requireLevelOne(Category parent) {
+        if (parent.getParent() != null) {
+            throw new ApplicationException(ErrorCode.CATEGORY_TOO_DEEP);
+        }
+    }
+
+    private void requireUnusedName(String name, @Nullable Integer categoryId) {
+        if (categoryRepository.countExistByName(name, categoryId) > 0L) {
+            throw new ApplicationException(ErrorCode.CATEGORY_NAME_DUPLICATED, name);
+        }
+    }
+
+    private Category saveWithUniqueName(Category category) {
+        try {
+            return categoryRepository.saveAndFlush(category);
+        } catch (DataIntegrityViolationException _) {
+            // Another category took the name after it was checked.
+            throw new ApplicationException(ErrorCode.CATEGORY_NAME_DUPLICATED, category.getName());
+        }
     }
 
     @Override
@@ -144,16 +188,16 @@ public class CategoryServiceImpl implements CategoryService {
                 CourseCacheConfig.COURSES_BY_CATEGORY
             },
             allEntries = true)
+    @Transactional
     public void delete(Integer categoryId) {
         log.info("received categoryId: {}", categoryId);
         Category category = categoryRepository
-                .findByIdWithParent(categoryId)
+                .findByIdForUpdate(categoryId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
-        if (category.getChildrenList().size() > 0) {
+        if (categoryRepository.existsByParentId(categoryId)) {
             throw new ApplicationException(ErrorCode.CATEGORY_HAS_CHILDREN);
         }
-        List<Course> courses = courseRepository.findByCategoryId(categoryId);
-        if (courses.size() > 0) {
+        if (courseRepository.existsByCategoryId(categoryId)) {
             throw new ApplicationException(ErrorCode.CATEGORY_HAS_COURSES);
         }
         categoryRepository.delete(category);
@@ -165,9 +209,11 @@ public class CategoryServiceImpl implements CategoryService {
         log.info("received categoryName: {}", name);
         Category category = categoryRepository
                 .findByNameCustom(name)
+                .filter(Category::isVisible)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, name));
         ;
-        List<Category> childrenList = category.getChildrenList();
+        List<Category> childrenList =
+                category.getChildrenList().stream().filter(Category::isVisible).toList();
         if (childrenList.size() > 0) {
             List<CategoryGetVM> childVMs = childrenList.stream()
                     .map(cat -> CategoryGetVM.fromModel(cat, new ArrayList<>()))

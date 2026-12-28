@@ -27,6 +27,9 @@ public interface UserService {
 
     User getByEmail(String email);
 
+    /** The user cannot be deleted until the transaction of the caller ends. */
+    User getByEmailForShare(String email);
+
     UserGetDetailVm getUserProfile(Long id);
 
     void updateStatus(boolean status, Long userId);

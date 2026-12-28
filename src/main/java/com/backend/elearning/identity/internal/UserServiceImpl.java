@@ -24,6 +24,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -37,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final StaffEmails staffEmails;
     private final PasswordEncoder passwordEncoder;
     private final LoginSessionService loginSessionService;
     private final PasswordPolicyService passwordPolicyService;
@@ -45,11 +47,13 @@ public class UserServiceImpl implements UserService {
 
     public UserServiceImpl(
             UserRepository userRepository,
+            StaffEmails staffEmails,
             PasswordEncoder passwordEncoder,
             LoginSessionService loginSessionService,
             PasswordPolicyService passwordPolicyService,
             LanguageProperties languages) {
         this.userRepository = userRepository;
+        this.staffEmails = staffEmails;
         this.passwordEncoder = passwordEncoder;
         this.loginSessionService = loginSessionService;
         this.passwordPolicyService = passwordPolicyService;
@@ -59,8 +63,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public PageResponse<UserListGetVM> getUsers(int pageNum, int pageSize, String keyword) {
         log.info("received pageNum: {}, pageSize: {}, keyword: {}", pageNum, pageSize, keyword);
-        Sort sort = Sort.by(sortBy);
-        sort.descending();
+        Sort sort = Sort.by(Sort.Direction.DESC, sortBy, "id");
         Pageable pageable = PageRequest.of(pageNum, pageSize, sort);
         Page<User> userPage = userRepository.findAllCustom(pageable, keyword);
         List<User> users = userPage.getContent();
@@ -74,7 +77,7 @@ public class UserServiceImpl implements UserService {
         log.info("received userId: {}", userId);
         User user = userRepository
                 .findById(userId)
-                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userId));
+                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
         UserGetDetailVm detail = new UserGetDetailVm(
                 userId,
                 user.getEmail(),
@@ -92,9 +95,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserVm create(UserPostVm userPostVm) {
         passwordPolicyService.requireAcceptable(userPostVm.password());
-        if (userRepository.countByExistedEmail(userPostVm.email(), null) > 0L) {
-            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, userPostVm.email());
-        }
+        staffEmails.requireUnused(userPostVm.email(), null);
         User user = User.builder()
                 .email(userPostVm.email())
                 .firstName(userPostVm.firstName())
@@ -108,8 +109,7 @@ public class UserServiceImpl implements UserService {
                 // The request comes from the admin, so its language says nothing about this person.
                 .language(languages.defaultLanguage())
                 .build();
-        User savedUser = userRepository.saveAndFlush(user);
-        return UserVm.fromModel(savedUser);
+        return UserVm.fromModel(saveWithUniqueEmail(user));
     }
 
     @Override
@@ -125,7 +125,7 @@ public class UserServiceImpl implements UserService {
         if (!admin && !ownAccount) {
             throw new ApplicationException(ErrorCode.UNAUTHORIZED);
         }
-        String email = ownAccount && userPutVm.email() == null ? user.getEmail() : userPutVm.email();
+        String email = userPutVm.email() == null ? user.getEmail() : userPutVm.email();
         boolean emailChanged = !Objects.equals(user.getEmail(), email);
         Optional<String> newPassword =
                 Optional.ofNullable(userPutVm.password()).filter(pass -> !pass.isEmpty() && !pass.isBlank());
@@ -133,18 +133,19 @@ public class UserServiceImpl implements UserService {
         if (ownAccount && (emailChanged || newPassword.isPresent())) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
-        newPassword.ifPresent(passwordPolicyService::requireAcceptable);
-        if (userRepository.countByExistedEmail(email, userId) > 0) {
-            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, email);
+        if (admin && !userPutVm.active()) {
+            requireOtherAccount(userId);
         }
-        boolean roleChanged = admin && user.getRole() != userPutVm.role();
+        newPassword.ifPresent(passwordPolicyService::requireAcceptable);
+        if (emailChanged) {
+            staffEmails.requireUnused(email, userId);
+        }
         user.setEmail(email);
         user.setFirstName(userPutVm.firstName());
         user.setLastName(userPutVm.lastName());
         user.setGender(userPutVm.gender());
         if (admin) {
             user.setActive(userPutVm.active());
-            user.setRole(userPutVm.role());
         }
         user.setDateOfBirth(LocalDate.of(userPutVm.year(), userPutVm.month(), userPutVm.day()));
         Optional.ofNullable(userPutVm.photo())
@@ -155,21 +156,43 @@ public class UserServiceImpl implements UserService {
         Optional.ofNullable(userPutVm.language()).map(Locale::forLanguageTag).ifPresent(user::setLanguage);
 
         newPassword.ifPresent(pass -> user.setPassword(passwordEncoder.encode(pass)));
-        userRepository.save(user);
-        if (emailChanged || roleChanged || newPassword.isPresent() || !user.isActive()) {
+        saveWithUniqueEmail(user);
+        if (emailChanged || newPassword.isPresent() || !user.isActive()) {
             loginSessionService.endAllOfStaff(userId);
         }
         return UserVm.fromModel(user);
+    }
+
+    private User saveWithUniqueEmail(User user) {
+        try {
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException _) {
+            // Another staff user took the email after it was checked.
+            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, user.getEmail());
+        }
     }
 
     @Override
     @Transactional
     public void delete(Long userId) {
         log.info("received userId: {}", userId);
+        requireOtherAccount(userId);
         User user = userRepository
-                .findByIdCustom(userId)
+                .findByIdForUpdate(userId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, userId));
         userRepository.delete(user);
+        try {
+            userRepository.flush();
+        } catch (DataIntegrityViolationException _) {
+            // Only the database knows every module that refers to the user.
+            throw new ApplicationException(ErrorCode.USER_IN_USE, userId);
+        }
+    }
+
+    private static void requireOtherAccount(Long userId) {
+        if (userId.equals(CurrentStaff.id())) {
+            throw new ApplicationException(ErrorCode.OWN_ACCOUNT_NOT_ALLOWED);
+        }
     }
 
     @Override
@@ -189,6 +212,14 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
+    public User getByEmailForShare(String email) {
+        return userRepository
+                .findByEmailForShare(email)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, email));
+    }
+
+    @Override
     public UserGetDetailVm getUserProfile(Long id) {
         log.info("received userId: {}", id);
         User user = userRepository
@@ -201,7 +232,12 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void updateStatus(boolean status, Long userId) {
         log.info("received status: {}, userId: {}", status, userId);
-        userRepository.updateStatusUser(status, userId);
+        if (!status) {
+            requireOtherAccount(userId);
+        }
+        if (userRepository.updateStatusUser(status, userId) == 0) {
+            throw new ApplicationException(ErrorCode.USER_NOT_FOUND, userId);
+        }
         if (!status) {
             loginSessionService.endAllOfStaff(userId);
         }

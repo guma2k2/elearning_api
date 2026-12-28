@@ -120,7 +120,7 @@ public class UserControllerTest {
                 2,
                 2,
                 1992,
-                ERole.ROLE_STUDENT);
+                ERole.ROLE_INSTRUCTOR);
         UserVm createdUser = new UserVm(
                 1L, "new@example.com", "Jane", "Doe", "Female", true, "photoURL", "02/02/1992", "USER", null, "en");
 
@@ -158,7 +158,6 @@ public class UserControllerTest {
                 3,
                 3,
                 1993,
-                ERole.ROLE_STUDENT,
                 null,
                 null);
         UserVm updatedUser = new UserVm(

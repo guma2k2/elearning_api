@@ -10,7 +10,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -31,6 +33,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 @Setter
 @Builder
 public class User extends AbstractAuditEntity implements MfaAccount {
+
+    private static final LocalDate EARLIEST_BIRTH_DATE = LocalDate.of(1900, 1, 1);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -73,6 +77,15 @@ public class User extends AbstractAuditEntity implements MfaAccount {
 
     @Embedded
     private TotpSettings totp;
+
+    public static boolean isBirthDateValid(int year, int month, int day) {
+        try {
+            LocalDate birthDate = LocalDate.of(year, month, day);
+            return !birthDate.isBefore(EARLIEST_BIRTH_DATE) && !birthDate.isAfter(LocalDate.now(ZoneOffset.UTC));
+        } catch (DateTimeException _) {
+            return false;
+        }
+    }
 
     @Override
     public AccountRef ref() {

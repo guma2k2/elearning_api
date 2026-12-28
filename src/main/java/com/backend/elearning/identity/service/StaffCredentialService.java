@@ -3,7 +3,7 @@ package com.backend.elearning.identity.service;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.identity.internal.StudentRepository;
+import com.backend.elearning.identity.internal.StaffEmails;
 import com.backend.elearning.identity.internal.UserRepository;
 import com.backend.elearning.identity.model.User;
 import lombok.AccessLevel;
@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class StaffCredentialService {
 
     UserRepository userRepository;
-    StudentRepository studentRepository;
+    StaffEmails staffEmails;
     PasswordEncoder passwordEncoder;
     LoginSessionService loginSessionService;
 
@@ -40,10 +40,7 @@ public class StaffCredentialService {
         if (newEmail.equals(user.getEmail())) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
-        if (userRepository.countByExistedEmail(newEmail, userId) > 0
-                || studentRepository.countByExistedEmail(newEmail, null) > 0) {
-            throw new ApplicationException(ErrorCode.USER_EMAIL_DUPLICATED, newEmail);
-        }
+        staffEmails.requireUnused(newEmail, userId);
         user.setEmail(newEmail);
         try {
             userRepository.saveAndFlush(user);

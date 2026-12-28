@@ -255,7 +255,7 @@ class NotificationTest extends NotificationApiTest {
         waitUntilEventsAreHandled();
         assertThat(savedRows(account)).isEqualTo(1);
 
-        mockMvc.perform(delete("/api/v1/admin/users/{id}", account.id()).with(admin))
+        mockMvc.perform(delete("/api/v1/admin/users/{id}", account.id()).with(asStaff(admin().getEmail())))
                 .andExpect(jsonPath("$.status").value("204"));
 
         assertThat(savedRows(account)).isZero();

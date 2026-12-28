@@ -14,6 +14,8 @@ import com.backend.elearning.identity.service.StaffAccountService;
 import com.backend.elearning.identity.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -54,8 +56,15 @@ public class UserController {
             summary = "Get list information of user by pageNum, pageSize, keyword",
             description = "Send a request via API to get information of user")
     public ResponseEntity<ApiResponse<PageResponse<UserListGetVM>>> getUser(
-            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER) int pageNum,
-            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
+            @RequestParam(value = "pageNum", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_NUMBER)
+                    @Min(value = 0, message = Constants.PageableConstant.INVALID_PAGE_NUMBER)
+                    int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE)
+                    @Min(value = 1, message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    @Max(
+                            value = Constants.PageableConstant.MAX_PAGE_SIZE,
+                            message = Constants.PageableConstant.INVALID_PAGE_SIZE)
+                    int pageSize,
             @RequestParam(value = "keyword", required = false) String keyword) {
         return ResponseEntity.ok(ApiResponse.success(userService.getUsers(pageNum, pageSize, keyword)));
     }

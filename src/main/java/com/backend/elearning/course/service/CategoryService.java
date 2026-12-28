@@ -15,6 +15,9 @@ public interface CategoryService {
 
     CategoryVM getCategoryById(Integer categoryId);
 
+    /** Also returns hidden categories. */
+    CategoryVM getCategoryForAdmin(Integer categoryId);
+
     List<CategoryListGetVM> getCategoryParents();
 
     void update(CategoryPostVM categoryPutVM, Integer categoryId);

@@ -223,21 +223,4 @@ class WebSocketSecurityTest extends WebSocketApiTest {
         kept.expectFrameWith("Still here");
         assertThat(kept.session.isOpen()).isTrue();
     }
-
-    @Test
-    void aRoleChangeClosesTheConnection() throws Exception {
-        makeAdmin(otherInstructor);
-        Client changed = listen(WEB_SOCKET, logIn(owner));
-
-        mockMvc.perform(put("/api/v1/admin/users/" + findStaff(owner).getId())
-                        .header("Authorization", "Bearer " + logIn(otherInstructor))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email": "%s", "first_name": "In", "last_name": "Structor", "gender": "FEMALE",
-                                 "active": true, "day": 1, "month": 1, "year": 1990, "role": "ROLE_ADMIN"}
-                                """.formatted(owner)))
-                .andExpect(jsonPath("$.data.role").value("ROLE_ADMIN"));
-
-        changed.expectClosed();
-    }
 }

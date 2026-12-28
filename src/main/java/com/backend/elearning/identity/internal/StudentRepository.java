@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 public interface StudentRepository extends JpaRepository<Student, Long> {
     Optional<Student> findByEmail(String email);
 
+    boolean existsByEmailIgnoreCase(String email);
+
     // Locked because a profile save writes the whole row and would undo a change saved at the same time.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Student s where s.id = :id")
@@ -55,7 +57,7 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
         set s.active = :status, s.emailVerified = true
         where s.id = :id
     """)
-    void updateStatusStudent(@Param("status") boolean status, @Param("id") Long studentId);
+    int updateStatusStudent(@Param("status") boolean status, @Param("id") Long studentId);
 
     @Query(value = """
             select c

@@ -149,10 +149,8 @@ public class CourseServiceImpl implements CourseService {
         log.info("received coursePostVM: {}", coursePostVM);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         requireFreeTitle(coursePostVM.title(), null);
-        Category category = categoryRepository
-                .findById(coursePostVM.categoryId())
-                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, coursePostVM.categoryId()));
-        User user = userService.getByEmail(email);
+        Category category = findVisibleCategory(coursePostVM.categoryId());
+        User user = userService.getByEmailForShare(email);
         Course course = Course.builder()
                 .title(coursePostVM.title())
                 .headline(coursePostVM.headline())
@@ -184,11 +182,7 @@ public class CourseServiceImpl implements CourseService {
 
         requireFreeTitle(coursePutVM.title(), courseId);
         if (!Objects.equals(oldCourse.getCategory().getId(), coursePutVM.categoryId())) {
-            Category category = categoryRepository
-                    .findById(coursePutVM.categoryId())
-                    .orElseThrow(
-                            () -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, coursePutVM.categoryId()));
-            oldCourse.setCategory(category);
+            oldCourse.setCategory(findVisibleCategory(coursePutVM.categoryId()));
         }
 
         oldCourse.setTitle(coursePutVM.title());
@@ -207,6 +201,13 @@ public class CourseServiceImpl implements CourseService {
             oldCourse.setLevel(coursePutVM.level());
         }
         return toStaffSummary(courseRepository.save(oldCourse));
+    }
+
+    private Category findVisibleCategory(Integer categoryId) {
+        return categoryRepository
+                .findByIdForShare(categoryId)
+                .filter(Category::isVisible)
+                .orElseThrow(() -> new ApplicationException(ErrorCode.CATEGORY_NOT_FOUND, categoryId));
     }
 
     /** Also locks the titles and slugs, so call it before {@link #freeSlug}. */

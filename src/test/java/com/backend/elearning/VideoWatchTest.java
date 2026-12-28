@@ -126,7 +126,15 @@ class VideoWatchTest extends VideoApiTest {
         changeLecture(lectureId, "By an admin", quoted(uploaded), asStaff(email))
                 .andExpect(jsonPath("$.status").value("200"));
 
-        send(HttpMethod.DELETE, "/api/v1/admin/users/" + uploader, "", ADMIN)
+        String otherAdmin = "admin-" + UUID.randomUUID();
+        transaction.executeWithoutResult(_ -> entityManager.persist(User.builder()
+                .email(otherAdmin)
+                .firstName("Ad")
+                .lastName("Min")
+                .active(true)
+                .role(ERole.ROLE_ADMIN)
+                .build()));
+        send(HttpMethod.DELETE, "/api/v1/admin/users/" + uploader, "", asStaff(otherAdmin))
                 .andExpect(jsonPath("$.status").value("204"));
 
         assertThat(video(uploaded).getUploadedBy()).isNull();

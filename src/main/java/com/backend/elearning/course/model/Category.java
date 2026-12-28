@@ -1,7 +1,6 @@
 package com.backend.elearning.course.model;
 
 import com.backend.elearning.common.entity.AbstractAuditEntity;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -43,15 +42,20 @@ public class Category extends AbstractAuditEntity {
     @JoinColumn(name = "parent_id")
     private Category parent;
 
-    @OneToMany(mappedBy = "parent", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "parent")
     @Builder.Default
     private List<Category> childrenList = new ArrayList<>();
 
-    @OneToMany(mappedBy = "category", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "category")
     @Builder.Default
     private List<Course> courses = new ArrayList<>();
 
     public Category(String name) {
         this.name = name;
+    }
+
+    /** Everyone sees a visible category. Only admins see the others. */
+    public boolean isVisible() {
+        return publish && (parent == null || parent.isPublish());
     }
 }

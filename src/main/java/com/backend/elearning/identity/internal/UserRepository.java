@@ -26,6 +26,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where u.id = :id")
     Optional<User> findByIdForUpdate(@Param("id") Long id);
 
+    // Waits for a deletion of the user, and makes one wait until what is saved for the user is committed.
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select u from User u where u.email = :email")
+    Optional<User> findByEmailForShare(@Param("email") String email);
+
     @Query("select u.email, u.password, u.active, u.totp.confirmedAt from User u where u.id = :id")
     Optional<AccountCredentials> findCredentials(@Param("id") Long id);
 
@@ -35,6 +40,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
             WHERE u.email = :email AND (:id is null or u.id != :id)
             """)
     Long countByExistedEmail(@Param("email") String email, @Param("id") Long id);
+
+    @Query("""
+        select count(u) > 0
+        from User u
+        where lower(u.email) = lower(:email) and (:id is null or u.id != :id)
+    """)
+    boolean existsByEmailIgnoringCase(@Param("email") String email, @Param("id") Long id);
 
     @Query(value = """
             select c
@@ -57,5 +69,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
         set s.active = :status
         where s.id = :id
     """)
-    void updateStatusUser(@Param("status") boolean status, @Param("id") Long userId);
+    int updateStatusUser(@Param("status") boolean status, @Param("id") Long userId);
 }
