@@ -1,6 +1,6 @@
 # 018: User and category management
 
-**Status:** Approved by thuan on 2026-12-28, including the 9 answers under "Settled questions". Not coded yet. Checked against the code later that day, which changed rules 7, 11, 14, 23, 33 and 34, the plan notes and the known risks.
+**Status:** Approved by thuan on 2026-12-28, including the 9 answers under "Settled questions". Coded on the branch `features/user-and-category-management`. Checked against the code later that day, which changed rules 7, 11, 14, 23, 33 and 34, the plan notes and the known risks.
 **Modules:** `identity`, `course`
 **Related:** "Rule 015-3" means rule 3 of `docs/specs/015-notifications.md`. This spec removes the part of that rule about ending the login sessions when an admin changes a role, because no API changes roles any more. Spec 017 is already coded and merged into `dev`, so start from `dev`.
 
@@ -257,43 +257,43 @@ There are no new tables, columns or scripts. The length limits above are the len
 
 ### A. Users
 
-- [ ] An admin updates a user and sends another `role`, or an unknown one: the other fields are saved, `role` does not change in the response or the database, and that user stays logged in. The result is the same when admins update themselves.
-- [ ] Changing the email, setting a new password and deactivating a user still end that user's sessions.
-- [ ] Admins who deactivate themselves with either API, or delete themselves, get `own_account_not_allowed`. The database does not change, and they stay logged in.
-- [ ] Admins can still activate, deactivate and delete other admins.
-- [ ] An instructor who updates the own profile with `active: false` stays active.
-- [ ] Deleting a user with courses, Q&A answers, earnings or payouts, with one test for each, returns `user_in_use` and changes nothing in the database.
-- [ ] Deleting a user who only has login sessions, notifications and a payout bank account succeeds.
-- [ ] An unknown id returns `user_not_found` in the APIs that get, update, delete, activate and deactivate users, and `student_not_found` in the student status API.
-- [ ] An email that another user or a student already has, in the same or another case, returns `user_email_duplicated` on create, update and own email change.
-- [ ] An update without `email` does not change the email.
-- [ ] Every condition of rule 14 has a test with an invalid value. A value of exactly the maximum length is saved. No request gets `internal_error`.
-- [ ] The birth dates 1900-01-01 and today are saved. 1899-12-31, tomorrow, February 30 and the year 999999999 return `bad_request`.
-- [ ] An admin who marked a payout as paid can be deleted, and the payout keeps `paid_by`.
-- [ ] A student can still register with an email that differs only in case from the one of a staff user or another student, as today.
-- [ ] The user updated last is on top of the user list. The newest student is on top of the student list, with and without `keyword`.
+- [x] An admin updates a user and sends another `role`, or an unknown one: the other fields are saved, `role` does not change in the response or the database, and that user stays logged in. The result is the same when admins update themselves.
+- [x] Changing the email, setting a new password and deactivating a user still end that user's sessions.
+- [x] Admins who deactivate themselves with either API, or delete themselves, get `own_account_not_allowed`. The database does not change, and they stay logged in.
+- [x] Admins can still activate, deactivate and delete other admins.
+- [x] An instructor who updates the own profile with `active: false` stays active.
+- [x] Deleting a user with courses, Q&A answers, earnings or payouts, with one test for each, returns `user_in_use` and changes nothing in the database.
+- [x] Deleting a user who only has login sessions, notifications and a payout bank account succeeds.
+- [x] An unknown id returns `user_not_found` in the APIs that get, update, delete, activate and deactivate users, and `student_not_found` in the student status API.
+- [x] An email that another user or a student already has, in the same or another case, returns `user_email_duplicated` on create, update and own email change.
+- [x] An update without `email` does not change the email.
+- [x] Every condition of rule 14 has a test with an invalid value. A value of exactly the maximum length is saved. No request gets `internal_error`.
+- [x] The birth dates 1900-01-01 and today are saved. 1899-12-31, tomorrow, February 30 and the year 999999999 return `bad_request`.
+- [x] An admin who marked a payout as paid can be deleted, and the payout keeps `paid_by`.
+- [x] A student can still register with an email that differs only in case from the one of a staff user or another student, as today.
+- [x] The user updated last is on top of the user list. The newest student is on top of the student list, with and without `keyword`.
 
 ### B. Categories
 
-- [ ] A category with `is_publish = false` and its children are in none of the three public APIs. When the parent is published again, its published children show again at once.
-- [ ] Admins see hidden categories in their list and in `GET /api/v1/admin/category/{id}`. Instructors and students get `unauthorized` there, and callers who are not logged in get `unauthenticated`.
-- [ ] Courses in a hidden category are still in the search and in the course details.
-- [ ] Creating a course in a hidden category, or moving one into it, returns `category_not_found` for admins and instructors. This also applies to a published category with a hidden parent.
-- [ ] A course that is already in a hidden category can be edited when `category_id` stays the same.
-- [ ] Creating a level 3 category, moving a category below level 2, and moving a category with children below another one all return `category_too_deep`.
-- [ ] Choosing the category itself or its child as the parent returns `parent_category_cannot_be_itself`.
-- [ ] A level 3 category that is already in the database can be renamed when `parent_id` stays the same.
-- [ ] A missing, empty or blank name, a name of 41 characters, and a description of 256 characters return `bad_request`, on create and update.
-- [ ] "Marketing", "marketing" and " Marketing " count as duplicates.
-- [ ] The category updated last is on top of the admin list.
-- [ ] Deleting a category with children or courses returns the same errors as before, and the database does not change.
+- [x] A category with `is_publish = false` and its children are in none of the three public APIs. When the parent is published again, its published children show again at once.
+- [x] Admins see hidden categories in their list and in `GET /api/v1/admin/category/{id}`. Instructors and students get `unauthorized` there, and callers who are not logged in get `unauthenticated`.
+- [x] Courses in a hidden category are still in the search and in the course details.
+- [x] Creating a course in a hidden category, or moving one into it, returns `category_not_found` for admins and instructors. This also applies to a published category with a hidden parent.
+- [x] A course that is already in a hidden category can be edited when `category_id` stays the same.
+- [x] Creating a level 3 category, moving a category below level 2, and moving a category with children below another one all return `category_too_deep`.
+- [x] Choosing the category itself or its child as the parent returns `parent_category_cannot_be_itself`.
+- [x] A level 3 category that is already in the database can be renamed when `parent_id` stays the same.
+- [x] A missing, empty or blank name, a name of 41 characters, and a description of 256 characters return `bad_request`, on create and update.
+- [x] "Marketing", "marketing" and " Marketing " count as duplicates.
+- [x] The category updated last is on top of the admin list.
+- [x] Deleting a category with children or courses returns the same errors as before, and the database does not change.
 
 ### Both
 
-- [ ] In all three lists, a `pageSize` of 1 and 50 works. 0, 51 and `pageNum=-1` return `bad_request`.
-- [ ] Rules 33 and 34 hold for two requests at the same time on PostgreSQL. Rule 33 is tested for creating and for updating.
-- [ ] The 3 new error codes and the new validation errors are in Vietnamese with `Accept-Language: vi`.
-- [ ] The test classes created or updated for this spec, and `ModulithStructureTest`, pass.
+- [x] In all three lists, a `pageSize` of 1 and 50 works. 0, 51 and `pageNum=-1` return `bad_request`.
+- [x] Rules 33 and 34 hold for two requests at the same time on PostgreSQL. Rule 33 is tested for creating and for updating.
+- [x] The 3 new error codes and the new validation errors are in Vietnamese with `Accept-Language: vi`.
+- [x] The test classes created or updated for this spec, and `ModulithStructureTest`, pass.
 
 ## Impact on existing work
 
