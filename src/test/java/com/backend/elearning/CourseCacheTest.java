@@ -78,7 +78,7 @@ class CourseCacheTest extends CourseApiTest {
     }
 
     @Test
-    void hiddenCategoryLeavesTheCachedCategoriesAfterTheCommit() throws Exception {
+    void hidingAndPublishingACategoryShowsAtOnceInTheCachedLists() throws Exception {
         Category category = transaction.execute(_ -> {
             Category saved = entityManager.find(Course.class, courseId).getCategory();
             Hibernate.initialize(saved);
@@ -91,11 +91,7 @@ class CourseCacheTest extends CourseApiTest {
                 .andExpect(jsonPath("$.data.id").value(category.getId()));
         cacheManager.clearedInTransaction.clear();
 
-        mockMvc.perform(put("/api/v1/admin/category/{id}", category.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"%s\", \"is_publish\": false}".formatted(category.getName()))
-                        .with(as("admin", "ADMIN")))
-                .andExpect(jsonPath("$.status").value("204"));
+        publish(category, false);
 
         mockMvc.perform(get("/api/v1/category/parents"))
                 .andExpect(jsonPath(path).isEmpty());
@@ -103,7 +99,18 @@ class CourseCacheTest extends CourseApiTest {
                 mockMvc.perform(get("/api/v1/category/name/{name}", category.getName())),
                 "400",
                 ErrorCode.CATEGORY_NOT_FOUND);
+        publish(category, true);
+        mockMvc.perform(get("/api/v1/category/parents"))
+                .andExpect(jsonPath(path).isNotEmpty());
         assertThat(cacheManager.clearedInTransaction).isNotEmpty().containsOnly(false);
+    }
+
+    private void publish(Category category, boolean published) throws Exception {
+        mockMvc.perform(put("/api/v1/admin/category/{id}", category.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"%s\", \"is_publish\": %s}".formatted(category.getName(), published))
+                        .with(as("admin", "ADMIN")))
+                .andExpect(jsonPath("$.status").value("204"));
     }
 
     private void expectListed(String category, int courses) throws Exception {

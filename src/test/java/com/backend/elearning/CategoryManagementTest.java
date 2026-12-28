@@ -1,6 +1,7 @@
 package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -23,6 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
@@ -117,6 +119,16 @@ class CategoryManagementTest extends CourseApiTest {
         update(child, body("Child " + suffix, other))
                 .andExpect(jsonPath("$.status").value("204"));
         assertThat(row(child)).containsEntry("parent_id", other);
+    }
+
+    @Test
+    void errorsAreTranslated() throws Exception {
+        asAdmin(json(post(ADMIN_CATEGORY), body("New " + suffix, child)).header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))
+                .andExpect(jsonPath("$.data").value(ErrorCode.CATEGORY_TOO_DEEP.getCode()))
+                .andExpect(jsonPath("$.message").value("Danh mục chỉ có tối đa 2 cấp"));
+        asAdmin(json(post(ADMIN_CATEGORY), body(" ", null)).header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))
+                .andExpect(jsonPath("$.data").value(ErrorCode.BAD_REQUEST.getCode()))
+                .andExpect(jsonPath("$.message").value(containsString("không được để trống")));
     }
 
     @Test

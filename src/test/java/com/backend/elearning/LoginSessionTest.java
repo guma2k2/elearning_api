@@ -315,6 +315,20 @@ class LoginSessionTest extends CourseApiTest {
     }
 
     @Test
+    void refusedChangesOfTheOwnAccountEndNoSession() throws Exception {
+        String admin = logIn(otherInstructor, LAPTOP);
+        Long id = findStaff(otherInstructor).getId();
+
+        for (MockHttpServletRequestBuilder request : List.of(
+                put("/api/v1/admin/users/{id}/status/false", id).header("Authorization", "Bearer " + admin),
+                delete("/api/v1/admin/users/{id}", id).header("Authorization", "Bearer " + admin),
+                staffUpdate(admin, otherInstructor, otherInstructor, "", false, ERole.ROLE_ADMIN))) {
+            expectError(mockMvc.perform(request), "400", ErrorCode.OWN_ACCOUNT_NOT_ALLOWED);
+            expectWorks(admin);
+        }
+    }
+
+    @Test
     void deactivationEndsSessionsForGood() throws Exception {
         String admin = logIn(otherInstructor, LAPTOP);
         String student = logIn(otherStudent, PHONE);

@@ -163,8 +163,7 @@ class UserManagementTest extends CourseApiTest {
             update(owner, born(profile(), allowed))
                     .andExpect(jsonPath("$.data.date_of_birth").value(allowed.toString()));
         }
-        // Two days, so the test also passes when it runs around midnight.
-        for (LocalDate refused : List.of(LocalDate.of(1899, 12, 31), today.plusDays(2))) {
+        for (LocalDate refused : List.of(LocalDate.of(1899, 12, 31), today.plusDays(1))) {
             expectNothingCreated(born(newUser(), refused), ErrorCode.BAD_REQUEST);
             expectNothingUpdated(born(profile(), refused), ErrorCode.BAD_REQUEST);
         }
@@ -183,6 +182,22 @@ class UserManagementTest extends CourseApiTest {
     void validationErrorsAreTranslated() throws Exception {
         send(post(USERS).header(HttpHeaders.ACCEPT_LANGUAGE, "vi"), with(newUser(), "gender", null))
                 .andExpect(jsonPath("$.message").value("gender không được để trống"));
+    }
+
+    @Test
+    void deletionErrorsAreTranslated() throws Exception {
+        Long ownId = findStaff(admin).getId();
+        Long ownerId = findStaff(owner).getId();
+
+        asAdmin(delete(USERS + "/{id}", ownId).header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))
+                .andExpect(jsonPath("$.data").value(ErrorCode.OWN_ACCOUNT_NOT_ALLOWED.getCode()))
+                .andExpect(jsonPath("$.message").value("Bạn không thể vô hiệu hóa hoặc xóa tài khoản của chính mình"));
+        asAdmin(delete(USERS + "/{id}", ownerId).header(HttpHeaders.ACCEPT_LANGUAGE, "vi"))
+                .andExpect(jsonPath("$.data").value(ErrorCode.USER_IN_USE.getCode()))
+                .andExpect(jsonPath("$.message")
+                        .value(
+                                "Người dùng %d có khóa học hoặc dữ liệu khác nên không thể xóa. Hãy vô hiệu hóa tài khoản"
+                                        .formatted(ownerId)));
     }
 
     @Test
