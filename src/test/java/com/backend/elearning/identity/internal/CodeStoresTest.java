@@ -11,11 +11,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnectionAutoConfiguration;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 @SpringJUnitConfig({RedisTestConfig.class, VerificationCodeStore.class, EmailChangeStore.class})
-@ImportAutoConfiguration(DataRedisAutoConfiguration.class)
+// Without the first one, the test would use the Redis of the developer instead of the container.
+@ImportAutoConfiguration({ServiceConnectionAutoConfiguration.class, DataRedisAutoConfiguration.class})
 class CodeStoresTest {
 
     private static final String CODE_KEY = "elearning:verification-code:7";
