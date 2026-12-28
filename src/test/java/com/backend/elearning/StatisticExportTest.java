@@ -1,19 +1,34 @@
 package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.withSettings;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
+import com.backend.elearning.common.exception.ErrorCode;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.MockedConstruction;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** The Excel files show the numbers of the view APIs (spec 016, B5). */
+@ExtendWith(OutputCaptureExtension.class)
 class StatisticExportTest extends StatisticApiTest {
 
     private String instructor;
@@ -95,6 +110,30 @@ class StatisticExportTest extends StatisticApiTest {
         assertThat(vietnameseCourses.subList(1, vietnameseCourses.size()))
                 .isNotEmpty()
                 .isEqualTo(englishCourses.subList(1, englishCourses.size()));
+    }
+
+    /** The reason is only in the log (spec 017, rule 24). */
+    @Test
+    void aFailedExportDoesNotShowTheReason(CapturedOutput output) throws Exception {
+        for (String path : List.of(TIME + EXPORT + YEAR, COURSE + EXPORT + WHOLE_YEAR)) {
+            String reason = "No space left for " + path;
+            try (MockedConstruction<XSSFWorkbook> _ = mockConstruction(
+                    XSSFWorkbook.class,
+                    withSettings().defaultAnswer(RETURNS_DEEP_STUBS),
+                    (workbook, _) ->
+                            doThrow(new IOException(reason)).when(workbook).write(any(OutputStream.class)))) {
+                expectFailedExport(path, "en", "Failed to export data");
+                expectFailedExport(path, "vi", "Không xuất được dữ liệu");
+            }
+            assertThat(output).contains("Could not write an Excel file", reason);
+        }
+    }
+
+    private void expectFailedExport(String path, String language, String message) throws Exception {
+        ResultActions result = mockMvc.perform(
+                get(path).header(HttpHeaders.ACCEPT_LANGUAGE, language).with(admin));
+        expectError(result, "400", ErrorCode.EXPORT_FAILED);
+        result.andExpect(jsonPath("$.message").value(message));
     }
 
     private List<Object> names(String query, RequestPostProcessor caller) throws Exception {

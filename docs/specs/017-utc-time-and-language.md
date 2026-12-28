@@ -381,7 +381,7 @@ The response has the updated profile, with `timezone` and `language`.
 - [x] Business errors, validation, not logged in, no permission and too many requests all follow `Accept-Language`. The error codes are the same in both languages.
 - [x] Each kind of words in rule 23 is translated. Id 1234 is shown as `1234`.
 - [x] Without `Accept-Language`, every text is the same as before, except those in rule 24.
-- [ ] Each case in rule 24 gives its text in both languages, without any text from Jackson, the mail server or the storage. The detail is in the log.
+- [x] Each case in rule 24 gives its text in both languages, without any text from Jackson, the mail server or the storage. The detail is in the log.
 - [x] An account with `vi` and one with `en` get the texts of rule 40, in the API and in both Excel files, also when `Accept-Language` says something else. After a change of `language`, the next file is in the new language without a new login. The numbers are the same.
 - [x] VNPay's IPN and SePay's webhook return the same with every `Accept-Language`.
 - [x] Each row of the table in rule 29 gives the right `language`. A login with another header does not change it.

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.backend.elearning.common.exception.ApplicationException;
@@ -29,6 +30,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -37,7 +40,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.client.RestClient;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class MediaServiceTest {
 
     private static final String EMAIL = "teacher@example.com";
@@ -179,6 +182,16 @@ class MediaServiceTest {
     void downloadRejectsOtherAddresses(String url) {
         assertFails(() -> mediaService.downloadFile(url), ErrorCode.MEDIA_URL_NOT_ALLOWED);
         server.verify();
+    }
+
+    @Test
+    void aFailedDownloadIsLoggedWithItsReason(CapturedOutput output) {
+        String url = "https://cdn.example.com/media/0b0c1c5e-6a0e-4a53-9d5c-0f6f3f8f7a11";
+        server.expect(requestTo(url)).andRespond(withServerError().body("secret-bucket"));
+
+        assertFails(() -> mediaService.downloadFile(url), ErrorCode.MEDIA_UPLOAD_FAILED);
+
+        assertThat(output).contains("Could not download a file", "secret-bucket");
     }
 
     private void assertFails(ThrowingCallable call, ErrorCode errorCode) {

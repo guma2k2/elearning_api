@@ -19,8 +19,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -28,6 +32,7 @@ import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
 /** Uploading videos and putting them into lectures (spec 016, part A1). */
+@ExtendWith(OutputCaptureExtension.class)
 class VideoUploadTest extends VideoApiTest {
 
     private static final long TWO_GB = 2L * 1024 * 1024 * 1024;
@@ -102,6 +107,27 @@ class VideoUploadTest extends VideoApiTest {
         expectError(complete(id, asStaff(owner)), "400", ErrorCode.MEDIA_UPLOAD_FAILED);
 
         assertThat(video(id).getUploadedAt()).isNull();
+    }
+
+    /** The reason is only in the log (spec 017, rule 24). */
+    @Test
+    void anS3FailureDoesNotShowTheReason(CapturedOutput output) throws Exception {
+        UUID id = startUpload(asStaff(owner));
+        doThrow(S3Exception.builder()
+                        .statusCode(403)
+                        .message("Denied for secret-bucket")
+                        .build())
+                .when(s3Client)
+                .headObject(any(HeadObjectRequest.class));
+
+        complete(id, asStaff(owner)).andExpect(jsonPath("$.message").value("Media operation failed"));
+        complete(id, request -> {
+                    request.addHeader(HttpHeaders.ACCEPT_LANGUAGE, "vi");
+                    return asStaff(owner).postProcessRequest(request);
+                })
+                .andExpect(jsonPath("$.message").value("Không xử lý được file"));
+
+        assertThat(output).contains("S3 request failed", "Denied for secret-bucket");
     }
 
     @Test
