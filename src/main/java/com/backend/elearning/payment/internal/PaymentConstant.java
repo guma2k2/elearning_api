@@ -1,6 +1,7 @@
 package com.backend.elearning.payment.internal;
 
 import java.time.Duration;
+import java.time.ZoneId;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -24,6 +25,9 @@ public final class PaymentConstant {
     public static final int MAX_CHECKS = 7;
     /** A transfer that takes longer needs an admin. */
     public static final Duration TIME_TO_PROCESS = Duration.ofMinutes(15);
+
+    /** VNPay and SePay use Vietnam time without saying so. */
+    public static final ZoneId PROVIDER_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     public static final String HMAC_ALGORITHM = "HmacSHA512";
 

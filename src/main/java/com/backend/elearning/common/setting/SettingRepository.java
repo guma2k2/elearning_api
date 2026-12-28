@@ -1,6 +1,6 @@
 package com.backend.elearning.common.setting;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -20,5 +20,5 @@ interface SettingRepository extends JpaRepository<Setting, SettingGroup> {
             @Param("key") String key,
             @Param("value") String value,
             @Param("adminId") Long adminId,
-            @Param("now") LocalDateTime now);
+            @Param("now") Instant now);
 }

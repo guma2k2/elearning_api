@@ -7,7 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -34,7 +34,7 @@ public class Payment {
     private String bankCode;
     private String bankTranNo;
     private String cardType;
-    private LocalDateTime payDate;
+    private Instant payDate;
 
     @Column(name = "order_id")
     private UUID orderId;
@@ -59,18 +59,18 @@ public class Payment {
     /** The part paid for courses the student already owned. Null when there is nothing to refund. */
     private Long refundAmount;
 
-    private LocalDateTime refundedAt;
+    private Instant refundedAt;
 
     /** Null when nothing had to be paid. */
-    private LocalDateTime expiresAt;
+    private Instant expiresAt;
 
     /** When the first payment link was created. VNPay needs it to find the transaction. Null without a link. */
-    private LocalDateTime linkCreatedAt;
+    private Instant linkCreatedAt;
 
     /** When the outcome arrived from VNPay, or when the system stopped asking VNPay for it. Null before that. */
-    private LocalDateTime resultAt;
+    private Instant resultAt;
 
-    private LocalDateTime lastCheckAt;
+    private Instant lastCheckAt;
 
     /** How often VNPay was asked for the outcome. */
     private int checkCount;
@@ -80,7 +80,7 @@ public class Payment {
     @Column(length = 30)
     private EReviewReason reviewReason;
 
-    private LocalDateTime reviewedAt;
+    private Instant reviewedAt;
 
     /** The id of the admin who decided. */
     private Long reviewedBy;

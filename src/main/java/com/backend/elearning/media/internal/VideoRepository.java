@@ -2,7 +2,7 @@ package com.backend.elearning.media.internal;
 
 import com.backend.elearning.media.model.Video;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,7 +30,7 @@ public interface VideoRepository extends JpaRepository<Video, UUID> {
     @Transactional
     @Modifying
     @Query("update Video v set v.uploadedAt = :now where v.id = :id and v.deletedAt is null")
-    int markUploaded(@Param("id") UUID id, @Param("now") LocalDateTime now);
+    int markUploaded(@Param("id") UUID id, @Param("now") Instant now);
 
     /** A query, because deleting the entity would fail when another server already deleted the row. */
     @Transactional

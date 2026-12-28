@@ -15,7 +15,7 @@ import com.backend.elearning.course.model.CategoryGetVM;
 import com.backend.elearning.course.model.CategoryPostVM;
 import com.backend.elearning.course.model.CategoryVM;
 import com.backend.elearning.course.model.Course;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -54,8 +54,8 @@ public class CategoryServiceTest {
                 .publish(categoryPostVM.isPublish())
                 .parent(null)
                 .build();
-        category.setCreatedAt(LocalDateTime.now());
-        category.setUpdatedAt(LocalDateTime.now());
+        category.setCreatedAt(Instant.now());
+        category.setUpdatedAt(Instant.now());
 
         when(categoryRepository.countExistByName(categoryPostVM.name(), null)).thenReturn(0L);
         when(categoryRepository.saveAndFlush(Mockito.any(Category.class))).thenReturn(category);
@@ -101,8 +101,8 @@ public class CategoryServiceTest {
                 .publish(categoryPostVM.isPublish())
                 .parent(parentCategory)
                 .build();
-        category.setCreatedAt(LocalDateTime.now());
-        category.setUpdatedAt(LocalDateTime.now());
+        category.setCreatedAt(Instant.now());
+        category.setUpdatedAt(Instant.now());
 
         when(categoryRepository.countExistByName(categoryPostVM.name(), null)).thenReturn(0L);
         when(categoryRepository.findById(parentId)).thenReturn(Optional.of(parentCategory));

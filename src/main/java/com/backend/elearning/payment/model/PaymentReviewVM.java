@@ -1,7 +1,6 @@
 package com.backend.elearning.payment.model;
 
-import com.backend.elearning.common.util.DateTimeUtils;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 public record PaymentReviewVM(
@@ -15,10 +14,10 @@ public record PaymentReviewVM(
         EReviewReason reason,
         String txnRef,
         String bankTranNo,
-        String resultAt) {
+        Instant resultAt) {
 
     public static PaymentReviewVM fromModel(
-            Payment payment, String studentEmail, Long receivedAmount, LocalDateTime resultAt) {
+            Payment payment, String studentEmail, Long receivedAmount, Instant resultAt) {
         return new PaymentReviewVM(
                 payment.getId(),
                 payment.getOrderId(),
@@ -31,6 +30,6 @@ public record PaymentReviewVM(
                 payment.getReviewReason(),
                 payment.getTxnRef(),
                 payment.getBankTranNo(),
-                DateTimeUtils.convertLocalDateTimeToString(resultAt));
+                resultAt);
     }
 }

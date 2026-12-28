@@ -201,8 +201,8 @@ class OrderPriceTest extends PurchaseApiTest {
                 .param("month", "1")
                 .with(as(instructor, "INSTRUCTOR"))));
         String byCourse = body(mockMvc.perform(get("/api/v1/statistic/course")
-                .param("from", "2027-01-01 00:00:00")
-                .param("to", "2027-02-01 00:00:00")
+                .param("from", "2027-01-01T00:00:00")
+                .param("to", "2027-02-01T00:00:00")
                 .with(as(instructor, "INSTRUCTOR"))));
 
         assertThat(JsonPath.<Integer>read(year, "$.data[0].total")).isEqualTo(126_000);
@@ -220,7 +220,7 @@ class OrderPriceTest extends PurchaseApiTest {
         assertThat(order(order).getStatus()).isEqualTo(EOrderStatus.SUCCESS);
         assertThat(payment(order).getStatus()).isEqualTo(EPaymentStatus.COMPLETED);
         assertThat(payment(order).getAmount()).isZero();
-        assertThat(payment(order).getPayDate()).isEqualTo(NOW);
+        assertThat(payment(order).getPayDate()).isEqualTo(utc(NOW));
         assertThat(payment(order).getRefundAmount()).isNull();
         assertThat(enrollments(student, courseId)).isEqualTo(1);
         expectError(requestPaymentLink(order), "400", ErrorCode.PAYMENT_ALREADY_PROCESSED);

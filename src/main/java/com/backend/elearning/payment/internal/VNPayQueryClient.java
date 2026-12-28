@@ -1,6 +1,6 @@
 package com.backend.elearning.payment.internal;
 
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.payment.internal.PaymentConstant.VNPayParam;
 import com.backend.elearning.payment.model.Payment;
 import java.time.Duration;
@@ -50,9 +50,9 @@ public class VNPayQueryClient {
 
     private final RestClient restClient;
     private final VNPayConfig vnPayConfig;
-    private final VietnamClock clock;
+    private final UtcClock clock;
 
-    public VNPayQueryClient(RestClient.Builder builder, VNPayConfig vnPayConfig, VietnamClock clock) {
+    public VNPayQueryClient(RestClient.Builder builder, VNPayConfig vnPayConfig, UtcClock clock) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory();
         requestFactory.setReadTimeout(TIMEOUT);
         this.restClient = builder.requestFactory(requestFactory).build();
@@ -90,8 +90,8 @@ public class VNPayQueryClient {
         request.put(VNPayParam.COMMAND, COMMAND);
         request.put(VNPayParam.TMN_CODE, vnPayConfig.getVnp_TmnCode());
         request.put(VNPayParam.TXN_REF, payment.getTxnRef());
-        request.put("vnp_TransactionDate", payment.getLinkCreatedAt().format(VNPayConfig.TIME_FORMAT));
-        request.put(VNPayParam.CREATE_DATE, clock.now().format(VNPayConfig.TIME_FORMAT));
+        request.put("vnp_TransactionDate", VNPayConfig.TIME_FORMAT.format(payment.getLinkCreatedAt()));
+        request.put(VNPayParam.CREATE_DATE, VNPayConfig.TIME_FORMAT.format(clock.now()));
         request.put(VNPayParam.IP_ADDRESS, SERVER_IP_ADDRESS);
         request.put(VNPayParam.ORDER_INFO, VNPayConfig.orderInfo(payment));
         request.put(VNPayParam.SECURE_HASH, sign(String.join("|", request.values())));

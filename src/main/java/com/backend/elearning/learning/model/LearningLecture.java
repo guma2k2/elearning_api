@@ -12,7 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -45,7 +45,7 @@ public class LearningLecture {
     @JoinColumn(name = "lecture_id")
     private Lecture lecture;
 
-    private LocalDateTime accessTime;
+    private Instant accessTime;
 
     @Builder.Default
     private int watchingSecond = 0;

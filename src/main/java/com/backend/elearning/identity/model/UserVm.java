@@ -1,5 +1,6 @@
 package com.backend.elearning.identity.model;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.userdetails.UserDetails;
 
 public record UserVm(
@@ -11,7 +12,8 @@ public record UserVm(
         boolean active,
         String photoURL,
         String dateOfBirth,
-        String role) {
+        String role,
+        @Nullable String timezone) {
     public static UserVm fromAccount(UserDetails account) {
         return account instanceof User staff ? fromModel(staff) : fromModelStudent((Student) account);
     }
@@ -26,7 +28,8 @@ public record UserVm(
                 user.isActive(),
                 user.getPhoto(),
                 user.getDateOfBirth().toString(),
-                user.getRole().name());
+                user.getRole().name(),
+                user.getTimezone());
     }
 
     public static UserVm fromModelStudent(Student student) {
@@ -42,6 +45,7 @@ public record UserVm(
                 student.isActive(),
                 student.getPhoto(),
                 dateOfBirth,
-                ERole.ROLE_STUDENT.name());
+                ERole.ROLE_STUDENT.name(),
+                student.getTimezone());
     }
 }

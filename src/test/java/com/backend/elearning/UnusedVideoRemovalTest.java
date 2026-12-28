@@ -186,7 +186,7 @@ class UnusedVideoRemovalTest extends VideoApiTest {
 
     private UUID unusedForADay() {
         UUID video = saveVideo(owner);
-        transaction.executeWithoutResult(_ -> video(video).setUnusedSince(NOW.minusDays(1)));
+        transaction.executeWithoutResult(_ -> video(video).setUnusedSince(utc(NOW.minusDays(1))));
         return video;
     }
 

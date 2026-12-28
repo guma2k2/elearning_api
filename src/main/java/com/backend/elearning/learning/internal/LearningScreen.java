@@ -6,7 +6,7 @@ import com.backend.elearning.course.model.ECurriculumType;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.QuizVM;
 import com.backend.elearning.learning.model.LearningQuizVM;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
@@ -74,7 +74,7 @@ public class LearningScreen {
     }
 
     private record LastUsed(Long sectionId, ECurriculumType type, ItemProgress saved) {
-        LocalDateTime accessTime() {
+        Instant accessTime() {
             return saved.accessTime();
         }
     }

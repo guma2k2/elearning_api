@@ -24,6 +24,7 @@ import com.backend.elearning.review.model.ReviewStatus;
 import com.jayway.jsonpath.JsonPath;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
@@ -220,10 +221,30 @@ class CourseListTest extends CourseApiTest {
                 .andExpect(jsonPath("$.data.content[*].id")
                         .value(contains(large.intValue(), empty.intValue(), courseId.intValue())))
                 .andExpect(jsonPath("$.data.content[*].total_lectures").value(contains(4, 0, 2)))
-                .andExpect(jsonPath("$.data.content[*].total_duration_course")
-                        .value(contains("1 giờ 0 phút", "0 phút 0 giây", "2 phút 5 giây")))
+                .andExpect(jsonPath("$.data.content[*].total_duration_course").value(contains(3600, 0, 125)))
                 .andExpect(jsonPath("$.data.content[*].created_by")
                         .value(contains("In Structor", "In Structor", "In Structor")));
+    }
+
+    @Test
+    void everyPlaceShowsTheSecondsOfAllLectures() throws Exception {
+        addSections(courseId, 1, 205);
+        addToCart(courseId);
+        sell(courseId, 50);
+        RequestPostProcessor student = as(enrolledStudent, "STUDENT");
+
+        for (Map.Entry<MockHttpServletRequestBuilder, String> place : Map.of(
+                        get("/api/v1/courses/{id}", courseId), "$.data",
+                        search(), "$.data.content[0]",
+                        get(BY_CATEGORY, category), "$.data[0]",
+                        get(CARTS).with(student), "$.data[0].course",
+                        get(MY_COURSES).with(student), "$.data[0].course",
+                        get(BEST_SELLERS), "$.data[?(@.id == %d)]".formatted(courseId))
+                .entrySet()) {
+            mockMvc.perform(place.getKey())
+                    .andExpect(jsonPath(place.getValue() + ".total_duration_course")
+                            .value(330));
+        }
     }
 
     @Test

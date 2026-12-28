@@ -1,16 +1,20 @@
 package com.backend.elearning.identity.model;
 
-import jakarta.validation.constraints.NotBlank;
+import com.backend.elearning.common.validation.KnownTimeZone;
 
-/** Email and password are here only so that a request that still sends them can be rejected. */
+/**
+ * Email and password are here only so that a request that still sends them can be rejected. A missing name or time zone
+ * keeps the saved one.
+ */
 public record StudentPutVM(
         Long id,
         String email,
-        @NotBlank(message = "first name must not be blank") String firstName,
-        @NotBlank(message = "last name must not be blank") String lastName,
+        String firstName,
+        String lastName,
         String password,
         String gender,
         String photo,
         Integer day,
         Integer month,
-        Integer year) {}
+        Integer year,
+        @KnownTimeZone String timezone) {}

@@ -18,7 +18,8 @@ import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.payment.model.PaymentTransaction;
 import com.backend.elearning.payment.service.PaymentService;
 import com.jayway.jsonpath.JsonPath;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -196,8 +197,8 @@ abstract class SePayApiTest extends PurchaseApiTest {
     }
 
     protected long revenue() {
-        LocalDateTime start = NOW.toLocalDate().withDayOfYear(1).atStartOfDay();
-        return orderDetailService.findDailyRevenue(start, start.plusYears(1), null).stream()
+        LocalDate start = NOW.toLocalDate().withDayOfYear(1);
+        return orderDetailService.findDailyRevenue(start, start.plusYears(1), ZoneOffset.UTC, null).stream()
                 .mapToLong(DailyRevenueDto::total)
                 .sum();
     }

@@ -55,7 +55,7 @@ class InstructorPayoutTest extends PayoutApiTest {
                                 "amount",
                                 30,
                                 "earned_at",
-                                "10/01/2027 12:00:00",
+                                "2027-01-10T12:00:00Z",
                                 "paid",
                                 false),
                         Map.of(
@@ -68,7 +68,7 @@ class InstructorPayoutTest extends PayoutApiTest {
                                 "amount",
                                 100,
                                 "earned_at",
-                                "31/12/2026 23:59:59",
+                                "2026-12-31T23:59:59Z",
                                 "paid",
                                 true));
     }
@@ -125,7 +125,7 @@ class InstructorPayoutTest extends PayoutApiTest {
                 "reference",
                 "FT27032000001",
                 "paid_at",
-                "10/01/2027 12:00:00",
+                "2027-01-10T12:00:00Z",
                 "account_number",
                 NUMBER);
     }

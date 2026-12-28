@@ -82,7 +82,11 @@ class CouponApiTest extends PurchaseApiTest {
                 "start_time | null",
                 "start_time | \"\"",
                 "start_time | \"2027-01-01\"",
-                "start_time | \"2027-02-31 00:00:00\"",
+                "start_time | \"2027-02-31T00:00:00\"",
+                "start_time | \"2027-01-01 00:00:00\"",
+                "start_time | \"2027-01-01T00:00:00Z\"",
+                "start_time | \"2027-01-01T00:00:00+07:00\"",
+                "start_time | \"2027-01-01T00:00:00.5\"",
                 "end_time | null",
                 "end_time | \"01/02/2027 00:00:00\""
             })

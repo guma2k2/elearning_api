@@ -1,9 +1,8 @@
 package com.backend.elearning.order.internal;
 
 import com.backend.elearning.order.api.CourseRevenueDto;
-import com.backend.elearning.order.api.DailyRevenueDto;
 import com.backend.elearning.order.model.OrderDetail;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -61,22 +60,28 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
     List<OrderDetail> findByStudentIdAndCourseIds(
             @Param("studentId") Long studentId, @Param("courseIds") Collection<Long> courseIds);
 
-    /** Days without sales are left out. Without an email, the courses of everyone count. */
-    @Query("""
-        select new com.backend.elearning.order.api.DailyRevenueDto(
-            cast(o.completedAt as LocalDate), sum(od.finalPrice))
-        from OrderDetail od
-        join od.order o
-        join od.course c
-        left join c.user u
-        where o.status = 'SUCCESS' and od.alreadyOwned = false
-            and o.completedAt >= :start and o.completedAt < :end
-            and (:email is null or u.email = :email)
-        group by cast(o.completedAt as LocalDate)
+    /**
+     * Days without sales are left out. Without an email, the courses of everyone count. The days come as times,
+     * because PostgreSQL does not know every time zone of Java, such as Asia/Saigon.
+     *
+     * @param laterDays the start of every day after the first one, sorted. The first day has the number 0
+     */
+    @Query(nativeQuery = true, value = """
+        select width_bucket(cast(o.completed_at as timestamptz), cast(:laterDays as timestamptz[])) as day_number,
+            cast(sum(od.final_price) as bigint) as total
+        from order_detail od
+        join orders o on o.id = od.order_id
+        join course c on c.id = od.course_id
+        left join "user" u on u.id = c.user_id
+        where o.status = 'SUCCESS' and od.already_owned = false
+            and o.completed_at >= :start and o.completed_at < :end
+            and (cast(:email as text) is null or u.email = :email)
+        group by 1
     """)
-    List<DailyRevenueDto> findDailyRevenue(
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end,
+    List<DailyRevenueProjection> findDailyRevenue(
+            @Param("start") Instant start,
+            @Param("end") Instant end,
+            @Param("laterDays") Instant[] laterDays,
             @Param("email") @Nullable String email);
 
     /** Highest revenue first. Without an email, the courses of everyone count. */
@@ -93,9 +98,7 @@ public interface OrderDetailRepository extends JpaRepository<OrderDetail, Long> 
         order by sum(od.finalPrice) desc, c.id
     """)
     List<CourseRevenueDto> findCourseRevenue(
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end,
-            @Param("email") @Nullable String email);
+            @Param("start") Instant start, @Param("end") Instant end, @Param("email") @Nullable String email);
 
     @Query("""
         select c

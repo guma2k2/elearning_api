@@ -57,6 +57,10 @@ public class User extends AbstractAuditEntity implements MfaAccount {
 
     private LocalDate dateOfBirth;
 
+    // An IANA name. Null counts as UTC.
+    @Column(length = 50)
+    private String timezone;
+
     @Enumerated(EnumType.STRING)
     private ERole role;
 

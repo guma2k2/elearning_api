@@ -41,9 +41,10 @@ class PromotionApiTest extends PurchaseApiTest {
                 "discount_percent | 101",
                 "discount_percent | 10.5",
                 "start_time | null",
-                "start_time | \"2027-01-01T00:00:00\"",
+                "start_time | \"2027-01-01 00:00:00\"",
+                "start_time | \"2027-01-01T00:00:00Z\"",
                 "end_time | null",
-                "end_time | \"2027-13-01 00:00:00\""
+                "end_time | \"2027-13-01T00:00:00\""
             })
     void invalidDataIsRefusedAndNothingIsSaved(String field, String value) throws Exception {
         Long promotion = createPromotion(10, NOW, END);
@@ -108,7 +109,7 @@ class PromotionApiTest extends PurchaseApiTest {
                 "400",
                 ErrorCode.PROMOTION_CONFLICT);
 
-        assertThat(promotion(later).getStartTime()).isEqualTo(END);
+        assertThat(promotion(later).getStartTime()).isEqualTo(utc(END));
         assertThat(promotion(later).getName()).isEqualTo("Sale");
         assertThat(promotion(later).getDiscountPercent()).isEqualTo(20);
     }

@@ -17,6 +17,7 @@ import com.backend.elearning.common.security.TokenSessions;
 import com.backend.elearning.course.model.CategoryPostVM;
 import com.backend.elearning.course.model.CategoryVM;
 import com.backend.elearning.course.service.CategoryService;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,9 +63,22 @@ public class CategoryControllerTest {
         String keyword = "test";
 
         List<CategoryVM> categories = List.of(
-                new CategoryVM(1, "Category 1", "Description 1", true, "2024-08-01T12:00:00", "2024-08-01T12:00:00", 0),
                 new CategoryVM(
-                        2, "Category 2", "Description 2", false, "2024-08-01T12:00:00", "2024-08-01T12:00:00", 1));
+                        1,
+                        "Category 1",
+                        "Description 1",
+                        true,
+                        Instant.parse("2024-08-01T12:00:00Z"),
+                        Instant.parse("2024-08-01T12:00:00Z"),
+                        0),
+                new CategoryVM(
+                        2,
+                        "Category 2",
+                        "Description 2",
+                        false,
+                        Instant.parse("2024-08-01T12:00:00Z"),
+                        Instant.parse("2024-08-01T12:00:00Z"),
+                        1));
         PageResponse<CategoryVM> pageResponse = new PageResponse<>(pageNum, pageSize, 1, 2L, categories);
 
         when(categoryService.getPageableCategories(pageNum, pageSize, keyword)).thenReturn(pageResponse);
@@ -91,9 +105,9 @@ public class CategoryControllerTest {
                 .andExpect(jsonPath("$.data.content[0].is_publish")
                         .value(categories.get(0).isPublish()))
                 .andExpect(jsonPath("$.data.content[0].created_at")
-                        .value(categories.get(0).createdAt()))
+                        .value(categories.get(0).createdAt().toString()))
                 .andExpect(jsonPath("$.data.content[0].updated_at")
-                        .value(categories.get(0).updatedAt()))
+                        .value(categories.get(0).updatedAt().toString()))
                 .andExpect(jsonPath("$.data.content[0].parent_id")
                         .value(categories.get(0).parentId()))
                 .andExpect(
@@ -105,9 +119,9 @@ public class CategoryControllerTest {
                 .andExpect(jsonPath("$.data.content[1].is_publish")
                         .value(categories.get(1).isPublish()))
                 .andExpect(jsonPath("$.data.content[1].created_at")
-                        .value(categories.get(1).createdAt()))
+                        .value(categories.get(1).createdAt().toString()))
                 .andExpect(jsonPath("$.data.content[1].updated_at")
-                        .value(categories.get(1).updatedAt()))
+                        .value(categories.get(1).updatedAt().toString()))
                 .andExpect(jsonPath("$.data.content[1].parent_id")
                         .value(categories.get(1).parentId()));
     }
@@ -117,7 +131,13 @@ public class CategoryControllerTest {
         // Given
         CategoryPostVM categoryPostVM = new CategoryPostVM(null, "New Category", "New Description", true, null);
         CategoryVM categoryVM = new CategoryVM(
-                1, "New Category", "New Description", true, "2024-08-01T12:00:00", "2024-08-01T12:00:00", 0);
+                1,
+                "New Category",
+                "New Description",
+                true,
+                Instant.parse("2024-08-01T12:00:00Z"),
+                Instant.parse("2024-08-01T12:00:00Z"),
+                0);
         when(categoryService.create(any(CategoryPostVM.class))).thenReturn(categoryVM);
 
         // When & Then
@@ -130,8 +150,10 @@ public class CategoryControllerTest {
                 .andExpect(jsonPath("$.data.name").value(categoryVM.name()))
                 .andExpect(jsonPath("$.data.description").value(categoryVM.description()))
                 .andExpect(jsonPath("$.data.is_publish").value(categoryVM.isPublish()))
-                .andExpect(jsonPath("$.data.created_at").value(categoryVM.createdAt()))
-                .andExpect(jsonPath("$.data.updated_at").value(categoryVM.updatedAt()))
+                .andExpect(jsonPath("$.data.created_at")
+                        .value(categoryVM.createdAt().toString()))
+                .andExpect(jsonPath("$.data.updated_at")
+                        .value(categoryVM.updatedAt().toString()))
                 .andExpect(jsonPath("$.data.parent_id").value(categoryVM.parentId()));
     }
 

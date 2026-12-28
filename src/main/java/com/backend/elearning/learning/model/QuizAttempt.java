@@ -12,7 +12,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -50,5 +50,5 @@ public class QuizAttempt {
     private boolean passed;
 
     @Column(nullable = false)
-    private LocalDateTime submittedAt;
+    private Instant submittedAt;
 }

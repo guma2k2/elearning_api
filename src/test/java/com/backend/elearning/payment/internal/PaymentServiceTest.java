@@ -9,7 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
@@ -68,7 +68,7 @@ class PaymentServiceTest {
                 transactionRepository,
                 new PaymentOutcome(transactionRepository, eventPublisher),
                 eventPublisher,
-                new VietnamClock(),
+                new UtcClock(),
                 userService,
                 studentService);
         payment = Payment.builder()

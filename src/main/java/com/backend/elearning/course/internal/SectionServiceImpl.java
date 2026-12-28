@@ -2,7 +2,6 @@ package com.backend.elearning.course.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
-import com.backend.elearning.common.util.DateTimeUtils;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.Curriculum;
 import com.backend.elearning.course.model.ECurriculumType;
@@ -158,10 +157,7 @@ public class SectionServiceImpl implements SectionService {
             lectureVm.setVideoId(lecture.getVideoId());
             lectureVm.setLectureDetails(lecture.getLectureDetails());
             lectureVm.setNumber(lecture.getNumber());
-            String formatedUpdatedAt = lecture.getUpdatedAt() != null
-                    ? DateTimeUtils.convertLocalDateTimeToMonthYearText(lecture.getUpdatedAt())
-                    : "";
-            lectureVm.setUpdatedAt(formatedUpdatedAt);
+            lectureVm.setUpdatedAt(lecture.getUpdatedAt());
             String formattedDuration = convertSecondToFormattedDuration(lecture.getDuration());
             lectureVm.setWatchingSecond(0);
             lectureVm.setFinished(false);
@@ -180,10 +176,7 @@ public class SectionServiceImpl implements SectionService {
             quizVM.setType(ECurriculumType.quiz);
             List<QuestionVM> questionVMS = questionService.getByQuizId(quiz.getId());
             quizVM.setQuestions(questionVMS);
-            String formatedUpdatedAt = quiz.getUpdatedAt() != null
-                    ? DateTimeUtils.convertLocalDateTimeToMonthYearText(quiz.getUpdatedAt())
-                    : "";
-            quizVM.setUpdatedAt(formatedUpdatedAt);
+            quizVM.setUpdatedAt(quiz.getUpdatedAt());
             quizVM.setFinished(false);
             curriculumList.add(quizVM);
         }

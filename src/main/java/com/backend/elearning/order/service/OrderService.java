@@ -7,8 +7,10 @@ import com.backend.elearning.order.model.OrderPostDto;
 import com.backend.elearning.order.model.OrderStatusPostVM;
 import com.backend.elearning.order.model.OrderStatusVM;
 import com.backend.elearning.order.model.OrderVM;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 public interface OrderService {
     UUID createOrder(OrderPostDto orderPostDto);
@@ -23,6 +25,17 @@ public interface OrderService {
     /** Admins can only cancel an unpaid order. */
     void updateOrderStatus(UUID orderId, OrderStatusPostVM orderStatusPostVM);
 
+    /**
+     * Returns the orders that were created from the first until the whole last second. Each limit can be left out.
+     *
+     * @param timezone of the limits, or the time zone of the admin's account when null
+     */
     PageResponse<AdminOrderVM> getPageableOrders(
-            int pageNum, int pageSize, UUID orderId, EOrderStatus status, String date);
+            int pageNum,
+            int pageSize,
+            @Nullable UUID orderId,
+            @Nullable EOrderStatus status,
+            @Nullable LocalDateTime from,
+            @Nullable LocalDateTime to,
+            @Nullable String timezone);
 }

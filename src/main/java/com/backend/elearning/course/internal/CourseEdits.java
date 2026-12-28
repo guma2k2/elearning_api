@@ -2,11 +2,11 @@ package com.backend.elearning.course.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.service.CourseAccess;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -53,11 +53,8 @@ public class CourseEdits {
                 .orElseThrow(() -> new ApplicationException(ErrorCode.COURSE_NOT_FOUND, courseId));
     }
 
-    /**
-     * Read it only while the course is locked, so that edits and reviews get times in the order they ran. PostgreSQL
-     * stores microseconds, and the value in a response must equal the stored one.
-     */
-    static LocalDateTime now() {
-        return LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+    /** Read it only while the course is locked, so that edits and reviews get times in the order they ran. */
+    static Instant now() {
+        return UtcClock.read();
     }
 }

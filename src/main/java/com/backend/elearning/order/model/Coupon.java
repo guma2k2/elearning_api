@@ -8,7 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -38,8 +38,8 @@ public class Coupon extends AbstractAuditEntity {
     @Column(unique = true)
     private String code;
 
-    private LocalDateTime startTime;
-    private LocalDateTime endTime;
+    private Instant startTime;
+    private Instant endTime;
 
     /** How many orders of all students together can use the coupon. Null means no limit. */
     private Integer maxUses;
@@ -53,7 +53,7 @@ public class Coupon extends AbstractAuditEntity {
         return code.strip().toUpperCase(Locale.ROOT);
     }
 
-    public boolean isRunningAt(LocalDateTime time) {
+    public boolean isRunningAt(Instant time) {
         return !time.isBefore(startTime) && time.isBefore(endTime);
     }
 }

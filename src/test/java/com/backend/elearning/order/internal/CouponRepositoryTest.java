@@ -6,7 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.backend.elearning.TestConfig;
 import com.backend.elearning.order.model.Coupon;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,15 +32,15 @@ public class CouponRepositoryTest {
         Coupon coupon1 = Coupon.builder()
                 .discountPercent(10)
                 .code("DISCOUNT10")
-                .startTime(LocalDateTime.now().minusDays(1))
-                .endTime(LocalDateTime.now().plusDays(1))
+                .startTime(Instant.now().minus(1, ChronoUnit.DAYS))
+                .endTime(Instant.now().plus(1, ChronoUnit.DAYS))
                 .build();
 
         Coupon coupon2 = Coupon.builder()
                 .discountPercent(20)
                 .code("DISCOUNT20")
-                .startTime(LocalDateTime.now().minusDays(1))
-                .endTime(LocalDateTime.now().plusDays(1))
+                .startTime(Instant.now().minus(1, ChronoUnit.DAYS))
+                .endTime(Instant.now().plus(1, ChronoUnit.DAYS))
                 .build();
 
         couponRepository.saveAll(List.of(coupon1, coupon2));

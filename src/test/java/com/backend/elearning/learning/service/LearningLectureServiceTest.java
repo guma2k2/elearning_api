@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.course.model.Section;
@@ -50,7 +50,7 @@ public class LearningLectureServiceTest {
     @BeforeEach
     public void beforeEach() {
         learningLectureService = new LearningLectureService(
-                learningLectureRepository, lectureService, studentService, enrollmentLookup, new VietnamClock());
+                learningLectureRepository, lectureService, studentService, enrollmentLookup, new UtcClock());
         SecurityContextHolder.setContext(securityContext);
     }
 

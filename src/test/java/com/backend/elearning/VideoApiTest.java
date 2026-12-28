@@ -6,7 +6,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.media.model.Video;
 import com.jayway.jsonpath.JsonPath;
@@ -52,7 +52,7 @@ abstract class VideoApiTest extends CourseApiTest {
     protected S3Presigner s3Presigner;
 
     @MockitoSpyBean
-    protected VietnamClock clock;
+    protected UtcClock clock;
 
     static S3Presigner s3Presigner() {
         return S3Presigner.builder()
@@ -85,7 +85,7 @@ abstract class VideoApiTest extends CourseApiTest {
     }
 
     protected void setTime(LocalDateTime time) {
-        doReturn(time).when(clock).now();
+        doReturn(utc(time)).when(clock).now();
     }
 
     protected ResultActions send(HttpMethod method, String path, String json, RequestPostProcessor caller)

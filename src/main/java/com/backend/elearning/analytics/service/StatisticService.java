@@ -6,8 +6,10 @@ import com.backend.elearning.analytics.model.StatisticTime;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
+import com.backend.elearning.common.util.LocalTimes;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.service.StaffTimeZones;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.learning.service.LearningCourseService;
 import com.backend.elearning.order.api.DailyRevenueDto;
@@ -18,6 +20,7 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -50,6 +53,7 @@ public class StatisticService {
     StudentService studentService;
     OrderDetailService orderDetailService;
     LearningCourseService learningCourseService;
+    StaffTimeZones staffTimeZones;
 
     @Transactional(readOnly = true)
     public Dashboard getDashboard() {
@@ -64,7 +68,7 @@ public class StatisticService {
                 totalStudents);
     }
 
-    /** Returns every month of the year or, with a month, every day of it. */
+    /** Returns every month of the year or, with a month, every day of it, in the time zone of the caller. */
     @Transactional(readOnly = true)
     public List<StatisticTime> getByTime(int year, @Nullable Integer month) {
         if (month == null) {
@@ -83,7 +87,7 @@ public class StatisticService {
             LocalDate start, LocalDate end, Function<LocalDate, Integer> periodOf, int periods, String namePattern) {
         Map<Integer, Long> totals =
                 orderDetailService
-                        .findDailyRevenue(start.atStartOfDay(), end.atStartOfDay(), currentInstructorEmail())
+                        .findDailyRevenue(start, end, staffTimeZones.ofCaller(), currentInstructorEmail())
                         .stream()
                         .collect(Collectors.groupingBy(
                                 day -> periodOf.apply(day.date()), Collectors.summingLong(DailyRevenueDto::total)));
@@ -97,8 +101,14 @@ public class StatisticService {
         if (from.isAfter(to)) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
+        ZoneId zone = staffTimeZones.ofCaller();
         // The whole last second counts, because the time of an order has microseconds.
-        return orderDetailService.findCourseRevenue(from, to.plusSeconds(1), currentInstructorEmail()).stream()
+        return orderDetailService
+                .findCourseRevenue(
+                        LocalTimes.toInstant(from, zone),
+                        LocalTimes.toInstant(to, zone).plusSeconds(1),
+                        currentInstructorEmail())
+                .stream()
                 .map(dto -> new StatisticCourse(dto.courseId(), dto.course(), dto.quantity(), dto.price()))
                 .toList();
     }

@@ -2,7 +2,7 @@ package com.backend.elearning.payment.internal;
 
 import com.backend.elearning.payment.model.Payment;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -22,7 +22,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     Optional<Payment> findByOrderIdAndStudentId(UUID orderId, Long studentId);
 
     @Query("select p.orderId from Payment p where p.status = 'PENDING' and p.expiresAt <= :now order by p.id")
-    List<UUID> findExpiredOrderIds(@Param("now") LocalDateTime now);
+    List<UUID> findExpiredOrderIds(@Param("now") Instant now);
 
     /** Payments that a student may have paid on VNPay's page, whatever happened to their order. */
     @Query("""
@@ -32,8 +32,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
             and (p.lastCheckAt is null or p.lastCheckAt <= :lastCheckUntil)
         order by p.expiresAt, p.id
     """)
-    List<Payment> findWithoutResult(
-            @Param("now") LocalDateTime now, @Param("lastCheckUntil") LocalDateTime lastCheckUntil);
+    List<Payment> findWithoutResult(@Param("now") Instant now, @Param("lastCheckUntil") Instant lastCheckUntil);
 
     // Locked because VNPay's IPN and the student's callback can confirm the same payment at once.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.payment.internal.VNPayUtils;
 import com.backend.elearning.payment.model.Payment;
@@ -44,10 +44,10 @@ abstract class PurchaseApiTest extends CourseApiTest {
     protected static final RequestPostProcessor ADMIN = as("admin", "ADMIN");
     protected static final LocalDateTime NOW = LocalDateTime.of(2027, 1, 10, 12, 0);
 
-    private static final DateTimeFormatter REQUEST_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter REQUEST_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     @MockitoSpyBean
-    protected VietnamClock clock;
+    protected UtcClock clock;
 
     @Autowired
     private EventPublicationRegistry eventPublications;
@@ -63,8 +63,9 @@ abstract class PurchaseApiTest extends CourseApiTest {
         setTime(NOW);
     }
 
+    /** In UTC, which is also the time zone of an account without one. */
     protected void setTime(LocalDateTime time) {
-        doReturn(time).when(clock).now();
+        doReturn(utc(time)).when(clock).now();
     }
 
     /** Creates a second course. The student stays the same. */

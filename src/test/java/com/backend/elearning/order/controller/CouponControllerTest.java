@@ -19,6 +19,7 @@ import com.backend.elearning.order.model.AdminCouponVM;
 import com.backend.elearning.order.model.CouponPostVM;
 import com.backend.elearning.order.model.CouponVM;
 import com.backend.elearning.order.service.CouponService;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -63,9 +64,15 @@ public class CouponControllerTest {
     @Test
     void createCoupon_ShouldReturnCreated_WhenCouponIsCreated() throws Exception {
         // Given
-        CouponPostVM couponPostVM = new CouponPostVM("DISCOUNT20", 20, null, START, END);
-        AdminCouponVM couponVM =
-                new AdminCouponVM(1L, 20, "DISCOUNT20", "2024-09-01T00:00:00", "2024-09-30T23:59:59", null, 0);
+        CouponPostVM couponPostVM = new CouponPostVM("DISCOUNT20", 20, null, START, END, null);
+        AdminCouponVM couponVM = new AdminCouponVM(
+                1L,
+                20,
+                "DISCOUNT20",
+                Instant.parse("2024-09-01T00:00:00Z"),
+                Instant.parse("2024-09-30T23:59:59Z"),
+                null,
+                0);
 
         when(couponService.createCoupon(any(CouponPostVM.class))).thenReturn(couponVM);
 
@@ -83,9 +90,15 @@ public class CouponControllerTest {
     void updateCoupon_ShouldReturnOk_WhenCouponIsUpdated() throws Exception {
         // Given
         Long couponId = 1L;
-        CouponPostVM couponPostVM = new CouponPostVM("DISCOUNT25", 25, null, START, END);
-        AdminCouponVM updatedCouponVM =
-                new AdminCouponVM(couponId, 25, "DISCOUNT25", "2024-09-01T00:00:00", "2024-09-30T23:59:59", null, 0);
+        CouponPostVM couponPostVM = new CouponPostVM("DISCOUNT25", 25, null, START, END, null);
+        AdminCouponVM updatedCouponVM = new AdminCouponVM(
+                couponId,
+                25,
+                "DISCOUNT25",
+                Instant.parse("2024-09-01T00:00:00Z"),
+                Instant.parse("2024-09-30T23:59:59Z"),
+                null,
+                0);
 
         when(couponService.updateCoupon(any(CouponPostVM.class), eq(couponId))).thenReturn(updatedCouponVM);
 
@@ -108,7 +121,13 @@ public class CouponControllerTest {
                 10,
                 100,
                 List.of(new AdminCouponVM(
-                        1L, 20, "DISCOUNT20", "2024-09-01T00:00:00", "2024-09-30T23:59:59", null, 0)));
+                        1L,
+                        20,
+                        "DISCOUNT20",
+                        Instant.parse("2024-09-01T00:00:00Z"),
+                        Instant.parse("2024-09-30T23:59:59Z"),
+                        null,
+                        0)));
 
         when(couponService.getPageableCoupons(anyInt(), anyInt())).thenReturn(pageableCoupons);
 
@@ -140,7 +159,8 @@ public class CouponControllerTest {
         String couponCode = "DISCOUNT2024";
 
         // Create a CouponVM object to return when couponService.getByCode() is called
-        CouponVM couponVm = new CouponVM(1L, 20, couponCode, "2024-01-01T00:00:00", "2024-12-31T23:59:59");
+        CouponVM couponVm = new CouponVM(
+                1L, 20, couponCode, Instant.parse("2024-01-01T00:00:00Z"), Instant.parse("2024-12-31T23:59:59Z"));
 
         // Mock the couponService behavior
         when(couponService.getByCode(couponCode)).thenReturn(couponVm);
@@ -155,7 +175,8 @@ public class CouponControllerTest {
                 .andExpect(jsonPath("$.data.id").value(couponVm.id()))
                 .andExpect(jsonPath("$.data.discount_percent").value(couponVm.discountPercent()))
                 .andExpect(jsonPath("$.data.code").value(couponVm.code()))
-                .andExpect(jsonPath("$.data.start_time").value(couponVm.startTime()))
-                .andExpect(jsonPath("$.data.end_time").value(couponVm.endTime()));
+                .andExpect(
+                        jsonPath("$.data.start_time").value(couponVm.startTime().toString()))
+                .andExpect(jsonPath("$.data.end_time").value(couponVm.endTime().toString()));
     }
 }

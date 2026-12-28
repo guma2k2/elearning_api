@@ -2,6 +2,7 @@ package com.backend.elearning.review.model;
 
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
+import java.time.Instant;
 
 /** A review as anyone may see it: without the student's email and without the reason of an earlier refusal. */
 public record PublicReviewVM(
@@ -9,8 +10,8 @@ public record PublicReviewVM(
         String content,
         int ratingStar,
         Reviewer student,
-        String createdAt,
-        String updatedAt,
+        Instant createdAt,
+        Instant updatedAt,
         String status,
         String reason) {
 

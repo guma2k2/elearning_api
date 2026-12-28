@@ -3,10 +3,12 @@ package com.backend.elearning.order.internal;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderStatusVM;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -89,15 +91,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
         """)
     Optional<Order> findByIdCustom(@Param("id") UUID orderId);
 
-    @Query("""
-            select o
-            from Order o
-            left join fetch o.student s
-            left join fetch o.coupon
-            left join fetch o.orderDetails
-        """)
-    Page<Order> findAllCustom(Pageable pageable);
-
+    // The casts tell PostgreSQL the type of a limit that is null.
     @Query("""
             select o
             from Order o
@@ -105,9 +99,14 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             left join fetch o.coupon
             left join fetch o.orderDetails
             where o.id = :orderId
-            and (:date IS NULL or DATE(o.createdAt) = DATE(cast(:date as string)))
+            and (cast(:start as Instant) is null or o.createdAt >= :start)
+            and (cast(:end as Instant) is null or o.createdAt < :end)
         """)
-    Page<Order> findAllCustomWithId(Pageable pageable, @Param("orderId") UUID orderId, @Param("date") String date);
+    Page<Order> findAllCustomWithId(
+            Pageable pageable,
+            @Param("orderId") UUID orderId,
+            @Param("start") @Nullable Instant start,
+            @Param("end") @Nullable Instant end);
 
     @Query("""
             select o
@@ -116,10 +115,14 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             left join fetch o.coupon
             left join fetch o.orderDetails
             where o.status = :status
-            and (:date IS NULL or DATE(o.createdAt) = DATE(cast(:date as string)))
+            and (cast(:start as Instant) is null or o.createdAt >= :start)
+            and (cast(:end as Instant) is null or o.createdAt < :end)
         """)
     Page<Order> findAllCustomWithStatus(
-            Pageable pageable, @Param("status") EOrderStatus status, @Param("date") String date);
+            Pageable pageable,
+            @Param("status") EOrderStatus status,
+            @Param("start") @Nullable Instant start,
+            @Param("end") @Nullable Instant end);
 
     @Query("""
             select o
@@ -128,13 +131,15 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             left join fetch o.coupon
             left join fetch o.orderDetails
             where o.status = :status and o.id = :orderId
-            and (:date IS NULL or DATE(o.createdAt) = DATE(cast(:date as string)))
+            and (cast(:start as Instant) is null or o.createdAt >= :start)
+            and (cast(:end as Instant) is null or o.createdAt < :end)
         """)
     Page<Order> findAllCustomWithStatusAndId(
             Pageable pageable,
             @Param("status") EOrderStatus status,
             @Param("orderId") UUID orderId,
-            @Param("date") String date);
+            @Param("start") @Nullable Instant start,
+            @Param("end") @Nullable Instant end);
 
     @Query("""
             select o
@@ -142,7 +147,9 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             left join fetch o.student s
             left join fetch o.coupon
             left join fetch o.orderDetails
-            where (:date IS NULL or DATE(o.createdAt) = DATE(cast(:date as string)))
+            where (cast(:start as Instant) is null or o.createdAt >= :start)
+            and (cast(:end as Instant) is null or o.createdAt < :end)
         """)
-    Page<Order> findAllCustomAndDate(Pageable pageable, @Param("date") String date);
+    Page<Order> findAllCustom(
+            Pageable pageable, @Param("start") @Nullable Instant start, @Param("end") @Nullable Instant end);
 }

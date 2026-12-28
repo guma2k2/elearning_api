@@ -1,10 +1,10 @@
 package com.backend.elearning.review.model;
 
-import com.backend.elearning.common.util.DateTimeUtils;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseGetVM;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.UserGetVM;
+import java.time.Instant;
 
 public record ReviewGetListVM(
         Long id,
@@ -12,8 +12,8 @@ public record ReviewGetListVM(
         int ratingStar,
         UserGetVM student,
         CourseGetVM course,
-        String createdAt,
-        String updatedAt,
+        Instant createdAt,
+        Instant updatedAt,
         String status,
         String reason) {
 
@@ -21,10 +21,6 @@ public record ReviewGetListVM(
         Student student = review.getStudent();
         Course course = review.getCourse();
         CourseGetVM courseGetVM = CourseGetVM.fromModel(course);
-        String createdAt =
-                review.getCreatedAt() != null ? DateTimeUtils.convertLocalDateTimeToString(review.getCreatedAt()) : "";
-        String updatedAt =
-                review.getUpdatedAt() != null ? DateTimeUtils.convertLocalDateTimeToString(review.getUpdatedAt()) : "";
         String reason = review.getReasonRefused() != null ? review.getReasonRefused() : "";
         return new ReviewGetListVM(
                 review.getId(),
@@ -32,8 +28,8 @@ public record ReviewGetListVM(
                 review.getRatingStar(),
                 UserGetVM.fromModelStudent(student),
                 courseGetVM,
-                createdAt,
-                updatedAt,
+                review.getCreatedAt(),
+                review.getUpdatedAt(),
                 review.getStatus().name(),
                 reason);
     }

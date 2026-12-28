@@ -6,11 +6,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.Course;
 import com.jayway.jsonpath.JsonPath;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
@@ -24,13 +26,13 @@ class CoursePriceCacheTest extends CourseApiTest {
     private static final int ENOUGH_FOR_BEST_SELLERS = 200;
 
     @Autowired
-    private VietnamClock clock;
+    private UtcClock clock;
 
     @Test
     void cachedPricesFollowThePromotion() throws Exception {
         sell(courseId, ENOUGH_FOR_BEST_SELLERS);
         String created =
-                send(post("/api/v1/admin/promotions"), json(30, clock.now().plusDays(1)));
+                send(post("/api/v1/admin/promotions"), json(30, clock.now().plus(1, ChronoUnit.DAYS)));
         Integer promotion = JsonPath.read(created, "$.data.id");
         expectPrice(200_000);
         // Shows that the lists come from the cache.
@@ -43,28 +45,29 @@ class CoursePriceCacheTest extends CourseApiTest {
 
         send(
                 put("/api/v1/admin/promotions/{id}", promotion),
-                json(50, clock.now().plusDays(1)));
+                json(50, clock.now().plus(1, ChronoUnit.DAYS)));
         expectPrice(100_000);
 
         send(
                 put("/api/v1/admin/promotions/{id}", promotion),
-                json(50, clock.now().minusHours(1)));
+                json(50, clock.now().minus(1, ChronoUnit.HOURS)));
         expectPrice(200_000);
 
         send(
                 put("/api/v1/admin/promotions/{id}", promotion),
-                json(50, clock.now().plusDays(1)));
+                json(50, clock.now().plus(1, ChronoUnit.DAYS)));
         expectPrice(100_000);
 
         send(delete("/api/v1/admin/remove/course/{course}/from/promotion/{id}", courseId, promotion), "");
         expectPrice(200_000);
     }
 
-    private String json(int percent, LocalDateTime end) {
-        DateTimeFormatter format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private String json(int percent, Instant end) {
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss").withZone(ZoneOffset.UTC);
         return """
                 {"name": "Sale", "discount_percent": %d, "start_time": "%s", "end_time": "%s"}
-                """.formatted(percent, clock.now().minusDays(1).format(format), end.format(format));
+                """.formatted(percent, format.format(clock.now().minus(1, ChronoUnit.DAYS)), format.format(end));
     }
 
     private String send(MockHttpServletRequestBuilder request, String json) throws Exception {

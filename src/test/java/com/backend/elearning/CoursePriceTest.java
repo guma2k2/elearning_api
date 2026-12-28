@@ -78,8 +78,8 @@ class CoursePriceTest extends PurchaseApiTest {
                 .forEach(percent -> entityManager.persist(Promotion.builder()
                         .name("Old")
                         .discountPercent(percent)
-                        .startTime(NOW.minusDays(1))
-                        .endTime(NOW.plusDays(1))
+                        .startTime(utc(NOW.minusDays(1)))
+                        .endTime(utc(NOW.plusDays(1)))
                         .courses(Set.of(entityManager.getReference(Course.class, courseId)))
                         .build())));
 

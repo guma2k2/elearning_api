@@ -16,6 +16,7 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -261,6 +262,8 @@ class LectureDiscussionTest extends DiscussionApiTest {
         Long question = saveQuestion(enrolledStudent);
         LocalDateTime june20 = LocalDateTime.of(2026, 6, 20, 8, 0);
         // The staff answers are saved first, so their ids don't follow the times.
+        staffAnswerAt(question, "7. January", LocalDateTime.of(2027, 1, 2, 8, 0));
+        studentAnswerAt(question, "6. December", LocalDateTime.of(2026, 12, 31, 8, 0));
         staffAnswerAt(question, "4. July", JULY_1);
         staffAnswerAt(question, "2. June, staff", june20.minusDays(1));
         staffAnswerAt(question, "3b. Same time, staff", june20);
@@ -274,7 +277,9 @@ class LectureDiscussionTest extends DiscussionApiTest {
                 "3a. Same time, student",
                 "3b. Same time, staff",
                 "4. July",
-                "5. July, later");
+                "5. July, later",
+                "6. December",
+                "7. January");
         assertThat(JsonPath.<List<String>>read(
                         body(read(QUESTIONS + "/" + question, admin())), "$.data.answers[*].content"))
                 .isEqualTo(expected);
@@ -418,11 +423,11 @@ class LectureDiscussionTest extends DiscussionApiTest {
         transaction.executeWithoutResult(_ -> entityManager.persist(QuestionLecture.builder()
                 .title("Hidden")
                 .student(findStudent(enrolledStudent))
-                .lecture(persistLectureInNewSection(LocalDateTime.now()))
+                .lecture(persistLectureInNewSection(Instant.now()))
                 .build()));
     }
 
-    private Lecture persistLectureInNewSection(LocalDateTime deletedAt) {
+    private Lecture persistLectureInNewSection(Instant deletedAt) {
         Section section = Section.builder()
                 .title("Next")
                 .number(2)

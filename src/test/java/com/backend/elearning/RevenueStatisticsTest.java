@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,7 +56,7 @@ class RevenueStatisticsTest extends StatisticApiTest {
         assertThat(payment(orderB).getRefundAmount()).isEqualTo(126_000);
         for (RequestPostProcessor caller : List.of(admin, instructor(instructor))) {
             assertThat(totals(YEAR, caller)).hasSize(12).startsWith(396_000, 270_000, 0);
-            assertThat(courses("?from=2027-01-01 00:00:00&to=2027-02-28 23:59:59", caller))
+            assertThat(courses("?from=2027-01-01T00:00:00&to=2027-02-28T23:59:59", caller))
                     .extracting(row -> row.get("course_id"), row -> row.get("quantity"), row -> row.get("price"))
                     .containsExactly(row(second, 2, 540_000), row(first, 1, 126_000));
         }
@@ -128,8 +130,9 @@ class RevenueStatisticsTest extends StatisticApiTest {
 
         assertThat(totals(YEAR, admin)).startsWith(0, 200_000, 0);
         assertThat(totals(YEAR + "&month=2", instructor(owner))).startsWith(200_000, 0);
-        assertThat(order(order).getCompletedAt()).isEqualTo(LocalDateTime.of(2027, 2, 1, 0, 1));
-        assertThat(earningsOf(owner).getFirst().get("earned_at")).hasToString("2027-02-01 00:01:00.0");
+        assertThat(order(order).getCompletedAt()).isEqualTo(Instant.parse("2027-02-01T00:01:00Z"));
+        assertThat(earningsOf(owner).getFirst().get("earned_at"))
+                .isEqualTo(Timestamp.from(Instant.parse("2027-02-01T00:01:00Z")));
     }
 
     @Test
@@ -137,11 +140,11 @@ class RevenueStatisticsTest extends StatisticApiTest {
         setTime(LocalDateTime.of(2027, 1, 31, 23, 59, 59, 500_000_000));
         pay(placeOrder(null, courseId), PAID);
 
-        assertThat(courses("?from=2027-01-31 23:59:59&to=2027-01-31 23:59:59", admin))
+        assertThat(courses("?from=2027-01-31T23:59:59&to=2027-01-31T23:59:59", admin))
                 .hasSize(1);
-        assertThat(courses("?from=2027-01-01 00:00:00&to=2027-01-31 23:59:58", admin))
+        assertThat(courses("?from=2027-01-01T00:00:00&to=2027-01-31T23:59:58", admin))
                 .isEmpty();
-        assertThat(courses("?from=2027-02-01 00:00:00&to=2027-02-28 00:00:00", admin))
+        assertThat(courses("?from=2027-02-01T00:00:00&to=2027-02-28T00:00:00", admin))
                 .isEmpty();
     }
 
@@ -232,7 +235,7 @@ class RevenueStatisticsTest extends StatisticApiTest {
         transaction.executeWithoutResult(_ -> eventPublisher.publishEvent(new PaymentCompletedEvent(order, 200_000)));
         waitUntilEventsAreHandled();
 
-        assertThat(order(order).getCompletedAt()).isEqualTo(NOW);
+        assertThat(order(order).getCompletedAt()).isEqualTo(utc(NOW));
         assertThat(totals(YEAR, admin)).startsWith(200_000, 0);
     }
 
@@ -281,12 +284,13 @@ class RevenueStatisticsTest extends StatisticApiTest {
     @ValueSource(
             strings = {
                 "",
-                "?from=2027-01-01 00:00:00",
-                "?to=2027-01-01 00:00:00",
+                "?from=2027-01-01T00:00:00",
+                "?to=2027-01-01T00:00:00",
                 "?from=2027-01-01&to=2027-01-02",
-                "?from=01/01/2027 00:00:00&to=2027-01-02 00:00:00",
-                "?from=2027-02-01 00:00:00&to=2027-02-31 00:00:00",
-                "?from=2027-01-01 00:00:01&to=2027-01-01 00:00:00"
+                "?from=2027-01-01 00:00:00&to=2027-01-02T00:00:00",
+                "?from=01/01/2027 00:00:00&to=2027-01-02T00:00:00",
+                "?from=2027-02-01T00:00:00&to=2027-02-31T00:00:00",
+                "?from=2027-01-01T00:00:01&to=2027-01-01T00:00:00"
             })
     void invalidPeriodsAreRefused(String query) throws Exception {
         for (String path : List.of(COURSE, COURSE + EXPORT)) {

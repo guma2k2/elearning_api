@@ -19,7 +19,7 @@ import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.media.model.Video;
 import com.jayway.jsonpath.JsonPath;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -45,7 +45,7 @@ class CourseReviewTest extends CourseApiTest {
     private static final String LECTURE = "/api/v1/admin/lectures/{id}";
     private static final String ADMIN_EMAIL = "review-admin";
     private static final RequestPostProcessor ADMIN = as(ADMIN_EMAIL, "ADMIN");
-    private static final LocalDateTime EDITED = LocalDateTime.of(2026, 1, 2, 3, 4, 5, 123_456_000);
+    private static final Instant EDITED = Instant.parse("2026-01-02T03:04:05.123456Z");
     private static final String REASON = "The video has no sound";
 
     private RequestPostProcessor ownerLogin;
@@ -209,7 +209,7 @@ class CourseReviewTest extends CourseApiTest {
     @EnumSource(value = CourseStatus.class, names = "UNPUBLISHED", mode = EnumSource.Mode.EXCLUDE)
     void adminCannotApproveWhatTheyHaveNotSeen(CourseStatus status) throws Exception {
         updateCourse(course -> course.setStatus(CourseStatus.PUBLISHED));
-        LocalDateTime loaded = loadedEditTime();
+        Instant loaded = loadedEditTime();
         expectOk(editLecture());
         updateCourse(course -> course.setStatus(status));
 
@@ -225,7 +225,7 @@ class CourseReviewTest extends CourseApiTest {
     @Test
     void approvalIsRefusedAfterCancelEditAndNewSubmission() throws Exception {
         expectDone(submit(ownerLogin));
-        LocalDateTime loaded = loadedEditTime();
+        Instant loaded = loadedEditTime();
         expectDone(unpublish(ownerLogin));
         expectOk(editLecture());
         expectDone(submit(ownerLogin));
@@ -387,7 +387,7 @@ class CourseReviewTest extends CourseApiTest {
         return mockMvc.perform(post(COURSE + "/unpublish", courseId).with(caller));
     }
 
-    private ResultActions approve(LocalDateTime editTime) throws Exception {
+    private ResultActions approve(Instant editTime) throws Exception {
         String time = editTime == null ? "" : ", \"content_updated_at\": \"%s\"".formatted(editTime);
         return setStatus("{\"status\": \"PUBLISHED\"%s}".formatted(time), ADMIN);
     }
@@ -425,8 +425,8 @@ class CourseReviewTest extends CourseApiTest {
         return mockMvc.perform(get(COURSE, courseId).with(caller));
     }
 
-    private LocalDateTime loadedEditTime() throws Exception {
-        return LocalDateTime.parse(JsonPath.<String>read(body(load(ADMIN)), "$.data.content_updated_at"));
+    private Instant loadedEditTime() throws Exception {
+        return Instant.parse(JsonPath.<String>read(body(load(ADMIN)), "$.data.content_updated_at"));
     }
 
     private void setVideo(UUID video) {

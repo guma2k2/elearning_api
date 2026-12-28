@@ -3,7 +3,7 @@ package com.backend.elearning.learning.service;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.QuestionVM;
 import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.service.EnrollmentLookup;
@@ -20,7 +20,7 @@ import com.backend.elearning.learning.model.QuizAttemptPostVM;
 import com.backend.elearning.learning.model.QuizAttemptVM;
 import com.backend.elearning.learning.model.QuizAttemptVM.AnswerResultVM;
 import com.backend.elearning.learning.model.QuizAttemptVM.QuestionResultVM;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +38,7 @@ public class LearningQuizService {
     QuizService quizService;
     QuestionService questionService;
     EnrollmentLookup enrollmentLookup;
-    VietnamClock clock;
+    UtcClock clock;
 
     @Transactional
     public QuizAttemptVM submit(Long quizId, QuizAttemptPostVM request) {
@@ -56,7 +56,7 @@ public class LearningQuizService {
         LearningQuiz progress = learningQuizRepository
                 .findForUpdate(student.getId(), quizId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.QUIZ_NOT_FOUND, quizId));
-        LocalDateTime now = clock.now();
+        Instant now = clock.now();
         progress.setAccessTime(now);
         progress.setFinished(progress.isFinished() || graded.passed());
         quizAttemptRepository.save(QuizAttempt.builder()

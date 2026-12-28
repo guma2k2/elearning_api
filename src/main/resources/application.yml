@@ -8,6 +8,9 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME}
     url: jdbc:postgresql://localhost:5432/elearning
     password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      # SQL date functions give the same result whatever the time zone of the server.
+      connection-init-sql: "SET TIME ZONE 'UTC'"
   mail:
     properties:
       mail:

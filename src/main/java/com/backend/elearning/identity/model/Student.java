@@ -56,6 +56,10 @@ public class Student extends AbstractAuditEntity implements MfaAccount {
 
     private LocalDate dateOfBirth;
 
+    // An IANA name. Null counts as UTC.
+    @Column(length = 50)
+    private String timezone;
+
     // Tells an account that was never verified from one an admin deactivated.
     @Column(nullable = false)
     @ColumnDefault("true")

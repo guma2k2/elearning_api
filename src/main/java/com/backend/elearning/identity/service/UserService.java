@@ -1,6 +1,7 @@
 package com.backend.elearning.identity.service;
 
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.identity.model.StaffUserVM;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.identity.model.UserGetDetailVm;
 import com.backend.elearning.identity.model.UserListGetVM;
@@ -14,7 +15,7 @@ import java.util.Optional;
 public interface UserService {
     PageResponse<UserListGetVM> getUsers(int pageNum, int pageSize, String keyword);
 
-    UserGetDetailVm getUser(Long userId);
+    StaffUserVM getUser(Long userId);
 
     UserVm create(UserPostVm userPostVm);
 

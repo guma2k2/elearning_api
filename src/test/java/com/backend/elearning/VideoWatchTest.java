@@ -16,7 +16,6 @@ import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.security.Signature;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -63,7 +62,7 @@ class VideoWatchTest extends VideoApiTest {
         expectError(withoutVideo, "400", ErrorCode.LECTURE_HAS_NO_VIDEO);
         withoutVideo.andExpect(jsonPath("$.message").value("Lecture %d has no video".formatted(lectureId)));
 
-        transaction.executeWithoutResult(_ -> lecture().setDeletedAt(LocalDateTime.now()));
+        transaction.executeWithoutResult(_ -> lecture().setDeletedAt(Instant.now()));
         expectError(watch(as(enrolledStudent, "STUDENT")), "400", ErrorCode.LECTURE_NOT_FOUND);
     }
 

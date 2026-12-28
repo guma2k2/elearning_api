@@ -3,7 +3,7 @@ package com.backend.elearning.learning.internal;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseLearningVm;
 import com.backend.elearning.course.model.CourseListGetVM;
@@ -20,7 +20,7 @@ import com.backend.elearning.learning.model.LearningCourseVM;
 import com.backend.elearning.learning.service.LearningCourseService;
 import com.backend.elearning.review.model.ReviewGetVM;
 import com.backend.elearning.review.service.ReviewService;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LearningCourseServiceImpl implements LearningCourseService {
     /** The latest activity first. Enrollments from before spec 014 have no date. */
     private static final Comparator<Enrollment> LATEST_FIRST = Comparator.comparing(
-                    Enrollment::lastActivity, Comparator.nullsFirst(Comparator.<LocalDateTime>naturalOrder()))
+                    Enrollment::lastActivity, Comparator.nullsFirst(Comparator.<Instant>naturalOrder()))
             .thenComparing(
                     enrollment -> enrollment.entity().getEnrolledAt(), Comparator.nullsFirst(Comparator.naturalOrder()))
             .thenComparing(enrollment -> enrollment.entity().getId())
@@ -56,7 +56,7 @@ public class LearningCourseServiceImpl implements LearningCourseService {
     LearningScreen learningScreen;
     StudentService studentService;
     EnrollmentLookup enrollmentLookup;
-    VietnamClock clock;
+    UtcClock clock;
 
     @Override
     @Transactional(readOnly = true)
@@ -116,7 +116,7 @@ public class LearningCourseServiceImpl implements LearningCourseService {
             return entity.getCourse().getId();
         }
 
-        LocalDateTime lastActivity() {
+        Instant lastActivity() {
             return progress.lastActivity().orElse(entity.getEnrolledAt());
         }
     }

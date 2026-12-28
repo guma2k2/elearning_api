@@ -1,15 +1,10 @@
 package com.backend.elearning.learning.model;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /** Anyone with the code can see this. Never add the email, ids or the reason for revoking. */
 public record CertificateVM(
-        String code,
-        String studentName,
-        String courseTitle,
-        String instructorName,
-        LocalDateTime issuedAt,
-        boolean revoked) {
+        String code, String studentName, String courseTitle, String instructorName, Instant issuedAt, boolean revoked) {
     public static CertificateVM fromModel(Certificate certificate) {
         return new CertificateVM(
                 certificate.getCode(),

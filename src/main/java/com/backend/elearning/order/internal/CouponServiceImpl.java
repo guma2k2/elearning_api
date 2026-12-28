@@ -3,11 +3,15 @@ package com.backend.elearning.order.internal;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.util.LocalTimes;
+import com.backend.elearning.identity.service.StaffTimeZones;
 import com.backend.elearning.order.model.AdminCouponVM;
 import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.order.model.CouponPostVM;
 import com.backend.elearning.order.model.CouponVM;
 import com.backend.elearning.order.service.CouponService;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -28,6 +32,7 @@ public class CouponServiceImpl implements CouponService {
     private final CouponRepository couponRepository;
     private final OrderRepository orderRepository;
     private final CouponUses couponUses;
+    private final StaffTimeZones staffTimeZones;
 
     @Override
     @Transactional
@@ -94,14 +99,17 @@ public class CouponServiceImpl implements CouponService {
         if (couponRepository.findByCodeAndId(code, coupon.getId()) > 0) {
             throw new ApplicationException(ErrorCode.COUPON_CODE_DUPLICATED, code);
         }
-        if (!couponPostVM.startTime().isBefore(couponPostVM.endTime())) {
+        ZoneId zone = staffTimeZones.ofRequest(couponPostVM.timezone());
+        Instant start = LocalTimes.toInstant(couponPostVM.startTime(), zone);
+        Instant end = LocalTimes.toInstant(couponPostVM.endTime(), zone);
+        if (!start.isBefore(end)) {
             throw new ApplicationException(ErrorCode.COUPON_INVALID_DATE_RANGE);
         }
         coupon.setCode(code);
         coupon.setDiscountPercent(couponPostVM.discountPercent());
         coupon.setMaxUses(couponPostVM.maxUses());
-        coupon.setStartTime(couponPostVM.startTime());
-        coupon.setEndTime(couponPostVM.endTime());
+        coupon.setStartTime(start);
+        coupon.setEndTime(end);
         try {
             return couponRepository.saveAndFlush(coupon);
         } catch (DataIntegrityViolationException _) {

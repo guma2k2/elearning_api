@@ -4,7 +4,7 @@ import com.backend.elearning.payment.model.ETransactionReason;
 import com.backend.elearning.payment.model.ETransactionStatus;
 import com.backend.elearning.payment.model.PaymentTransaction;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -53,8 +53,7 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
         where t.status = 'UNMATCHED' or (t.status = 'RECEIVED' and t.receivedAt < :receivedBefore)
         order by t.receivedAt, t.id
     """)
-    Page<PaymentTransaction> findWaitingForAdmin(
-            @Param("receivedBefore") LocalDateTime receivedBefore, Pageable pageable);
+    Page<PaymentTransaction> findWaitingForAdmin(@Param("receivedBefore") Instant receivedBefore, Pageable pageable);
 
     @Query("""
         select new com.backend.elearning.payment.internal.MismatchedTransfers(

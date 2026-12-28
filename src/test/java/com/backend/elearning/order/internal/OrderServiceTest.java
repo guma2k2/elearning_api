@@ -17,6 +17,7 @@ import com.backend.elearning.course.service.CoursePromotions;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.identity.model.Student;
+import com.backend.elearning.identity.service.StaffTimeZones;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.order.model.Coupon;
 import com.backend.elearning.order.model.Order;
@@ -68,6 +69,9 @@ public class OrderServiceTest {
     @Mock
     private EnrollmentLookup enrollmentLookup;
 
+    @Mock
+    private StaffTimeZones staffTimeZones;
+
     private OrderService orderService;
 
     @BeforeEach
@@ -82,7 +86,8 @@ public class OrderServiceTest {
                 paymentService,
                 enrollmentLookup,
                 new EarlierOrders(paymentService),
-                new OrderLock(orderRepository, studentService));
+                new OrderLock(orderRepository, studentService),
+                staffTimeZones);
         Authentication authentication = mock(Authentication.class);
         when(authentication.getName()).thenReturn("student@example.com");
         SecurityContext securityContext = mock(SecurityContext.class);

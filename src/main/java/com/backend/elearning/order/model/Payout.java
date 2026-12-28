@@ -10,8 +10,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -53,7 +53,7 @@ public class Payout {
     private String accountName;
 
     @Column(nullable = false)
-    private LocalDateTime paidAt;
+    private Instant paidAt;
 
     // Without a foreign key, so the admin can still be deleted.
     @Column(nullable = false)

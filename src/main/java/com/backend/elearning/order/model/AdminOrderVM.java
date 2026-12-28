@@ -1,5 +1,6 @@
 package com.backend.elearning.order.model;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -8,7 +9,7 @@ public record AdminOrderVM(
         UUID id,
         String student,
         String coupon,
-        String createdAt,
+        Instant createdAt,
         String status,
         EFailureCode failureCode,
         String reasonFailed,

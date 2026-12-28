@@ -1,7 +1,7 @@
 package com.backend.elearning.order.internal;
 
 import com.backend.elearning.order.model.PayoutAccount;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -25,5 +25,5 @@ public interface PayoutAccountRepository extends JpaRepository<PayoutAccount, Lo
             @Param("bankName") String bankName,
             @Param("accountNumber") String accountNumber,
             @Param("accountName") String accountName,
-            @Param("now") LocalDateTime now);
+            @Param("now") Instant now);
 }

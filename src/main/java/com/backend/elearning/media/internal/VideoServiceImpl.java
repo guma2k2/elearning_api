@@ -5,7 +5,7 @@ import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.ratelimit.RateLimitRule;
 import com.backend.elearning.common.ratelimit.RateLimiter;
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.media.model.Video;
@@ -34,7 +34,7 @@ public class VideoServiceImpl implements VideoService {
     MediaStorage mediaStorage;
     RateLimiter rateLimiter;
     VideoProperties properties;
-    VietnamClock clock;
+    UtcClock clock;
 
     @Override
     public VideoUploadVM createUpload(VideoPostVM request) {

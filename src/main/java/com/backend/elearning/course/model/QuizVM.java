@@ -1,6 +1,5 @@
 package com.backend.elearning.course.model;
 
-import com.backend.elearning.common.util.DateTimeUtils;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -27,27 +26,13 @@ public class QuizVM extends Curriculum {
     }
 
     public QuizVM(Quiz quiz) {
-        super(
-                quiz.getId(),
-                quiz.getTitle(),
-                quiz.getNumber(),
-                ECurriculumType.quiz,
-                quiz.getUpdatedAt() != null
-                        ? DateTimeUtils.convertLocalDateTimeToMonthYearText(quiz.getUpdatedAt())
-                        : "");
+        super(quiz.getId(), quiz.getTitle(), quiz.getNumber(), ECurriculumType.quiz, quiz.getUpdatedAt());
         this.description = quiz.getDescription();
         this.questions = new ArrayList<>();
     }
 
     public QuizVM(Quiz quiz, boolean finished) {
-        super(
-                quiz.getId(),
-                quiz.getTitle(),
-                quiz.getNumber(),
-                ECurriculumType.quiz,
-                quiz.getUpdatedAt() != null
-                        ? DateTimeUtils.convertLocalDateTimeToMonthYearText(quiz.getUpdatedAt())
-                        : "");
+        super(quiz.getId(), quiz.getTitle(), quiz.getNumber(), ECurriculumType.quiz, quiz.getUpdatedAt());
         this.description = quiz.getDescription();
         this.questions = new ArrayList<>();
         this.finished = finished;

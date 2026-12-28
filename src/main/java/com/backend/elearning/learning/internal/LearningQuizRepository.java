@@ -2,7 +2,7 @@ package com.backend.elearning.learning.internal;
 
 import com.backend.elearning.learning.model.LearningQuiz;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -23,9 +23,7 @@ public interface LearningQuizRepository extends JpaRepository<LearningQuiz, Long
         on conflict (student_id, quiz_id) do nothing
     """)
     int insertIfAbsent(
-            @Param("studentId") Long studentId,
-            @Param("quizId") Long quizId,
-            @Param("accessTime") LocalDateTime accessTime);
+            @Param("studentId") Long studentId, @Param("quizId") Long quizId, @Param("accessTime") Instant accessTime);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from LearningQuiz p where p.student.id = :studentId and p.quiz.id = :quizId")

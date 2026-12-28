@@ -4,7 +4,7 @@ import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.ELevel;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -42,7 +42,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     @Modifying
     @Query("update Course c set c.contentUpdatedAt = :time where c.id = :id")
-    void updateContentUpdatedAt(@Param("id") Long id, @Param("time") LocalDateTime time);
+    void updateContentUpdatedAt(@Param("id") Long id, @Param("time") Instant time);
 
     @Query("""
         select count(1)

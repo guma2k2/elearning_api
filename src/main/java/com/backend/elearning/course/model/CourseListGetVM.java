@@ -8,7 +8,7 @@ public record CourseListGetVM(
         String headline,
         String level,
         String slug,
-        String totalDurationCourse,
+        Long totalDurationCourse,
         int totalLectures,
         double averageRating,
         int ratingCount,
@@ -20,7 +20,7 @@ public record CourseListGetVM(
 
     public static CourseListGetVM fromModel(
             Course course,
-            String totalDurationCourse,
+            Long totalDurationCourse,
             int totalLectures,
             double averageRating,
             int ratingCount,

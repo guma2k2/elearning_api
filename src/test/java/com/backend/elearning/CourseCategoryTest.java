@@ -2,6 +2,7 @@ package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -43,7 +44,8 @@ class CourseCategoryTest extends CourseApiTest {
             send(post("/api/v1/admin/courses"), body)
                     .andExpect(jsonPath("$.status").value("200"))
                     .andExpect(jsonPath("$.data.breadcrumb").value("-" + categoryName))
-                    .andExpect(jsonPath("$.data.topic_id").doesNotExist());
+                    .andExpect(jsonPath("$.data.topic_id").doesNotExist())
+                    .andExpect(jsonPath("$.data.total_duration_course").value(nullValue()));
             send(put("/api/v1/admin/courses/{id}", courseId), body("\"category_id\": " + categoryId + extra))
                     .andExpect(jsonPath("$.status").value("200"));
         }

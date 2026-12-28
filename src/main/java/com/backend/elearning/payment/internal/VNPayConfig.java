@@ -1,6 +1,5 @@
 package com.backend.elearning.payment.internal;
 
-import com.backend.elearning.common.util.DateTimeUtils;
 import com.backend.elearning.payment.internal.PaymentConstant.VNPayParam;
 import com.backend.elearning.payment.model.Payment;
 import java.time.format.DateTimeFormatter;
@@ -13,7 +12,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class VNPayConfig {
 
-    static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern(DateTimeUtils.PATTERN_PAYMENT);
+    static final DateTimeFormatter TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(PaymentConstant.PROVIDER_ZONE);
 
     @Getter
     @Value("${payment.vnPay.url}")
@@ -56,8 +56,8 @@ public class VNPayConfig {
         vnpParamsMap.put("vnp_OrderType", this.orderType);
         vnpParamsMap.put("vnp_Locale", "vn");
         vnpParamsMap.put("vnp_ReturnUrl", this.vnp_ReturnUrl);
-        vnpParamsMap.put(VNPayParam.CREATE_DATE, payment.getLinkCreatedAt().format(TIME_FORMAT));
-        vnpParamsMap.put("vnp_ExpireDate", payment.getExpiresAt().format(TIME_FORMAT));
+        vnpParamsMap.put(VNPayParam.CREATE_DATE, TIME_FORMAT.format(payment.getLinkCreatedAt()));
+        vnpParamsMap.put("vnp_ExpireDate", TIME_FORMAT.format(payment.getExpiresAt()));
         return vnpParamsMap;
     }
 

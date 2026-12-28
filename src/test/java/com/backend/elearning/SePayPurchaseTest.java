@@ -89,7 +89,7 @@ class SePayPurchaseTest extends SePayApiTest {
                 .containsEntry("amount", 200_000)
                 .containsEntry("content", "chuyen tien mua khoa hoc")
                 .containsEntry("reference_code", transactions.getFirst().getReferenceCode())
-                .containsEntry("paid_at", "10/01/2027 12:05:37")
+                .containsEntry("paid_at", "2027-01-10T05:05:37Z")
                 .doesNotContainKey("handled_by");
         assertThat(order(first).getStatus()).isEqualTo(EOrderStatus.PENDING);
         assertThat(order(second).getStatus()).isEqualTo(EOrderStatus.PENDING);
@@ -156,7 +156,7 @@ class SePayPurchaseTest extends SePayApiTest {
         receive(codeOf(order), PRICE + difference);
 
         assertUnderReview(order, PRICE + difference);
-        assertThat(onlyRowOf("reviews", order)).containsEntry("result_at", "10/01/2027 12:00:00");
+        assertThat(onlyRowOf("reviews", order)).containsEntry("result_at", "2027-01-10T12:00:00Z");
         assertThat(revenue()).isEqualTo(before);
     }
 
@@ -331,7 +331,7 @@ class SePayPurchaseTest extends SePayApiTest {
     }
 
     private boolean isAskedAbout(UUID order) {
-        return paymentRepository.findWithoutResult(NOW.plusDays(1), NOW.plusDays(1)).stream()
+        return paymentRepository.findWithoutResult(utc(NOW.plusDays(1)), utc(NOW.plusDays(1))).stream()
                 .map(Payment::getOrderId)
                 .anyMatch(order::equals);
     }

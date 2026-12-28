@@ -1,9 +1,8 @@
 package com.backend.elearning.order.model;
 
-import com.backend.elearning.common.util.DateTimeUtils;
+import com.backend.elearning.common.validation.KnownTimeZone;
+import com.backend.elearning.common.validation.LocalTimeDeserializer;
 import com.backend.elearning.common.validation.WholeNumberDeserializer;
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.OptBoolean;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -11,6 +10,7 @@ import jakarta.validation.constraints.Pattern;
 import java.time.LocalDateTime;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
+/** The times are local times in {@code timezone} or, without it, in the time zone of the account. */
 public record CouponPostVM(
         @NotNull(message = "code must not be null")
         @Pattern(
@@ -27,10 +27,10 @@ public record CouponPostVM(
         @Min(value = 1, message = "max_uses must be at least 1") @JsonDeserialize(using = WholeNumberDeserializer.class)
         Integer maxUses,
 
-        @NotNull(message = "start_time must not be null")
-        @JsonFormat(pattern = DateTimeUtils.PATTERN_REQUEST, lenient = OptBoolean.FALSE)
+        @NotNull(message = "start_time must not be null") @JsonDeserialize(using = LocalTimeDeserializer.class)
         LocalDateTime startTime,
 
-        @NotNull(message = "end_time must not be null")
-        @JsonFormat(pattern = DateTimeUtils.PATTERN_REQUEST, lenient = OptBoolean.FALSE)
-        LocalDateTime endTime) {}
+        @NotNull(message = "end_time must not be null") @JsonDeserialize(using = LocalTimeDeserializer.class)
+        LocalDateTime endTime,
+
+        @KnownTimeZone String timezone) {}

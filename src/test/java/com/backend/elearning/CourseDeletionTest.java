@@ -145,10 +145,10 @@ class CourseDeletionTest extends CourseApiTest {
         }
         get("/api/v1/courses/" + courseId, student)
                 .andExpect(jsonPath("$.data.total_lecture_course").value(1))
-                .andExpect(jsonPath("$.data.total_duration_course").value("1 phút 0 giây"));
+                .andExpect(jsonPath("$.data.total_duration_course").value(60));
         get("/api/v1/learning-course/student", student)
                 .andExpect(jsonPath("$.data[0].course.total_lectures").value(1))
-                .andExpect(jsonPath("$.data[0].course.total_duration_course").value("1 phút 0 giây"));
+                .andExpect(jsonPath("$.data[0].course.total_duration_course").value(60));
 
         updateCourse(course -> course.setStatus(CourseStatus.UNPUBLISHED));
         expectDeleted(LECTURES + secondLecture);

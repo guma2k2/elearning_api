@@ -153,7 +153,7 @@ class WebSocketSecurityTest extends WebSocketApiTest {
         String fromOwner = listener.expectFrameWith("From the owner");
         assertThat(listener.answers()).hasSize(2);
         for (String frame : List.of(fromStudent, fromOwner)) {
-            assertThat(frame).doesNotContain("email", "@example.com");
+            assertThat(frame).doesNotContain("email", "@example.com").containsPattern("\"created_at\":\"[0-9T:.-]+Z\"");
         }
         String body = fromOwner.substring(fromOwner.indexOf("\n\n") + 2, fromOwner.indexOf('\0'));
         assertThat(JsonPath.<Integer>read(body, "$.id")).isPositive();

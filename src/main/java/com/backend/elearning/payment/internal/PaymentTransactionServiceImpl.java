@@ -4,7 +4,7 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.payment.api.BankTransferReceivedEvent;
 import com.backend.elearning.payment.model.EPaymentMethod;
@@ -18,7 +18,7 @@ import com.backend.elearning.payment.model.PaymentTransactionVM;
 import com.backend.elearning.payment.model.SePayTransferVM;
 import com.backend.elearning.payment.model.TransactionDecisionVM;
 import com.backend.elearning.payment.service.PaymentTransactionService;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -47,7 +47,7 @@ public class PaymentTransactionServiceImpl implements PaymentTransactionService 
     PaymentCodes paymentCodes;
     SePayConfig sePayConfig;
     UserService userService;
-    VietnamClock clock;
+    UtcClock clock;
     ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -67,7 +67,9 @@ public class PaymentTransactionServiceImpl implements PaymentTransactionService 
                         .amount(transfer.transferAmount())
                         .content(transfer.content())
                         .referenceCode(transfer.referenceCode())
-                        .paidAt(transfer.transactionDate())
+                        .paidAt(transfer.transactionDate()
+                                .atZone(PaymentConstant.PROVIDER_ZONE)
+                                .toInstant())
                         .status(ETransactionStatus.RECEIVED)
                         .receivedAt(clock.now())
                         .build())
@@ -171,7 +173,7 @@ public class PaymentTransactionServiceImpl implements PaymentTransactionService 
                 .orElseThrow(() -> new ApplicationException(ErrorCode.TRANSACTION_NOT_FOUND, transactionId));
     }
 
-    private LocalDateTime processingLimit() {
+    private Instant processingLimit() {
         return clock.now().minus(PaymentConstant.TIME_TO_PROCESS);
     }
 }

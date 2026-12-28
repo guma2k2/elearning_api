@@ -12,7 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -58,7 +58,7 @@ public class PaymentTransaction {
     private String referenceCode;
 
     @Column(nullable = false)
-    private LocalDateTime paidAt;
+    private Instant paidAt;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 20, nullable = false)
@@ -70,7 +70,7 @@ public class PaymentTransaction {
     private ETransactionReason reason;
 
     @Column(nullable = false)
-    private LocalDateTime receivedAt;
+    private Instant receivedAt;
 
     /** The id of the admin who assigned or closed it. */
     private Long handledBy;

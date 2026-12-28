@@ -5,7 +5,7 @@ import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.identity.model.PasswordChangeVM;
 import com.backend.elearning.identity.model.StaffEmailChangeVM;
-import com.backend.elearning.identity.model.UserGetDetailVm;
+import com.backend.elearning.identity.model.StaffUserVM;
 import com.backend.elearning.identity.model.UserListGetVM;
 import com.backend.elearning.identity.model.UserPostVm;
 import com.backend.elearning.identity.model.UserPutVm;
@@ -44,7 +44,7 @@ public class UserController {
             method = "GET",
             summary = "Get information of user by id",
             description = "Send a request via API with role ADMIN to get information of user")
-    public ResponseEntity<ApiResponse<UserGetDetailVm>> getUser(@PathVariable("id") Long id) {
+    public ResponseEntity<ApiResponse<StaffUserVM>> getUser(@PathVariable("id") Long id) {
         return ResponseEntity.ok(ApiResponse.success(userService.getUser(id)));
     }
 

@@ -60,7 +60,7 @@ class NotificationBellTest extends NotificationApiTest {
                 .andExpect(jsonPath("$.data.content[0].data.course_id").value(12))
                 .andExpect(jsonPath("$.data.content[0].data.reason").isEmpty())
                 .andExpect(jsonPath("$.data.content[0].read").value(false))
-                .andExpect(jsonPath("$.data.content[0].created_at").value("2027-01-15T10:30:00"));
+                .andExpect(jsonPath("$.data.content[0].created_at").value("2027-01-15T10:30:00Z"));
         send(get(NOTIFICATIONS).param("pageNum", "1"), account)
                 .andExpect(jsonPath("$.data.content[*].id", contains(ids.getLast())));
         send(get(NOTIFICATIONS).param("pageSize", "50"), account)

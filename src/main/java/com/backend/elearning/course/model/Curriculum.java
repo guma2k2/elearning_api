@@ -1,5 +1,6 @@
 package com.backend.elearning.course.model;
 
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.Getter;
@@ -19,7 +20,7 @@ public class Curriculum {
 
     private ECurriculumType type;
 
-    private String updatedAt;
+    private Instant updatedAt;
 
     public Curriculum(Long id, String title, float number, ECurriculumType type) {
         this.id = id;

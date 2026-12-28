@@ -1,7 +1,7 @@
 package com.backend.elearning.order.service;
 
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.identity.service.StaffAccountService;
 import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.order.internal.PayoutAccountRepository;
@@ -22,7 +22,7 @@ public class PayoutAccountService {
     PayoutAccountRepository accountRepository;
     UserService userService;
     StaffAccountService staffAccountService;
-    VietnamClock clock;
+    UtcClock clock;
 
     /** Empty until an account is saved. */
     public Optional<PayoutAccountVM> find() {

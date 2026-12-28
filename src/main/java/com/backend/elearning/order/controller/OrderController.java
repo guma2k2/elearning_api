@@ -3,6 +3,7 @@ package com.backend.elearning.order.controller;
 import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.common.response.PageResponse;
+import com.backend.elearning.common.validation.KnownTimeZone;
 import com.backend.elearning.course.model.CourseListGetVM;
 import com.backend.elearning.order.model.AdminOrderVM;
 import com.backend.elearning.order.model.EOrderStatus;
@@ -13,6 +14,7 @@ import com.backend.elearning.order.model.OrderVM;
 import com.backend.elearning.order.service.OrderDetailService;
 import com.backend.elearning.order.service.OrderService;
 import jakarta.validation.Valid;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -57,9 +59,11 @@ public class OrderController {
             @RequestParam(value = "pageSize", defaultValue = Constants.PageableConstant.DEFAULT_PAGE_SIZE) int pageSize,
             @RequestParam(value = "orderId", required = false) UUID orderId,
             @RequestParam(value = "status", required = false) EOrderStatus status,
-            @RequestParam(value = "date", required = false) String date) {
+            @RequestParam(value = "from", required = false) LocalDateTime from,
+            @RequestParam(value = "to", required = false) LocalDateTime to,
+            @RequestParam(value = "timezone", required = false) @KnownTimeZone String timezone) {
         PageResponse<AdminOrderVM> PageResponse =
-                orderService.getPageableOrders(pageNum, pageSize, orderId, status, date);
+                orderService.getPageableOrders(pageNum, pageSize, orderId, status, from, to, timezone);
         return ResponseEntity.ok(ApiResponse.success(PageResponse));
     }
 

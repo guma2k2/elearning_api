@@ -1,6 +1,6 @@
 package com.backend.elearning.payment.model;
 
-import com.backend.elearning.common.util.DateTimeUtils;
+import java.time.Instant;
 import java.util.UUID;
 
 public record PaymentTransactionVM(
@@ -11,7 +11,7 @@ public record PaymentTransactionVM(
         String content,
         String referenceCode,
         UUID orderId,
-        String paidAt) {
+        Instant paidAt) {
 
     public static PaymentTransactionVM fromModel(PaymentTransaction transaction) {
         Payment payment = transaction.getPayment();
@@ -25,6 +25,6 @@ public record PaymentTransactionVM(
                 transaction.getContent(),
                 transaction.getReferenceCode(),
                 payment == null ? null : payment.getOrderId(),
-                DateTimeUtils.convertLocalDateTimeToString(transaction.getPaidAt()));
+                transaction.getPaidAt());
     }
 }

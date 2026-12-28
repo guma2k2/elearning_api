@@ -17,7 +17,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Check;
@@ -78,7 +78,7 @@ public class Notification extends AbstractAuditEntity {
     private boolean inApp;
 
     /** Null means unread. */
-    private LocalDateTime readAt;
+    private Instant readAt;
 
     public MfaAccount recipient() {
         return student != null ? student : user;

@@ -117,9 +117,10 @@ public class StudentControllerTest {
     @Test
     void updateProfile_ShouldReturnUpdatedUserVm_WhenProfileUpdated() throws Exception {
         // Given
-        StudentPutVM studentPutVM = new StudentPutVM(1L, null, "John", "Doe", null, "Male", "photoUrl", 1, 1, 1990);
-        UserVm updatedUserVm =
-                new UserVm(1L, "test@example.com", "John", "Doe", "Male", true, "photoUrl", "1990-01-01", "student");
+        StudentPutVM studentPutVM =
+                new StudentPutVM(1L, null, "John", "Doe", null, "Male", "photoUrl", 1, 1, 1990, null);
+        UserVm updatedUserVm = new UserVm(
+                1L, "test@example.com", "John", "Doe", "Male", true, "photoUrl", "1990-01-01", "student", null);
 
         when(studentService.updateProfileStudent(studentPutVM)).thenReturn(updatedUserVm);
 

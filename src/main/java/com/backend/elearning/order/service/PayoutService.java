@@ -4,8 +4,9 @@ import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.identity.model.User;
+import com.backend.elearning.identity.service.StaffTimeZones;
 import com.backend.elearning.identity.service.UserService;
 import com.backend.elearning.order.internal.InstructorEarningRepository;
 import com.backend.elearning.order.internal.PayoutAccountRepository;
@@ -20,8 +21,9 @@ import com.backend.elearning.order.model.PayoutDueVM;
 import com.backend.elearning.order.model.PayoutPostVM;
 import com.backend.elearning.order.model.PayoutVM;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -37,21 +39,29 @@ import org.springframework.transaction.annotation.Transactional;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class PayoutService {
 
+    /** The last time zone in which a month ends. */
+    private static final ZoneId LAST_TIME_ZONE = ZoneId.of("Etc/GMT+12");
+
     InstructorEarningRepository earningRepository;
     PayoutRepository payoutRepository;
     PayoutAccountRepository accountRepository;
     UserService userService;
-    VietnamClock clock;
+    UtcClock clock;
 
     @Transactional(readOnly = true)
     public PageResponse<PayoutDueVM> getDue(YearMonth month, int pageNum, int pageSize) {
         requireFinished(month);
-        Page<PayoutDueVM> due =
-                earningRepository.findDue(startOf(month.plusMonths(1)), PageRequest.of(pageNum, pageSize));
+        List<String> timezones = earningRepository.findTimeZonesOfUnpaid();
+        Instant[] monthEnds = timezones.stream()
+                .map(timezone -> startOf(month.plusMonths(1), ZoneId.of(timezone)))
+                .toArray(Instant[]::new);
+        Page<PayoutDueVM> due = earningRepository
+                .findDue(timezones.toArray(String[]::new), monthEnds, PageRequest.of(pageNum, pageSize))
+                .map(PayoutDueVM::fromProjection);
         return PageResponse.from(due, due.getContent());
     }
 
-    /** Pays everything that is unpaid up to the end of the month. */
+    /** Pays everything that is unpaid up to the end of the month in the time zone of the instructor. */
     @Transactional
     public AdminPayoutVM markPaid(PayoutPostVM request) {
         requireFinished(request.month());
@@ -60,7 +70,7 @@ public class PayoutService {
                 .findEntityById(instructorId)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.USER_NOT_FOUND, instructorId));
         List<InstructorEarning> earnings = earningRepository.findUnpaidForUpdate(
-                instructorId, startOf(request.month().plusMonths(1)));
+                instructorId, startOf(request.month().plusMonths(1), StaffTimeZones.of(instructor)));
         if (earnings.isEmpty()) {
             throw new ApplicationException(ErrorCode.PAYOUT_NOTHING_TO_PAY, instructorId);
         }
@@ -95,7 +105,9 @@ public class PayoutService {
 
     @Transactional(readOnly = true)
     public PayoutBalanceVM getOwnBalance() {
-        return earningRepository.findBalance(currentUserId(), startOf(currentMonth()));
+        User instructor = userService.getByEmail(SecurityUtils.currentUserEmail());
+        ZoneId zone = StaffTimeZones.of(instructor);
+        return earningRepository.findBalance(instructor.getId(), startOf(currentMonth(zone), zone));
     }
 
     @Transactional(readOnly = true)
@@ -112,18 +124,19 @@ public class PayoutService {
         return PageResponse.from(payouts, payouts.map(PayoutVM::fromModel).getContent());
     }
 
+    /** Everywhere, because the instructors of one list can have different time zones. */
     private void requireFinished(YearMonth month) {
-        if (!month.isBefore(currentMonth())) {
+        if (!month.isBefore(currentMonth(LAST_TIME_ZONE))) {
             throw new ApplicationException(ErrorCode.BAD_REQUEST);
         }
     }
 
-    private YearMonth currentMonth() {
-        return YearMonth.from(clock.now());
+    private YearMonth currentMonth(ZoneId zone) {
+        return YearMonth.from(clock.now().atZone(zone));
     }
 
-    private static LocalDateTime startOf(YearMonth month) {
-        return month.atDay(1).atStartOfDay();
+    private static Instant startOf(YearMonth month, ZoneId zone) {
+        return month.atDay(1).atStartOfDay(zone).toInstant();
     }
 
     private Long currentUserId() {

@@ -1,9 +1,9 @@
 package com.backend.elearning.media.internal;
 
-import com.backend.elearning.common.util.VietnamClock;
+import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.media.model.Video;
 import com.backend.elearning.media.service.VideoUsage;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -28,7 +28,7 @@ public class UnusedVideoRemoval {
     VideoUsage videoUsage;
     MediaStorage mediaStorage;
     TransactionOperations transaction;
-    VietnamClock clock;
+    UtcClock clock;
     AtomicBoolean running = new AtomicBoolean();
 
     /** Uses its own thread, because slow answers from S3 would hold up the other jobs. */
@@ -79,7 +79,7 @@ public class UnusedVideoRemoval {
         if (videoUsage.isUsed(id)) {
             return false;
         }
-        LocalDateTime now = clock.now();
+        Instant now = clock.now();
         if (video.getUnusedSince() == null) {
             video.setUnusedSince(now);
             return false;

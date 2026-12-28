@@ -137,7 +137,7 @@ class StudentProfileConcurrencyTest {
         SecurityContextHolder.getContext()
                 .setAuthentication(new TestingAuthenticationToken(EMAIL, null, ERole.ROLE_STUDENT.name()));
         return studentService.updateProfileStudent(
-                new StudentPutVM(studentId, null, firstName, "Doe", null, "MALE", photo, 1, 1, 1990));
+                new StudentPutVM(studentId, null, firstName, "Doe", null, "MALE", photo, 1, 1, 1990, null));
     }
 
     private void awaitWaitingSaves(int count) {

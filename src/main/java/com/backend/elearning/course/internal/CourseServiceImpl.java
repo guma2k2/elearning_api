@@ -230,7 +230,7 @@ public class CourseServiceImpl implements CourseService {
     private static StaffCourseVM toStaffSummary(Course course) {
         return StaffCourseVM.fromModel(
                 course,
-                CourseVM.fromModel(course, new ArrayList<>(), 0, 0.0, 0, "", null, false, 0L, visibleReason(course)));
+                CourseVM.fromModel(course, new ArrayList<>(), 0, 0.0, 0, null, null, false, 0L, visibleReason(course)));
     }
 
     private static String visibleReason(Course course) {
@@ -267,15 +267,10 @@ public class CourseServiceImpl implements CourseService {
                 .orElse(CourseRating.NONE);
 
         AtomicInteger totalCurriculumCourse = new AtomicInteger();
-        AtomicInteger totalDurationCourse = new AtomicInteger();
-        course.getVisibleSections().forEach(section -> {
-            Long sectionId = section.getId();
-            List<Lecture> lectures = lectureRepository.findBySectionId(sectionId);
-            int totalSeconds =
-                    lectures.stream().mapToInt(lecture -> lecture.getDuration()).sum();
-            totalDurationCourse.addAndGet(totalSeconds);
-        });
-        String formattedHours = convertSeconds(totalDurationCourse.get());
+        long totalDuration = course.getVisibleSections().stream()
+                .flatMap(section -> lectureRepository.findBySectionId(section.getId()).stream())
+                .mapToLong(Lecture::getDuration)
+                .sum();
 
         List<SectionVM> sections = new ArrayList<>(course.getVisibleSections().stream()
                 .map(section -> loadSection.apply(section.getId()))
@@ -300,7 +295,7 @@ public class CourseServiceImpl implements CourseService {
                 (int) rating.count(),
                 rating.average(),
                 totalCurriculumCourse.get(),
-                formattedHours,
+                totalDuration,
                 userProfileVM,
                 learning,
                 discountedPrice,
@@ -326,7 +321,7 @@ public class CourseServiceImpl implements CourseService {
         sections.sort(Comparator.comparing(SectionVM::number));
 
         CourseVM courseVM = CourseVM.fromModel(
-                course, sections, 0, 0.0, totalCurriculumCourse.get(), "", null, true, 0L, NO_REASON);
+                course, sections, 0, 0.0, totalCurriculumCourse.get(), null, null, true, 0L, NO_REASON);
 
         return sections.stream()
                 .filter(section -> !section.curriculums().isEmpty())
@@ -556,7 +551,7 @@ public class CourseServiceImpl implements CourseService {
                             + quizzes.getOrDefault(id, QuizTotals.NONE).count();
                     return CourseListGetVM.fromModel(
                             course,
-                            convertSeconds(lectureTotals.seconds()),
+                            lectureTotals.seconds(),
                             (int) items,
                             rating.average(),
                             (int) rating.count(),
@@ -574,18 +569,6 @@ public class CourseServiceImpl implements CourseService {
 
     private static <T> Map<Long, T> byCourse(List<T> rows, Function<T, Long> courseId) {
         return rows.stream().collect(Collectors.toMap(courseId, Function.identity()));
-    }
-
-    private String convertSeconds(long seconds) {
-        if (seconds < 3600) {
-            long minutes = seconds / 60;
-            long remainingSeconds = seconds % 60;
-            return minutes + " phút " + remainingSeconds + " giây";
-        } else {
-            long hours = seconds / 3600;
-            long minutes = (seconds % 3600) / 60;
-            return hours + " giờ " + minutes + " phút";
-        }
     }
 
     @Override

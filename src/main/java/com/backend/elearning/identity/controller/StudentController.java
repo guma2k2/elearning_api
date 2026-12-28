@@ -54,7 +54,7 @@ public class StudentController {
     }
 
     @PutMapping("/students/profile")
-    public ResponseEntity<ApiResponse<UserVm>> updateProfile(@RequestBody StudentPutVM studentPutVM) {
+    public ResponseEntity<ApiResponse<UserVm>> updateProfile(@Valid @RequestBody StudentPutVM studentPutVM) {
         UserVm userVm = studentService.updateProfileStudent(studentPutVM);
         return ResponseEntity.ok(ApiResponse.success(userVm));
     }

@@ -13,7 +13,8 @@ import com.backend.elearning.payment.internal.VNPayUtils;
 import com.backend.elearning.payment.model.EPaymentStatus;
 import com.backend.elearning.payment.model.Payment;
 import com.jayway.jsonpath.JsonPath;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -290,8 +291,8 @@ class ExtraPaymentTest extends CourseApiTest {
         transaction.executeWithoutResult(_ -> entityManager.persist(Coupon.builder()
                 .code(code)
                 .discountPercent(percent)
-                .startTime(LocalDateTime.now().minusDays(1))
-                .endTime(LocalDateTime.now().plusDays(1))
+                .startTime(Instant.now().minus(1, ChronoUnit.DAYS))
+                .endTime(Instant.now().plus(1, ChronoUnit.DAYS))
                 .build()));
     }
 

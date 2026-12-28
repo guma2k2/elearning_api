@@ -86,7 +86,7 @@ public class CartServiceTest {
                 "Learn the basics of Java programming", // headline
                 "Beginner", // level
                 "introduction-to-java", // slug
-                "10h 30m", // totalDurationCourse
+                37_800L, // totalDurationCourse
                 25, // totalLectures
                 4.7, // averageRating
                 1500, // ratingCount
@@ -131,7 +131,7 @@ public class CartServiceTest {
                 "Learn the basics of Java programming", // headline
                 "Beginner", // level
                 "introduction-to-java", // slug
-                "10h 30m", // totalDurationCourse
+                37_800L, // totalDurationCourse
                 25, // totalLectures
                 4.7, // averageRating
                 1500, // ratingCount
@@ -287,7 +287,7 @@ public class CartServiceTest {
                 "Learn the basics of Java programming", // headline
                 "Beginner", // level
                 "introduction-to-java", // slug
-                "10h 30m", // totalDurationCourse
+                37_800L, // totalDurationCourse
                 25, // totalLectures
                 4.7, // averageRating
                 1500, // ratingCount
@@ -303,7 +303,7 @@ public class CartServiceTest {
                 "Deep dive into Java",
                 "Advanced",
                 "advanced-java",
-                "15h 45m",
+                56_700L,
                 35,
                 4.9,
                 3000,

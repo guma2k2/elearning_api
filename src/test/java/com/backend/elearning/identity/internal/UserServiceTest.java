@@ -126,7 +126,8 @@ public class UserServiceTest {
                 1,
                 1,
                 1990,
-                ERole.ROLE_ADMIN);
+                ERole.ROLE_ADMIN,
+                null);
     }
 
     @Test
@@ -225,7 +226,8 @@ public class UserServiceTest {
                 1,
                 1,
                 1990,
-                ERole.ROLE_STUDENT);
+                ERole.ROLE_STUDENT,
+                null);
         Long userId = 1L;
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(new User()));
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(1L);
@@ -247,7 +249,8 @@ public class UserServiceTest {
                 1,
                 1,
                 1990,
-                ERole.ROLE_STUDENT);
+                ERole.ROLE_STUDENT,
+                null);
         Long userId = 999L;
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.empty());
 
@@ -268,7 +271,8 @@ public class UserServiceTest {
                 1,
                 1,
                 1990,
-                ERole.ROLE_ADMIN);
+                ERole.ROLE_ADMIN,
+                null);
         Long userId = 1L;
         User user = new User();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
@@ -299,7 +303,8 @@ public class UserServiceTest {
                 1,
                 1,
                 1990,
-                ERole.ROLE_ADMIN);
+                ERole.ROLE_ADMIN,
+                null);
         Long userId = 1L;
         User user = new User();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
@@ -326,7 +331,8 @@ public class UserServiceTest {
                 1,
                 1,
                 1990,
-                ERole.ROLE_ADMIN);
+                ERole.ROLE_ADMIN,
+                null);
         Long userId = 1L;
         User user = new User();
         when(userRepository.countByExistedEmail(userPutVm.email(), userId)).thenReturn(0L);
