@@ -7,13 +7,13 @@ import jakarta.validation.constraints.Size;
 public record SectionPostVM(
         Long id,
 
-        @NotBlank(message = "title must not be blank")
-        @Size(max = 255, message = "title must have at most 255 characters")
+        @NotBlank(message = "{validation.title.not_blank}") @Size(max = 255, message = "{validation.title.max_length}")
         String title,
 
         float number,
 
-        @Size(max = 255, message = "objective must have at most 255 characters")
+        @Size(max = 255, message = "{validation.objective.max_length}")
         String objective,
 
-        @NotNull(message = "course_id must not be null") Long courseId) {}
+        @NotNull(message = "{validation.course_id.not_null}")
+        Long courseId) {}

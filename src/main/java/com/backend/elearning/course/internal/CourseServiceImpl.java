@@ -2,6 +2,7 @@ package com.backend.elearning.course.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.language.Phrase;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.common.util.ConvertTitleToSlug;
@@ -477,21 +478,21 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private void requireReady(Course course) {
-        List<String> missing = new ArrayList<>();
+        List<Phrase> missing = new ArrayList<>();
         if (course.getImageId() == null || course.getImageId().isBlank()) {
-            missing.add("image");
+            missing.add(Phrase.of("phrase.course.image", "image"));
         }
         if (course.getDescription() == null || course.getDescription().isBlank()) {
-            missing.add("description");
+            missing.add(Phrase.of("phrase.course.description", "description"));
         }
         if (!Course.isPriceValid(course.isFree(), course.getPrice())) {
-            missing.add("price");
+            missing.add(Phrase.of("phrase.course.price", "price"));
         }
         if (lectureRepository.countWithVideo(course.getId()) == 0) {
             missing.add(LectureServiceImpl.LECTURE_VIDEO);
         }
         if (!missing.isEmpty()) {
-            throw new ApplicationException(ErrorCode.COURSE_NOT_READY, course.getId(), String.join(", ", missing));
+            throw new ApplicationException(ErrorCode.COURSE_NOT_READY, course.getId(), Phrase.listOf(missing));
         }
     }
 

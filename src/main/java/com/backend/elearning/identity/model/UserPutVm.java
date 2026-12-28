@@ -2,15 +2,20 @@ package com.backend.elearning.identity.model;
 
 import com.backend.elearning.common.validation.EnumPattern;
 import com.backend.elearning.common.validation.KnownTimeZone;
+import com.backend.elearning.common.validation.SupportedLanguage;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
 public record UserPutVm(
         Long id,
-        @Email(message = "invalid format") String email,
-        @NotBlank(message = "first name must not be blank") String firstName,
+        @Email(message = "{validation.format}") String email,
 
-        @NotBlank(message = "last name must not be blank") String lastName,
+        @NotBlank(message = "{validation.first_name.not_blank}")
+        String firstName,
+
+        @NotBlank(message = "{validation.last_name.not_blank}")
+        String lastName,
+
         String password,
 
         @EnumPattern(name = "gender", regexp = "MALE|FEMALE")
@@ -25,4 +30,5 @@ public record UserPutVm(
         @EnumPattern(name = "role", regexp = "ROLE_ADMIN|ROLE_INSTRUCTOR|ROLE_STUDENT")
         ERole role,
 
-        @KnownTimeZone String timezone) {}
+        @KnownTimeZone String timezone,
+        @SupportedLanguage String language) {}

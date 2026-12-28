@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Min;
 public record LearningLecturePostVM(
         Long lectureId,
 
-        @Min(value = 0, message = "watching_second must be at least 0")
+        @Min(value = 0, message = "{validation.watching_second.min}")
         int watchingSecond,
 
         boolean finished) {}

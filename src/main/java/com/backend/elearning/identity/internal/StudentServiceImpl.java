@@ -14,6 +14,7 @@ import com.backend.elearning.identity.service.StudentService;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -87,6 +88,9 @@ public class StudentServiceImpl implements StudentService {
         }
         if (studentPutVM.timezone() != null) {
             student.setTimezone(studentPutVM.timezone());
+        }
+        if (studentPutVM.language() != null) {
+            student.setLanguage(Locale.forLanguageTag(studentPutVM.language()));
         }
         // update
         studentRepository.saveAndFlush(student);

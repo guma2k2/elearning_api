@@ -13,7 +13,8 @@ public record UserVm(
         String photoURL,
         String dateOfBirth,
         String role,
-        @Nullable String timezone) {
+        @Nullable String timezone,
+        String language) {
     public static UserVm fromAccount(UserDetails account) {
         return account instanceof User staff ? fromModel(staff) : fromModelStudent((Student) account);
     }
@@ -29,7 +30,8 @@ public record UserVm(
                 user.getPhoto(),
                 user.getDateOfBirth().toString(),
                 user.getRole().name(),
-                user.getTimezone());
+                user.getTimezone(),
+                user.getLanguage().toLanguageTag());
     }
 
     public static UserVm fromModelStudent(Student student) {
@@ -46,6 +48,7 @@ public record UserVm(
                 student.getPhoto(),
                 dateOfBirth,
                 ERole.ROLE_STUDENT.name(),
-                student.getTimezone());
+                student.getTimezone(),
+                student.getLanguage().toLanguageTag());
     }
 }

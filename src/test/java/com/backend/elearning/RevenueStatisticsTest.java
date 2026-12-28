@@ -175,8 +175,8 @@ class RevenueStatisticsTest extends StatisticApiTest {
     void everyPeriodIsListed() throws Exception {
         mockMvc.perform(get(TIME + YEAR).with(admin))
                 .andExpect(jsonPath("$.data.length()").value(12))
-                .andExpect(jsonPath("$.data[0].name").value("Th 1"))
-                .andExpect(jsonPath("$.data[11].name").value("Th 12"));
+                .andExpect(jsonPath("$.data[0].name").value("Month 1"))
+                .andExpect(jsonPath("$.data[11].name").value("Month 12"));
         mockMvc.perform(get(TIME + "?year=2028&month=2").with(admin))
                 .andExpect(jsonPath("$.data.length()").value(29))
                 .andExpect(jsonPath("$.data[0].name").value("Day 1"))

@@ -1,5 +1,6 @@
 package com.backend.elearning.identity.model;
 
+import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.userdetails.UserDetails;
 
@@ -7,6 +8,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 public interface MfaAccount extends UserDetails {
 
     AccountRef ref();
+
+    Locale getLanguage();
 
     /** Null when no setup was ever started, or MFA was turned off. */
     @Nullable

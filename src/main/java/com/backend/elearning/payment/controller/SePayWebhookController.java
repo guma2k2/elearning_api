@@ -3,6 +3,7 @@ package com.backend.elearning.payment.controller;
 import com.backend.elearning.common.constant.Constants;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.exception.ValidationErrors;
 import com.backend.elearning.payment.internal.SePayConfig;
 import com.backend.elearning.payment.model.SePayTransferVM;
 import com.backend.elearning.payment.model.SePayWebhookResponse;
@@ -60,7 +61,10 @@ public class SePayWebhookController {
         MethodArgumentNotValidException.class
     })
     public ResponseEntity<SePayWebhookResponse> handleInvalidBody(Exception exception) {
-        log.warn("Refused an invalid webhook from SePay: {}", exception.getMessage());
+        String reason = exception instanceof MethodArgumentNotValidException invalid
+                ? ValidationErrors.describe(invalid)
+                : exception.getMessage();
+        log.warn("Refused an invalid webhook from SePay: {}", reason);
         return refuse(HttpStatus.BAD_REQUEST);
     }
 

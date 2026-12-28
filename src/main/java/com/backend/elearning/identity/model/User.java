@@ -13,11 +13,13 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
@@ -60,6 +62,11 @@ public class User extends AbstractAuditEntity implements MfaAccount {
     // An IANA name. Null counts as UTC.
     @Column(length = 50)
     private String timezone;
+
+    @Builder.Default
+    @Column(length = 10, nullable = false)
+    @ColumnDefault("'en'")
+    private Locale language = Locale.ENGLISH;
 
     @Enumerated(EnumType.STRING)
     private ERole role;

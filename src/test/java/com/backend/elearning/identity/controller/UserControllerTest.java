@@ -122,7 +122,7 @@ public class UserControllerTest {
                 1992,
                 ERole.ROLE_STUDENT);
         UserVm createdUser = new UserVm(
-                1L, "new@example.com", "Jane", "Doe", "Female", true, "photoURL", "02/02/1992", "USER", null);
+                1L, "new@example.com", "Jane", "Doe", "Female", true, "photoURL", "02/02/1992", "USER", null, "en");
 
         when(userService.create(userPostVm)).thenReturn(createdUser);
 
@@ -159,6 +159,7 @@ public class UserControllerTest {
                 3,
                 1993,
                 ERole.ROLE_STUDENT,
+                null,
                 null);
         UserVm updatedUser = new UserVm(
                 userId,
@@ -170,7 +171,8 @@ public class UserControllerTest {
                 "newPhotoURL",
                 "03/03/1993",
                 "ROLE_STUDENT",
-                null);
+                null,
+                "en");
 
         when(staffAccountService.update(userPutVm, userId)).thenReturn(updatedUser);
 

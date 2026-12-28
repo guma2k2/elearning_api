@@ -96,12 +96,12 @@ public class TotpService {
     }
 
     @Transactional(readOnly = true)
-    public String findOwnerEmail(AccountRef ref) {
+    public MfaAccount findOwner(AccountRef ref) {
         Optional<? extends MfaAccount> account = switch (ref.type()) {
             case STUDENT -> studentRepository.findById(ref.id());
             case STAFF -> userRepository.findById(ref.id());
         };
-        return account.orElseThrow(() -> notFound(ref)).getUsername();
+        return account.orElseThrow(() -> notFound(ref));
     }
 
     /** Creates the session of a login whose challenge and code are both still valid. */

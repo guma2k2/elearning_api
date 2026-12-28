@@ -6,11 +6,12 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 public record VideoPostVM(
-        @NotBlank(message = "file_name must not be blank")
-        @Size(max = 255, message = "file_name must have at most 255 characters")
+        @NotBlank(message = "{validation.file_name.not_blank}")
+        @Size(max = 255, message = "{validation.file_name.max_length}")
         String fileName,
 
-        @NotNull(message = "content_type must not be null") String contentType,
+        @NotNull(message = "{validation.content_type.not_null}")
+        String contentType,
 
-        @Positive(message = "content_length must be positive")
+        @Positive(message = "{validation.content_length.positive}")
         long contentLength) {}

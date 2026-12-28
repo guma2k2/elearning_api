@@ -2,6 +2,7 @@ package com.backend.elearning.payment.controller;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.language.Phrase;
 import com.backend.elearning.common.response.ApiResponse;
 import com.backend.elearning.payment.model.PaymentConfirmation;
 import com.backend.elearning.payment.model.PaymentRequestVM;
@@ -53,9 +54,14 @@ public class PaymentController {
                 ResponseEntity.ok(ApiResponse.success(new PaymentVM.VNPayResponse("00", "Success", "")));
             case FAILED -> throw new ApplicationException(ErrorCode.PAYMENT_FAILED);
             case UNDER_REVIEW -> throw new ApplicationException(ErrorCode.PAYMENT_UNDER_REVIEW);
-            case NOT_FOUND, AMOUNT_MISMATCH, INVALID_SIGNATURE ->
-                throw new ApplicationException(ErrorCode.PAYMENT_INVALID, confirmation.getIpnMessage());
+            case NOT_FOUND -> throw invalid("phrase.payment.order_not_found", confirmation);
+            case AMOUNT_MISMATCH -> throw invalid("phrase.payment.invalid_amount", confirmation);
+            case INVALID_SIGNATURE -> throw invalid("phrase.payment.invalid_signature", confirmation);
         };
+    }
+
+    private static ApplicationException invalid(String key, PaymentConfirmation confirmation) {
+        return new ApplicationException(ErrorCode.PAYMENT_INVALID, Phrase.of(key, confirmation.getIpnMessage()));
     }
 
     @GetMapping("/vn-pay-ipn")

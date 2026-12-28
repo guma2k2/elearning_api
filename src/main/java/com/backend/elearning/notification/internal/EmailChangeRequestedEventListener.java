@@ -1,5 +1,6 @@
 package com.backend.elearning.notification.internal;
 
+import com.backend.elearning.common.language.Translator;
 import com.backend.elearning.identity.api.EmailChangeRequestedEvent;
 import com.backend.elearning.identity.model.StudentSecret;
 import com.backend.elearning.identity.service.EmailChangeService;
@@ -19,6 +20,7 @@ public class EmailChangeRequestedEventListener {
 
     EmailChangeService emailChangeService;
     MailService mailService;
+    Translator translator;
 
     @ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)
     public void on(EmailChangeRequestedEvent event) {
@@ -32,7 +34,8 @@ public class EmailChangeRequestedEventListener {
     private void send(StudentSecret secret, String newEmail) {
         mailService.sendTemplatedEmail(
                 secret.email(),
-                MailConstant.Subject.EMAIL_CHANGE,
+                secret.language(),
+                translator.translate(secret.language(), MailConstant.Subject.EMAIL_CHANGE),
                 MailConstant.Template.EMAIL_CHANGE,
                 Map.of(MailConstant.Variable.EMAIL, newEmail, MailConstant.Variable.CODE, secret.value()));
     }

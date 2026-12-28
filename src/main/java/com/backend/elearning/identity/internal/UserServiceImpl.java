@@ -2,6 +2,7 @@ package com.backend.elearning.identity.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.language.LanguageProperties;
 import com.backend.elearning.common.response.PageResponse;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.identity.model.ERole;
@@ -19,6 +20,7 @@ import com.backend.elearning.identity.service.UserService;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
@@ -38,17 +40,20 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final LoginSessionService loginSessionService;
     private final PasswordPolicyService passwordPolicyService;
+    private final LanguageProperties languages;
     private static final String sortBy = "updatedAt";
 
     public UserServiceImpl(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             LoginSessionService loginSessionService,
-            PasswordPolicyService passwordPolicyService) {
+            PasswordPolicyService passwordPolicyService,
+            LanguageProperties languages) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.loginSessionService = loginSessionService;
         this.passwordPolicyService = passwordPolicyService;
+        this.languages = languages;
     }
 
     @Override
@@ -80,7 +85,7 @@ public class UserServiceImpl implements UserService {
                 user.getPhoto(),
                 user.getDateOfBirth().toString(),
                 user.getRole().name());
-        return new StaffUserVM(detail, user.getTimezone());
+        return new StaffUserVM(detail, user.getTimezone(), user.getLanguage().toLanguageTag());
     }
 
     @Override
@@ -100,6 +105,8 @@ public class UserServiceImpl implements UserService {
                 .photo(userPostVm.photo())
                 .role(userPostVm.role())
                 .gender(userPostVm.gender())
+                // The request comes from the admin, so its language says nothing about this person.
+                .language(languages.defaultLanguage())
                 .build();
         User savedUser = userRepository.saveAndFlush(user);
         return UserVm.fromModel(savedUser);
@@ -145,6 +152,7 @@ public class UserServiceImpl implements UserService {
                 .ifPresent(user::setPhoto);
 
         Optional.ofNullable(userPutVm.timezone()).ifPresent(user::setTimezone);
+        Optional.ofNullable(userPutVm.language()).map(Locale::forLanguageTag).ifPresent(user::setLanguage);
 
         newPassword.ifPresent(pass -> user.setPassword(passwordEncoder.encode(pass)));
         userRepository.save(user);

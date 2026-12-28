@@ -3,6 +3,7 @@ package com.backend.elearning.identity.internal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.language.LanguageProperties;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
@@ -22,6 +24,7 @@ import com.backend.elearning.identity.service.PasswordPolicyService;
 import com.backend.elearning.identity.service.UserService;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,7 +57,12 @@ public class UserServiceTest {
 
     @BeforeEach
     void beforeEach() {
-        userService = new UserServiceImpl(userRepository, passwordEncoder, loginSessionService, passwordPolicyService);
+        userService = new UserServiceImpl(
+                userRepository,
+                passwordEncoder,
+                loginSessionService,
+                passwordPolicyService,
+                new LanguageProperties(Locale.of("vi"), List.of(Locale.ENGLISH, Locale.of("vi"))));
         authenticateAs(9L, ERole.ROLE_ADMIN);
     }
 
@@ -127,6 +135,7 @@ public class UserServiceTest {
                 1,
                 1990,
                 ERole.ROLE_ADMIN,
+                null,
                 null);
     }
 
@@ -183,7 +192,8 @@ public class UserServiceTest {
         assertEquals(savedUser.getFirstName(), result.firstName());
         assertEquals(savedUser.getLastName(), result.lastName());
         assertEquals(savedUser.isActive(), result.active());
-        verify(userRepository, times(1)).saveAndFlush(any(User.class));
+        verify(userRepository, times(1))
+                .saveAndFlush(argThat(user -> user.getLanguage().equals(Locale.of("vi"))));
     }
 
     @Test
@@ -227,6 +237,7 @@ public class UserServiceTest {
                 1,
                 1990,
                 ERole.ROLE_STUDENT,
+                null,
                 null);
         Long userId = 1L;
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(new User()));
@@ -250,6 +261,7 @@ public class UserServiceTest {
                 1,
                 1990,
                 ERole.ROLE_STUDENT,
+                null,
                 null);
         Long userId = 999L;
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.empty());
@@ -272,6 +284,7 @@ public class UserServiceTest {
                 1,
                 1990,
                 ERole.ROLE_ADMIN,
+                null,
                 null);
         Long userId = 1L;
         User user = new User();
@@ -304,6 +317,7 @@ public class UserServiceTest {
                 1,
                 1990,
                 ERole.ROLE_ADMIN,
+                null,
                 null);
         Long userId = 1L;
         User user = new User();
@@ -332,6 +346,7 @@ public class UserServiceTest {
                 1,
                 1990,
                 ERole.ROLE_ADMIN,
+                null,
                 null);
         Long userId = 1L;
         User user = new User();

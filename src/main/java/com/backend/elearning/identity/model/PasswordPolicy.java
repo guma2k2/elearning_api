@@ -8,26 +8,26 @@ import jakarta.validation.constraints.NotNull;
 
 /** What admins require of new passwords. Stored in this form, and used as request and response. */
 public record PasswordPolicy(
-        @NotNull(message = "enabled must not be null") Boolean enabled,
+        @NotNull(message = "{validation.enabled.not_null}") Boolean enabled,
 
-        @NotNull(message = "min_length must not be null")
-        @Min(value = LOWEST_MIN_LENGTH, message = "min_length must be at least " + LOWEST_MIN_LENGTH)
+        @NotNull(message = "{validation.min_length.not_null}")
+        @Min(value = LOWEST_MIN_LENGTH, message = "{validation.min_length.min}")
         Integer minLength,
 
-        @NotNull(message = "max_length must not be null")
-        @Max(value = HIGHEST_MAX_LENGTH, message = "max_length must be at most " + HIGHEST_MAX_LENGTH)
+        @NotNull(message = "{validation.max_length.not_null}")
+        @Max(value = HIGHEST_MAX_LENGTH, message = "{validation.max_length.max}")
         Integer maxLength,
 
-        @NotNull(message = "require_uppercase must not be null")
+        @NotNull(message = "{validation.require_uppercase.not_null}")
         Boolean requireUppercase,
 
-        @NotNull(message = "require_lowercase must not be null")
+        @NotNull(message = "{validation.require_lowercase.not_null}")
         Boolean requireLowercase,
 
-        @NotNull(message = "require_number must not be null")
+        @NotNull(message = "{validation.require_number.not_null}")
         Boolean requireNumber,
 
-        @NotNull(message = "require_special must not be null")
+        @NotNull(message = "{validation.require_special.not_null}")
         Boolean requireSpecial) {
 
     public static final int LOWEST_MIN_LENGTH = 8;
@@ -38,7 +38,7 @@ public record PasswordPolicy(
 
     // Otherwise it would become a field of the response and of the stored JSON.
     @JsonIgnore
-    @AssertTrue(message = "min_length must not be above max_length")
+    @AssertTrue(message = "{validation.min_length.above_max}")
     public boolean isLengthRangeValid() {
         return minLength == null || maxLength == null || minLength <= maxLength;
     }

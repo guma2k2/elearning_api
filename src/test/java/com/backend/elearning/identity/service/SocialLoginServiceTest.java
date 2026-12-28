@@ -25,7 +25,9 @@ import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
+import com.backend.elearning.identity.model.UserVm;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @ExtendWith(MockitoExtension.class)
 class SocialLoginServiceTest {
 
+    private static final Locale VIETNAMESE = Locale.of("vi");
     private static final String EMAIL = "student@example.com";
     private static final String STATE = "state-1";
     private static final ClientDevice DEVICE = new ClientDevice("Browser", "203.0.113.7");
@@ -108,7 +111,8 @@ class SocialLoginServiceTest {
     @ValueSource(strings = {"", "another-state"})
     void loginStartedElsewhereIsRejected(String savedState) {
         assertFails(
-                () -> socialLoginService.authenticate(request(), savedState, DEVICE), ErrorCode.INVALID_OAUTH_STATE);
+                () -> socialLoginService.authenticate(request(), savedState, DEVICE, Locale.ENGLISH),
+                ErrorCode.INVALID_OAUTH_STATE);
         verify(githubClient, never()).fetchUser(any());
     }
 
@@ -122,7 +126,9 @@ class SocialLoginServiceTest {
             return student;
         });
 
-        assertThat(socialLoginService.authenticate(request(), STATE, DEVICE).token())
+        assertThat(socialLoginService
+                        .authenticate(request(), STATE, DEVICE, VIETNAMESE)
+                        .token())
                 .isEqualTo("token");
 
         ArgumentCaptor<Student> saved = ArgumentCaptor.forClass(Student.class);
@@ -132,6 +138,7 @@ class SocialLoginServiceTest {
         assertThat(saved.getValue().getFirstName()).hasSize(20);
         assertThat(saved.getValue().getLastName()).isEmpty();
         assertThat(saved.getValue().isEmailVerified()).isTrue();
+        assertThat(saved.getValue().getLanguage()).isEqualTo(VIETNAMESE);
         verify(eventPublisher).publishEvent(new SocialStudentRegisteredEvent(7L, OauthProvider.GITHUB));
     }
 
@@ -140,11 +147,12 @@ class SocialLoginServiceTest {
         givenGithubUser(verifiedUser());
         givenStudent(true, true);
 
-        assertThat(socialLoginService
-                        .authenticate(request(), STATE, DEVICE)
-                        .user()
-                        .email())
-                .isEqualTo(EMAIL);
+        UserVm user = socialLoginService
+                .authenticate(request(), STATE, DEVICE, VIETNAMESE)
+                .user();
+
+        assertThat(user.email()).isEqualTo(EMAIL);
+        assertThat(user.language()).isEqualTo("en");
 
         verify(studentRepository, never()).save(any());
         verifyNoInteractions(eventPublisher);
@@ -154,14 +162,16 @@ class SocialLoginServiceTest {
     void unverifiedEmailIsRejected() {
         givenGithubUser(new OauthUserInfo(EMAIL, false, "A", "B", null));
         assertFails(
-                () -> socialLoginService.authenticate(request(), STATE, DEVICE), ErrorCode.OAUTH_EMAIL_NOT_VERIFIED);
+                () -> socialLoginService.authenticate(request(), STATE, DEVICE, Locale.ENGLISH),
+                ErrorCode.OAUTH_EMAIL_NOT_VERIFIED);
     }
 
     @Test
     void missingEmailIsRejected() {
         givenGithubUser(new OauthUserInfo(null, false, "A", "B", null));
         assertFails(
-                () -> socialLoginService.authenticate(request(), STATE, DEVICE), ErrorCode.OAUTH_EMAIL_NOT_VERIFIED);
+                () -> socialLoginService.authenticate(request(), STATE, DEVICE, Locale.ENGLISH),
+                ErrorCode.OAUTH_EMAIL_NOT_VERIFIED);
     }
 
     @Test
@@ -170,7 +180,7 @@ class SocialLoginServiceTest {
         when(userRepository.findByEmail(EMAIL))
                 .thenReturn(Optional.of(User.builder().email(EMAIL).build()));
         assertFails(
-                () -> socialLoginService.authenticate(request(), STATE, DEVICE),
+                () -> socialLoginService.authenticate(request(), STATE, DEVICE, Locale.ENGLISH),
                 ErrorCode.STAFF_PASSWORD_LOGIN_REQUIRED);
     }
 
@@ -178,14 +188,18 @@ class SocialLoginServiceTest {
     void studentWhoNeverVerifiedIsRejected() {
         givenGithubUser(verifiedUser());
         givenStudent(false, false);
-        assertFails(() -> socialLoginService.authenticate(request(), STATE, DEVICE), ErrorCode.ACCOUNT_NOT_VERIFIED);
+        assertFails(
+                () -> socialLoginService.authenticate(request(), STATE, DEVICE, Locale.ENGLISH),
+                ErrorCode.ACCOUNT_NOT_VERIFIED);
     }
 
     @Test
     void deactivatedStudentIsRejected() {
         givenGithubUser(verifiedUser());
         givenStudent(false, true);
-        assertFails(() -> socialLoginService.authenticate(request(), STATE, DEVICE), ErrorCode.ACCOUNT_DISABLED);
+        assertFails(
+                () -> socialLoginService.authenticate(request(), STATE, DEVICE, Locale.ENGLISH),
+                ErrorCode.ACCOUNT_DISABLED);
     }
 
     private OutboundAuthenticationVM request() {

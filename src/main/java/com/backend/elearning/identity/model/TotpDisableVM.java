@@ -6,9 +6,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 public record TotpDisableVM(
-        @NotBlank(message = "current password must not be blank")
+        @NotBlank(message = "{validation.password_change.current_password.not_blank}")
         String currentPassword,
 
-        @NotNull(message = "code must not be null")
-        @Pattern(regexp = TotpCodes.CODE_PATTERN, message = "code must have 6 digits")
+        @NotNull(message = "{validation.code.not_null}")
+        @Pattern(regexp = TotpCodes.CODE_PATTERN, message = "{validation.code.six_digits}")
         String code) {}

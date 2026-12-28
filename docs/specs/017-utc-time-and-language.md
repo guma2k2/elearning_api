@@ -361,9 +361,9 @@ The response has the updated profile, with `timezone` and `language`.
 - [x] The payout of January returns `bad_request` at `2027-02-01T11:59:59Z` and works at `2027-02-01T12:00:00Z`.
 - [x] After an instructor changes the time zone, an earning that was already paid is not paid again, and an unpaid one is in a later payout. When the total changes between the list and the payout, the response is `payout_amount_changed`.
 - [x] `Asia/Saigon` gives the same result as `Asia/Ho_Chi_Minh`. `+07:00`, `GMT+7`, `SystemV/PST8`, `abc` and an empty string return `bad_request`, in a request and in a profile update.
-- [ ] A new and an existing account have `timezone` `null`. A student, an instructor and an admin can each change `timezone` and `language` with their profile update. Without these fields, or with null, the saved values stay. Saved coupons do not move.
+- [x] A new and an existing account have `timezone` `null`. A student, an instructor and an admin can each change `timezone` and `language` with their profile update. Without these fields, or with null, the saved values stay. Saved coupons do not move.
 - [x] A student without a last name can save `timezone` with only `id` and `timezone`. Missing or null names keep the saved ones.
-- [ ] `GET /api/v1/admin/users/{id}` returns `timezone` and `language`. `GET /api/v1/users/{id}` does not.
+- [x] `GET /api/v1/admin/users/{id}` returns `timezone` and `language`. `GET /api/v1/users/{id}` does not.
 - [x] A student cannot change another student, and an instructor cannot change another staff user, as today. An admin can.
 - [x] In `America/New_York`, `2027-03-14T02:30:00` is saved as `2027-03-14T07:30:00Z`, and `2027-11-07T01:30:00` as `2027-11-07T05:30:00Z`.
 - [x] On the days when `America/New_York` changes its clocks (23 and 25 hours), no order is lost or counted twice.
@@ -376,27 +376,27 @@ The response has the updated profile, with `timezone` and `language`.
 
 ### B. Language
 
-- [ ] Each example in rule 21 gives the right language, including a malformed header.
-- [ ] Every `ErrorCode` and every validation key has a Vietnamese text with the same number of arguments as the English one. A test checks this, so new codes are not forgotten.
-- [ ] Business errors, validation, not logged in, no permission and too many requests all follow `Accept-Language`. The error codes are the same in both languages.
-- [ ] Each kind of words in rule 23 is translated. Id 1234 is shown as `1234`.
-- [ ] Without `Accept-Language`, every text is the same as before, except those in rule 24.
-- [ ] Each case in rule 24 gives its text in both languages, without any text from Jackson, the mail server or the storage. The detail is in the log.
-- [ ] An account with `vi` and one with `en` get the texts of rule 40, in the API and in both Excel files, also when `Accept-Language` says something else. After a change of `language`, the next file is in the new language without a new login. The numbers are the same.
-- [ ] VNPay's IPN and SePay's webhook return the same with every `Accept-Language`.
-- [ ] Each row of the table in rule 29 gives the right `language`. A login with another header does not change it.
-- [ ] A student and a staff user with the same email change their language and time zone without affecting each other.
-- [ ] A `language` that is `fr` or an empty string returns `bad_request`, and the names in the same request are not saved either.
-- [ ] A profile update without `language` and `timezone`, at the same time as one that changes them, keeps the change.
-- [ ] All 9 kinds of emails exist in Vietnamese and English, with the right accents in the subject and the text. Two admins with different languages get two different emails.
-- [ ] When the language changes before an email is sent, the email uses the new one.
+- [x] Each example in rule 21 gives the right language, including a malformed header.
+- [x] Every `ErrorCode` and every validation key has a Vietnamese text with the same number of arguments as the English one. A test checks this, so new codes are not forgotten.
+- [x] Business errors, validation, not logged in, no permission and too many requests all follow `Accept-Language`. The error codes are the same in both languages.
+- [x] Each kind of words in rule 23 is translated. Id 1234 is shown as `1234`.
+- [x] Without `Accept-Language`, every text is the same as before, except those in rule 24.
+- [x] Each case in rule 24 gives its text in both languages, without any text from Jackson, the mail server or the storage. The detail is in the log.
+- [x] An account with `vi` and one with `en` get the texts of rule 40, in the API and in both Excel files, also when `Accept-Language` says something else. After a change of `language`, the next file is in the new language without a new login. The numbers are the same.
+- [x] VNPay's IPN and SePay's webhook return the same with every `Accept-Language`.
+- [x] Each row of the table in rule 29 gives the right `language`. A login with another header does not change it.
+- [x] A student and a staff user with the same email change their language and time zone without affecting each other.
+- [x] A `language` that is `fr` or an empty string returns `bad_request`, and the names in the same request are not saved either.
+- [x] A profile update without `language` and `timezone`, at the same time as one that changes them, keeps the change.
+- [x] All 9 kinds of emails exist in Vietnamese and English, with the right accents in the subject and the text. Two admins with different languages get two different emails.
+- [x] When the language changes before an email is sent, the email uses the new one.
 
 ### Configuration
 
-- [ ] The app works without `APP_DEFAULT_LANGUAGE`.
-- [ ] With `APP_DEFAULT_LANGUAGE=fr`, the app does not start, and the log names the setting.
-- [ ] The `language` column is created by itself on an old database, and existing accounts have `en`.
-- [ ] With `APP_DEFAULT_LANGUAGE=vi`, a request without the header gets errors in Vietnamese.
+- [x] The app works without `APP_DEFAULT_LANGUAGE`.
+- [x] With `APP_DEFAULT_LANGUAGE=fr`, the app does not start, and the log names the setting.
+- [x] The `language` column is created by itself on an old database, and existing accounts have `en`.
+- [x] With `APP_DEFAULT_LANGUAGE=vi`, a request without the header gets errors in Vietnamese.
 
 ## Impact on existing work
 

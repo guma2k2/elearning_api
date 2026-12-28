@@ -8,9 +8,9 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 
 /** The part of a sale that the instructor gets. Stored in this form, and used as request and response. */
 public record RevenueShare(
-        @NotNull(message = "instructor_percent must not be null")
-        @Min(value = 0, message = "instructor_percent must be at least 0")
-        @Max(value = 100, message = "instructor_percent must be at most 100")
+        @NotNull(message = "{validation.instructor_percent.not_null}")
+        @Min(value = 0, message = "{validation.instructor_percent.min}")
+        @Max(value = 100, message = "{validation.instructor_percent.max}")
         @JsonDeserialize(using = WholeNumberDeserializer.class)
         Integer instructorPercent) {
 

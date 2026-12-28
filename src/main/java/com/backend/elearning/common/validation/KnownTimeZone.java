@@ -14,7 +14,7 @@ import java.lang.annotation.Target;
 @Target({ElementType.FIELD, ElementType.PARAMETER})
 @Retention(RetentionPolicy.RUNTIME)
 public @interface KnownTimeZone {
-    String message() default "timezone must be a time zone name such as Asia/Ho_Chi_Minh";
+    String message() default "{validation.timezone.known}";
 
     Class<?>[] groups() default {};
 

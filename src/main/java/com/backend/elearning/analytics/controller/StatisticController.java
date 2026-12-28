@@ -23,11 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 public class StatisticController {
 
-    private static final String YEAR_REQUIRED = "year must not be null";
-    private static final String INVALID_YEAR = "year must be from 1 to 9999";
+    private static final String YEAR_REQUIRED = "{validation.year.not_null}";
+    private static final String INVALID_YEAR = "{validation.year.range}";
     private static final int MAX_YEAR = 9999;
-    private static final String FROM_REQUIRED = "from must not be null";
-    private static final String TO_REQUIRED = "to must not be null";
+    private static final String FROM_REQUIRED = "{validation.from.not_null}";
+    private static final String TO_REQUIRED = "{validation.to.not_null}";
 
     private final StatisticService statisticService;
 

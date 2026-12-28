@@ -41,6 +41,7 @@ import com.backend.elearning.payment.service.PaymentService;
 import io.jsonwebtoken.MalformedJwtException;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -163,7 +164,8 @@ class SecurityRulesTest {
                 .andExpect(jsonPath("$.status").value("200"))
                 .andExpect(cookie().maxAge(OauthStateCookie.NAME, 0));
         verify(socialLoginService)
-                .authenticate(new OutboundAuthenticationVM("code-1", "state-1", "github"), "state-1", DEVICE);
+                .authenticate(
+                        new OutboundAuthenticationVM("code-1", "state-1", "github"), "state-1", DEVICE, Locale.ENGLISH);
     }
 
     @ParameterizedTest

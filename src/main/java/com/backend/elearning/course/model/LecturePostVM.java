@@ -10,24 +10,24 @@ import java.util.UUID;
 public record LecturePostVM(
         Long id,
 
-        @NotBlank(message = "title must not be blank")
-        @Size(max = 80, message = "title must have at most 80 characters")
+        @NotBlank(message = "{validation.title.not_blank}") @Size(max = 80, message = "{validation.title.max_length}")
         String title,
 
         float number,
 
-        @Size(max = 20_000, message = "lecture_details must have at most 20000 characters")
+        @Size(max = 20_000, message = "{validation.lecture_details.max_length}")
         String lectureDetails,
 
-        @Min(value = 0, message = "duration must be at least 0")
+        @Min(value = 0, message = "{validation.duration.min}")
         int duration,
 
         UUID video,
 
-        @NotNull(message = "section_id must not be null") Long sectionId) {
+        @NotNull(message = "{validation.section_id.not_null}")
+        Long sectionId) {
 
     /** Students could finish a video without a duration themselves. */
-    @AssertTrue(message = "duration must be at least 1 for a lecture with a video")
+    @AssertTrue(message = "{validation.duration.with_video}")
     public boolean isVideoDurationGiven() {
         return video == null || duration > 0;
     }

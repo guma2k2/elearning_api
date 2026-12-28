@@ -5,10 +5,16 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
 public record UserPostVm(
-        @Email(message = "invalid format") String email,
-        @NotBlank(message = "first name must not be blank") String firstName,
-        @NotBlank(message = "last name must not be blank") String lastName,
-        @NotBlank(message = "password must not be blank") String password,
+        @Email(message = "{validation.format}") String email,
+
+        @NotBlank(message = "{validation.first_name.not_blank}")
+        String firstName,
+
+        @NotBlank(message = "{validation.last_name.not_blank}")
+        String lastName,
+
+        @NotBlank(message = "{validation.password.not_blank}")
+        String password,
 
         @EnumPattern(name = "gender", regexp = "MALE|FEMALE")
         EGender gender,

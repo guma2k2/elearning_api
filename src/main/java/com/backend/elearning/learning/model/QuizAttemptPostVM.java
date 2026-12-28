@@ -8,16 +8,16 @@ import java.util.Objects;
 
 /** A question that is left out, or has no answer ids, counts as wrong. */
 public record QuizAttemptPostVM(
-        @NotNull(message = "answers must not be null")
-        List<@NotNull(message = "answer must not be null") @Valid ChosenAnswersVM> answers) {
+        @NotNull(message = "{validation.answers.not_null}")
+        List<@NotNull(message = "{validation.answer.not_null}") @Valid ChosenAnswersVM> answers) {
 
     public record ChosenAnswersVM(
-            @NotNull(message = "question_id must not be null")
+            @NotNull(message = "{validation.question_id.not_null}")
             Long questionId,
 
-            List<@NotNull(message = "answer id must not be null") Long> answerIds) {}
+            List<@NotNull(message = "{validation.answer_id.not_null}") Long> answerIds) {}
 
-    @AssertTrue(message = "each question must be sent only once")
+    @AssertTrue(message = "{validation.questions.unique}")
     public boolean isEachQuestionSentOnce() {
         return answers == null
                 || answers.stream()

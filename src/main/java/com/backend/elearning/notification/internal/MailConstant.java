@@ -15,21 +15,22 @@ public final class MailConstant {
         public static final String NOTIFICATION = "mail/notification";
     }
 
+    /** Keys of the texts in {@code resources/messages}. */
     @NoArgsConstructor(access = AccessLevel.PRIVATE)
     public static final class Subject {
-        public static final String VERIFICATION_CODE = "Account Verification";
-        public static final String SOCIAL_WELCOME = "Your new account";
-        public static final String EMAIL_CHANGE = "Confirm your email change";
-        public static final String MFA_ENABLED = "Two-step login is turned on";
-        public static final String PURCHASE_COMPLETED = "Your purchase is complete";
-        public static final String NEW_QUESTION = "New question in %s";
-        public static final String NEW_ANSWER = "New answer in %s";
-        public static final String COURSE_APPROVED = "Your course was approved: %s";
-        public static final String COURSE_REFUSED = "Your course was refused: %s";
-        public static final String COURSE_TAKEN_DOWN = "Your course was taken down: %s";
-        public static final String REFUND = "A payment has to be refunded";
-        public static final String PAYMENT_REVIEW = "A payment has to be reviewed";
-        public static final String TRANSACTION = "A transaction has to be handled";
+        public static final String VERIFICATION_CODE = "mail.subject.verification_code";
+        public static final String SOCIAL_WELCOME = "mail.subject.social_welcome";
+        public static final String EMAIL_CHANGE = "mail.subject.email_change";
+        public static final String MFA_ENABLED = "mail.subject.mfa_enabled";
+        public static final String PURCHASE_COMPLETED = "mail.subject.purchase_completed";
+        public static final String NEW_QUESTION = "mail.subject.new_question";
+        public static final String NEW_ANSWER = "mail.subject.new_answer";
+        public static final String COURSE_APPROVED = "mail.subject.course_approved";
+        public static final String COURSE_REFUSED = "mail.subject.course_refused";
+        public static final String COURSE_TAKEN_DOWN = "mail.subject.course_taken_down";
+        public static final String REFUND = "mail.subject.refund";
+        public static final String PAYMENT_REVIEW = "mail.subject.payment_review";
+        public static final String TRANSACTION = "mail.subject.transaction";
     }
 
     @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -43,18 +44,19 @@ public final class MailConstant {
         public static final String LINK = "link";
     }
 
+    /** Keys of the texts in {@code resources/messages}. */
     @NoArgsConstructor(access = AccessLevel.PRIVATE)
     public static final class Label {
-        public static final String COURSE = "Course";
-        public static final String LECTURE = "Lecture";
-        public static final String QUESTION = "Question";
-        public static final String WRITTEN_BY = "Written by";
-        public static final String MESSAGE = "Message";
-        public static final String REASON = "Reason";
-        public static final String AMOUNT = "Amount";
-        public static final String ORDER = "Order";
-        public static final String PAYMENT = "Payment";
-        public static final String TRANSACTION = "Transaction";
+        public static final String COURSE = "mail.label.course";
+        public static final String LECTURE = "mail.label.lecture";
+        public static final String QUESTION = "mail.label.question";
+        public static final String WRITTEN_BY = "mail.label.written_by";
+        public static final String MESSAGE = "mail.label.message";
+        public static final String REASON = "mail.label.reason";
+        public static final String AMOUNT = "mail.label.amount";
+        public static final String ORDER = "mail.label.order";
+        public static final String PAYMENT = "mail.label.payment";
+        public static final String TRANSACTION = "mail.label.transaction";
     }
 
     /** What an admin can write in the links of {@link NotificationLinks}. */

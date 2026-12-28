@@ -12,6 +12,7 @@ import com.backend.elearning.identity.internal.VerificationCodeIssuer;
 import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.StudentSecret;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -86,7 +87,8 @@ class StudentCredentialServiceTest {
         verify(verificationCodeStore).save(eq(7L), code.capture());
         assertThat(code.getValue()).matches("[1-9][0-9]{5}");
         when(verificationCodeStore.find(7L)).thenReturn(Optional.of(code.getValue()));
-        assertThat(service().findVerificationCode(7L)).contains(new StudentSecret(EMAIL, code.getValue()));
+        assertThat(service().findVerificationCode(7L))
+                .contains(new StudentSecret(EMAIL, code.getValue(), Locale.ENGLISH));
         verify(eventPublisher).publishEvent(new VerificationCodeRequestedEvent(7L));
     }
 

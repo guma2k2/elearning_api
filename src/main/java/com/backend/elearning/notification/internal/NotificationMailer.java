@@ -11,7 +11,10 @@ import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 
-/** Sends a new notification by email, to the address that the account has now. A failed email is not sent again. */
+/**
+ * Sends a new notification by email, to the address and in the language that the account has now. A failed email is not
+ * sent again.
+ */
 @Component
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -35,9 +38,11 @@ public class NotificationMailer {
         NotificationMail mail = notificationMailWriter.write(
                 notification.getType(),
                 notificationMapper.readData(notification),
-                recipient.ref().type());
+                recipient.ref().type(),
+                recipient.getLanguage());
         mailService.sendTemplatedEmail(
                 recipient.getUsername(),
+                recipient.getLanguage(),
                 mail.subject(),
                 MailConstant.Template.NOTIFICATION,
                 Map.of(

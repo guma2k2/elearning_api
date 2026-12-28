@@ -85,8 +85,8 @@ public class EmailChangeService {
         return emailChangeStore
                 .find(studentId)
                 .map(change -> new EmailChangeCodes(
-                        new StudentSecret(student.getEmail(), change.currentEmailCode()),
-                        new StudentSecret(change.newEmail(), change.newEmailCode())));
+                        new StudentSecret(student.getEmail(), change.currentEmailCode(), student.getLanguage()),
+                        new StudentSecret(change.newEmail(), change.newEmailCode(), student.getLanguage())));
     }
 
     private Student findStudentForUpdate(String email) {

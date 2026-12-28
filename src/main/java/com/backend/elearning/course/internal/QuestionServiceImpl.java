@@ -2,6 +2,7 @@ package com.backend.elearning.course.internal;
 
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.language.Phrase;
 import com.backend.elearning.course.model.Answer;
 import com.backend.elearning.course.model.AnswerVM;
 import com.backend.elearning.course.model.Question;
@@ -149,13 +150,17 @@ public class QuestionServiceImpl implements QuestionService {
             case SINGLE_CHOICE -> {
                 if (correctAnswers != 1) {
                     throw new ApplicationException(
-                            ErrorCode.INVALID_CORRECT_ANSWERS, "single", "exactly 1 correct answer");
+                            ErrorCode.INVALID_CORRECT_ANSWERS,
+                            Phrase.of("phrase.question.single", "single"),
+                            Phrase.of("phrase.question.one_correct", "exactly 1 correct answer"));
                 }
             }
             case MULTIPLE_CHOICE -> {
                 if (correctAnswers < 2) {
                     throw new ApplicationException(
-                            ErrorCode.INVALID_CORRECT_ANSWERS, "multiple", "at least 2 correct answers");
+                            ErrorCode.INVALID_CORRECT_ANSWERS,
+                            Phrase.of("phrase.question.multiple", "multiple"),
+                            Phrase.of("phrase.question.two_correct", "at least 2 correct answers"));
                 }
             }
         }
