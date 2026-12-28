@@ -1,14 +1,17 @@
 package com.backend.elearning.analytics.service;
 
+import com.backend.elearning.analytics.internal.StatisticText;
 import com.backend.elearning.analytics.model.Dashboard;
 import com.backend.elearning.analytics.model.StatisticCourse;
 import com.backend.elearning.analytics.model.StatisticTime;
 import com.backend.elearning.common.exception.ApplicationException;
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.common.language.Translator;
 import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.common.util.LocalTimes;
 import com.backend.elearning.course.service.CourseService;
 import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.service.StaffLanguages;
 import com.backend.elearning.identity.service.StaffTimeZones;
 import com.backend.elearning.identity.service.StudentService;
 import com.backend.elearning.learning.service.LearningCourseService;
@@ -22,6 +25,7 @@ import java.time.LocalDateTime;
 import java.time.Month;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -47,15 +51,14 @@ import org.springframework.transaction.annotation.Transactional;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class StatisticService {
 
-    private static final String MONTH_PATTERN = "Th %d";
-    private static final String DAY_PATTERN = "Day %d";
-
     ReviewService reviewService;
     CourseService courseService;
     StudentService studentService;
     OrderDetailService orderDetailService;
     LearningCourseService learningCourseService;
     StaffTimeZones staffTimeZones;
+    StaffLanguages staffLanguages;
+    Translator translator;
 
     @Transactional(readOnly = true)
     public Dashboard getDashboard() {
@@ -76,25 +79,28 @@ public class StatisticService {
         if (month == null) {
             LocalDate start = LocalDate.of(year, Month.JANUARY, 1);
             return getRevenue(
-                    start, start.plusYears(1), LocalDate::getMonthValue, Month.values().length, MONTH_PATTERN);
+                    start, start.plusYears(1), LocalDate::getMonthValue, Month.values().length, StatisticText.MONTH);
         }
         if (month < 1 || month > Month.values().length) {
             throw new ApplicationException(ErrorCode.INVALID_MONTH);
         }
         LocalDate start = LocalDate.of(year, month, 1);
-        return getRevenue(start, start.plusMonths(1), LocalDate::getDayOfMonth, start.lengthOfMonth(), DAY_PATTERN);
+        return getRevenue(
+                start, start.plusMonths(1), LocalDate::getDayOfMonth, start.lengthOfMonth(), StatisticText.DAY);
     }
 
     private List<StatisticTime> getRevenue(
-            LocalDate start, LocalDate end, Function<LocalDate, Integer> periodOf, int periods, String namePattern) {
+            LocalDate start, LocalDate end, Function<LocalDate, Integer> periodOf, int periods, String nameKey) {
         Map<Integer, Long> totals =
                 orderDetailService
                         .findDailyRevenue(start, end, staffTimeZones.ofCaller(), currentInstructorEmail())
                         .stream()
                         .collect(Collectors.groupingBy(
                                 day -> periodOf.apply(day.date()), Collectors.summingLong(DailyRevenueDto::total)));
+        Locale language = staffLanguages.ofCaller();
         return IntStream.rangeClosed(1, periods)
-                .mapToObj(period -> new StatisticTime(namePattern.formatted(period), totals.getOrDefault(period, 0L)))
+                .mapToObj(period -> new StatisticTime(
+                        translator.translate(language, nameKey, period), totals.getOrDefault(period, 0L)))
                 .toList();
     }
 
@@ -128,10 +134,10 @@ public class StatisticService {
         return SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name()) ? null : SecurityUtils.currentUserEmail();
     }
 
-    private static byte[] toExcelByTime(List<StatisticTime> datas) {
-
+    private byte[] toExcelByTime(List<StatisticTime> datas) {
+        Locale language = staffLanguages.ofCaller();
         Workbook workbook = new XSSFWorkbook();
-        Sheet sheet = workbook.createSheet("Statistics");
+        Sheet sheet = workbook.createSheet(translator.translate(language, StatisticText.SHEET));
 
         // Create Header Row
         Row headerRow = sheet.createRow(0);
@@ -141,15 +147,15 @@ public class StatisticService {
         headerStyle.setFont(headerFont);
 
         Cell headerCell = headerRow.createCell(0);
-        headerCell.setCellValue("Stt");
+        headerCell.setCellValue(translator.translate(language, StatisticText.Title.NUMBER));
         headerCell.setCellStyle(headerStyle);
 
         headerCell = headerRow.createCell(1);
-        headerCell.setCellValue("Thời gian");
+        headerCell.setCellValue(translator.translate(language, StatisticText.Title.PERIOD));
         headerCell.setCellStyle(headerStyle);
 
         headerCell = headerRow.createCell(2);
-        headerCell.setCellValue("Tổng tiền (đồng)");
+        headerCell.setCellValue(translator.translate(language, StatisticText.Title.TOTAL));
         headerCell.setCellStyle(headerStyle);
 
         // Populate Data Rows
@@ -179,9 +185,10 @@ public class StatisticService {
         return outputStream.toByteArray();
     }
 
-    private static byte[] toExcelByCourse(List<StatisticCourse> datas) {
+    private byte[] toExcelByCourse(List<StatisticCourse> datas) {
+        Locale language = staffLanguages.ofCaller();
         Workbook workbook = new XSSFWorkbook();
-        Sheet sheet = workbook.createSheet("Statistics");
+        Sheet sheet = workbook.createSheet(translator.translate(language, StatisticText.SHEET));
 
         // Create Header Row
         Row headerRow = sheet.createRow(0);
@@ -191,19 +198,19 @@ public class StatisticService {
         headerStyle.setFont(headerFont);
 
         Cell headerCell = headerRow.createCell(0);
-        headerCell.setCellValue("Stt");
+        headerCell.setCellValue(translator.translate(language, StatisticText.Title.NUMBER));
         headerCell.setCellStyle(headerStyle);
 
         headerCell = headerRow.createCell(1);
-        headerCell.setCellValue("Tên khóa học");
+        headerCell.setCellValue(translator.translate(language, StatisticText.Title.COURSE));
         headerCell.setCellStyle(headerStyle);
 
         headerCell = headerRow.createCell(2);
-        headerCell.setCellValue("Số lượng");
+        headerCell.setCellValue(translator.translate(language, StatisticText.Title.QUANTITY));
         headerCell.setCellStyle(headerStyle);
 
         headerCell = headerRow.createCell(3);
-        headerCell.setCellValue("Tổng tiền (đồng)");
+        headerCell.setCellValue(translator.translate(language, StatisticText.Title.TOTAL));
         headerCell.setCellStyle(headerStyle);
 
         // Populate Data Rows
