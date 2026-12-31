@@ -1,0 +1,8 @@
+# The database address comes from Testcontainers. The other values are in the test classes.
+ui:
+  url: http://localhost:3000
+payment:
+  vnPay:
+    url: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
+    # Nothing listens here, so no test can reach VNPay.
+    queryUrl: "http://localhost:1"
