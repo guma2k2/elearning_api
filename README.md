@@ -82,13 +82,27 @@ You need **JDK 25** and **Docker**. The commands are for Bash. On Windows, use G
    docker compose up -d
    ```
 
-3. Start the API. It creates the tables by itself:
+3. Optional: load the sample courses, users and orders. Do this before the first start, while the database is still empty. If the command cannot connect, wait a few seconds and run it again:
+
+   ```bash
+   docker compose exec -T postgres psql -q -v ON_ERROR_STOP=1 -U root -d elearning < elearning_data.sql
+   ```
+
+4. Start the API. Without the sample data, it creates empty tables:
 
    ```bash
    ./mvnw spring-boot:run
    ```
 
-4. Open the API documentation at <http://localhost:8080/swagger-ui.html>.
+5. Open the API documentation at <http://localhost:8080/swagger-ui.html>.
+
+The sample accounts all have the password `demo-password`. They are only for your own machine:
+
+| Role | Email |
+|---|---|
+| Student | `student@example.com` |
+| Instructor | `instructor@example.com` |
+| Admin | `admin@example.com` |
 
 With placeholders, the API starts, but emails, uploads, payments and social logins don't work. All settings are described in [Configuration](./docs/configuration.md).
 
