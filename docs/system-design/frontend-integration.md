@@ -5149,7 +5149,7 @@ Marks the money as paid. Call it after the bank transfer. It cannot be undone.
 
 ## 26. Admin settings
 
-**Access** for every endpoint in this section: Admin
+**Access** for every endpoint in this section: Admin. Instructors can also use the `GET` of [media storage](#get-put-apiv1adminsettingsmedia-storage).
 
 Each group has a `GET` and a `PUT`. Both return the saved values in `data`. A `PUT` needs **every** field, and applies from the next request. Invalid or missing values return `bad_request`.
 
@@ -5157,7 +5157,7 @@ Each group has a `GET` and a `PUT`. Both return the saved values in `data`. A `P
 
 ### GET, PUT `/api/v1/admin/settings/media-storage`
 
-How much storage all videos, images and files may use together, and the largest video.
+How much storage all videos, images and files may use together, and the largest video. **Access:** Instructor, Admin for `GET`. Admin for `PUT`.
 
 | Field | Type | Default | Limits |
 |---|---|---|---|

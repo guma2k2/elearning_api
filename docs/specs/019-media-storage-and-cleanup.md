@@ -6,7 +6,7 @@
 
 | API | Endpoint | Who | Change |
 |---|---|---|---|
-| View the limits and the storage in use | `GET /api/v1/admin/settings/media-storage` | Admins | **New** |
+| View the limits and the storage in use | `GET /api/v1/admin/settings/media-storage` | Instructors, admins | **New** |
 | Change the limits | `PUT /api/v1/admin/settings/media-storage` | Admins | **New** |
 | Get a video upload link | `POST /api/v1/admin/videos` | Instructors, admins | New size limit, can return `media_storage_full` |
 | Upload an image or file | `POST /api/v1/medias` | Logged-in accounts | Is counted, can return `media_storage_full` |
@@ -30,7 +30,7 @@
 - Unused images and files are removed too. A link in a text counts as use.
 - Images and files that are already on S3 are left alone: they are not counted and not removed.
 - An upload counts until its file is deleted, including unfinished uploads and unused files.
-- Admins see the storage in use. There is no warning notification.
+- Instructors and admins see the storage in use. There is no warning notification.
 
 ## Terms
 
@@ -73,7 +73,7 @@
 | `max_total_gb` | `50` | Whole number, 1 to 10240 (10 TB) |
 | `max_video_mb` | `250` | Whole number, 1 to 5120 (5 GB), and not more than `max_total_gb` |
 
-1. Only admins can view and change the setting. Students and instructors get `unauthorized`. Callers who are not logged in get `unauthenticated`.
+1. Instructors and admins can view the setting. Only admins can change it. Other logged-in accounts get `unauthorized`. Callers who are not logged in get `unauthenticated`.
 2. Until an admin saves the setting for the first time, the default values apply, and the view API returns them.
 3. A change must contain both fields. A missing field, a null field or a value outside its limits returns `bad_request`, and nothing is saved. The same applies when `max_video_mb` is larger than the total limit.
 4. Both APIs return the two limits and `used_bytes`, the storage in use. `used_bytes` cannot be changed.
@@ -207,7 +207,7 @@ An upload when the storage is full:
 - [x] Without a saved setting, `GET` returns 50, 250 and the storage in use, which is 0 without media.
 - [x] After a `PUT`, the next upload follows the new limits without a restart. The id of the admin is stored.
 - [x] A missing field, null, 0, a negative number, 10241 GB, 5121 MB and a video size above the total limit (1 GB with 1025 MB) return `bad_request`, and the saved limits do not change. 1 GB with 1024 MB is accepted.
-- [x] Instructors and students get `unauthorized`. Without a login the response is `unauthenticated`.
+- [x] Instructors can view the setting, but get `unauthorized` when they change it. Students get `unauthorized` for both. Without a login the response is `unauthenticated`.
 - [x] Two first saves at the same time both succeed, and one row remains (PostgreSQL).
 
 **Limits**
@@ -272,7 +272,7 @@ thuan agreed to all proposals.
 1. **What are the highest values an admin may set?** 10 TB in total and 5 GB per video. S3 does not accept more than 5 GB in one upload.
 2. **May an admin set the total limit below the storage in use?** Yes (rule 15).
 3. **May the video size be larger than the total limit?** No (rule 3), because such a video could never be uploaded.
-4. **How do instructors learn the video size limit?** Not through an API for now. Only admins can read the setting, and the error does not name the limit.
+4. **How do instructors learn the video size limit?** They can read the setting (rule 1, changed later on 2026-12-31). The error does not name the limit.
 5. **How long are unused images and files kept?** 1 day, as for videos (rule 22).
 6. **Should admins see the storage in use per type?** No, only the total in `used_bytes`.
 

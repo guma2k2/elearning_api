@@ -423,7 +423,7 @@ sequenceDiagram
 
 ### Storage limit
 
-- **One limit for everything:** 50 GB for all videos, images and files, and 250 MB for a video. Admins change both and see the storage in use (`/api/v1/admin/settings/media-storage`).
+- **One limit for everything:** 50 GB for all videos, images and files, and 250 MB for a video. Admins change both. Instructors and admins see them and the storage in use (`/api/v1/admin/settings/media-storage`).
 - **Space is taken before the upload** and is free again once the file is deleted. `StorageSpace` holds a lock while it adds up the sizes and saves the row, so uploads at the same time cannot exceed the limit.
 
 ### Removing unused media
