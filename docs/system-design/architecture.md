@@ -38,16 +38,19 @@ flowchart TD
     review --> identity
     review --> course
     review --> order
+    review --> media
 
     learning --> identity
     learning --> course
     learning --> order
     learning --> review
+    learning --> media
 
     discussion --> identity
     discussion --> course
     discussion --> order
     discussion --> learning
+    discussion --> media
 
     analytics --> identity
     analytics --> course
@@ -89,13 +92,13 @@ flowchart TD
 |---|---|---|---|
 | L0 | `common` | *(OPEN module — accessible by all)* | `config`, `constant`, `entity`, `exception`, `response`, `security`, `util`, `validation` |
 | L1 | `identity` | `common :: **` | `api` (account events), `controller`, `service`, `model` |
-| L2 | `media` | `common :: **`, `identity :: **` | `controller`, `service` (`VideoUsage`, implemented by `course`), `model` |
+| L2 | `media` | `common :: **`, `identity :: **` | `controller`, `service` (`VideoUsage`, implemented by `course`, and `MediaUsage`, implemented by `course`, `review`, `learning` and `discussion`), `model` |
 | L3 | `course` | `common :: **`, `identity :: **`, `media :: **` | `api` (`CourseReviewedEvent`), `controller`, `service`, `model` |
 | L3 | `payment` | `common :: **`, `identity :: **` | `api` (`PaymentCompletedEvent`, `PaymentFailedEvent`, `PaymentReviewEvent`, `BankTransferReceivedEvent`, `RefundRequiredEvent`, `PaymentReviewStartedEvent`, `TransactionUnmatchedEvent`), `controller`, `service`, `model` |
 | L4 | `order` | `common :: **`, `identity :: **`, `course :: **`, `payment :: **` | `api` (`OrderCompletedEvent`, `DailyRevenueDto`, `CourseRevenueDto`), `controller`, `service`, `model` |
-| L5 | `review` | `common :: **`, `identity :: **`, `course :: **`, `order :: **` | `controller`, `service`, `model` |
-| L6 | `learning` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **` | `controller`, `service`, `model` |
-| L7 | `discussion` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `learning :: **` | `api` (`QuestionCreatedEvent`, `AnswerCreatedEvent`, `DiscussionPost`), `controller`, `service`, `model` |
+| L5 | `review` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `media :: **` | `controller`, `service`, `model` |
+| L6 | `learning` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **`, `media :: **` | `controller`, `service`, `model` |
+| L7 | `discussion` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `learning :: **`, `media :: **` | `api` (`QuestionCreatedEvent`, `AnswerCreatedEvent`, `DiscussionPost`), `controller`, `service`, `model` |
 | L8 | `analytics` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `review :: **`, `learning :: **` | `controller`, `service`, `model` |
 | L8 | `notification` | `common :: **`, `identity :: **`, `course :: **`, `order :: **`, `payment :: **`, `discussion :: **` | `controller`, `service`, `model` |
 

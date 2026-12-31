@@ -8,6 +8,8 @@ import com.backend.elearning.identity.model.UserVm;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 public interface StudentService {
     PageResponse<StudentListGetVM> getStudents(int pageNum, int pageSize, String keyword);
@@ -31,4 +33,7 @@ public interface StudentService {
 
     /** Only accounts with a verified email. */
     long findTotalStudents();
+
+    /** Returns the ids that match the pattern in the photos. */
+    Set<UUID> findMediaIds(String pattern);
 }

@@ -109,6 +109,7 @@ public enum ErrorCode {
     PAYOUT_NOTHING_TO_PAY("payout_nothing_to_pay", "Instructor %s has nothing to be paid"),
     PAYOUT_ACCOUNT_MISSING("payout_account_missing", "Instructor %s has no bank account"),
     MEDIA_UPLOAD_FAILED("media_upload_failed", "Media operation failed"),
+    MEDIA_STORAGE_FULL("media_storage_full", "There is not enough storage left for this file"),
     MEDIA_TYPE_NOT_ALLOWED("media_type_not_allowed", "File type %s is not allowed"),
     MEDIA_URL_NOT_ALLOWED("media_url_not_allowed", "This file address is not allowed"),
     VIDEO_NOT_FOUND("video_not_found", "Video %s not found"),

@@ -4398,7 +4398,10 @@ For both exports, check the response `Content-Type`: `application/json` means an
 
 ## 19. Media
 
-Upload an image or a file first, then save the returned `url` in the related field (`photo`, `image`). Videos have [their own steps](#lecture-videos).
+Upload an image or a file first, then save the returned `url` in the related field (`photo`, `image`) or put it into a text. Videos have [their own steps](#lecture-videos).
+
+- **Use it within 1 day.** Images and files whose link is in no field or text of the system for 1 day are deleted. A link that is only used elsewhere, such as in an email, does not count.
+- **Storage can be full.** All videos, images and files share one [limit](#get-put-apiv1adminsettingsmedia-storage). When it is reached, every upload returns `media_storage_full`, also for a profile photo.
 
 ### POST `/api/v1/medias`
 
@@ -4425,7 +4428,7 @@ The file's content type must match `type`: `image/*` for `IMAGE` (SVG is refused
 }
 ```
 
-**Errors:** `unauthorized` (a student uploads a file), `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
+**Errors:** `unauthorized` (a student uploads a file), `media_type_not_allowed`, `max_upload_size_exceeded`, `media_storage_full`, `media_upload_failed`, `too_many_requests`
 
 ### POST `/api/v1/medias/presigned-upload`
 
@@ -4459,7 +4462,7 @@ Gets an address for uploading straight to storage. **Access:** Any user, with th
 
 Send the file with `PUT` to `upload_url` within 10 minutes, with every header in `headers` and without the `Authorization` header. Browsers send `content-length` themselves. Then save `url`.
 
-**Errors:** `bad_request`, `unauthorized` (a student uploads a file), `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
+**Errors:** `bad_request`, `unauthorized` (a student uploads a file), `media_type_not_allowed`, `max_upload_size_exceeded`, `media_storage_full`, `media_upload_failed`, `too_many_requests`
 
 ### GET `/api/v1/medias/{id}`
 
@@ -4516,7 +4519,7 @@ A video goes straight from the browser to storage. It is private: the `video_id`
 |---|---|---|---|
 | `file_name` | string | Yes | Not blank, max 255 |
 | `content_type` | string | Yes | `video/mp4` or `video/webm`. MP4 with H.264 and AAC plays in most browsers |
-| `content_length` | integer | Yes | Exact file size in bytes. Greater than 0, max 2 GB |
+| `content_length` | integer | Yes | Exact file size in bytes. Greater than 0, max 250 MB. Admins can [change this](#get-put-apiv1adminsettingsmedia-storage) |
 
 ```json
 { "file_name": "intro.mp4", "content_type": "video/mp4", "content_length": 104857600 }
@@ -4537,7 +4540,7 @@ A video goes straight from the browser to storage. It is private: the `video_id`
 }
 ```
 
-**Errors:** `bad_request`, `media_type_not_allowed`, `max_upload_size_exceeded`, `media_upload_failed`, `too_many_requests`
+**Errors:** `bad_request`, `media_type_not_allowed`, `max_upload_size_exceeded`, `media_storage_full`, `media_upload_failed`, `too_many_requests`
 
 #### POST `/api/v1/admin/videos/{id}/complete`
 
@@ -5139,6 +5142,28 @@ Marks the money as paid. Call it after the bank transfer. It cannot be undone.
 Each group has a `GET` and a `PUT`. Both return the saved values in `data`. A `PUT` needs **every** field, and applies from the next request. Invalid or missing values return `bad_request`.
 
 [Notifications](#get-put-apiv1adminsettingsnotifications) are a fourth group.
+
+### GET, PUT `/api/v1/admin/settings/media-storage`
+
+How much storage all videos, images and files may use together, and the largest video.
+
+| Field | Type | Default | Limits |
+|---|---|---|---|
+| `max_total_gb` | integer | `50` | Whole number, 1 to 10240 |
+| `max_video_mb` | integer | `250` | Whole number, 1 to 5120, and not more than `max_total_gb` (1 GB is 1024 MB) |
+
+```json
+{ "max_total_gb": 50, "max_video_mb": 250 }
+```
+
+**Response `data`:** the limits and the storage in use
+
+```json
+{ "max_total_gb": 50, "max_video_mb": 250, "used_bytes": 13314398617 }
+```
+
+- `used_bytes` includes unfinished uploads and unused files until they are deleted. It leaves out images and files from before this limit existed.
+- `max_total_gb` can be below the storage in use. Nothing is deleted because of it, but new uploads return `media_storage_full`.
 
 ### GET, PUT `/api/v1/admin/settings/password-policy`
 

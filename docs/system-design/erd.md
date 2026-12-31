@@ -86,13 +86,14 @@ erDiagram
         bigint section_id FK
     }
 
-    video {
+    media {
         uuid id PK "also the file name on S3"
-        bigint uploaded_by FK "staff, null after the account is deleted"
-        varchar file_name
-        varchar content_type "max 50"
+        varchar type "VIDEO, IMAGE, FILE"
+        bigint uploaded_by FK "videos only, null after the account is deleted"
+        varchar file_name "videos only"
+        varchar content_type
         bigint size_bytes
-        timestamp uploaded_at "null: not ready"
+        timestamp uploaded_at "videos only, null: not ready"
         timestamp unused_since "null: in use"
         timestamp deleted_at "being deleted"
     }
@@ -126,8 +127,8 @@ erDiagram
     category ||--o{ course : "classifies"
     course ||--o{ section : "has"
     section ||--o{ lecture : "contains"
-    video |o--o{ lecture : "shown in"
-    user |o--o{ video : "uploads"
+    media |o--o{ lecture : "video shown in"
+    user |o--o{ media : "uploads videos"
     section ||--o{ quiz : "contains"
     quiz ||--o{ question : "has"
     question ||--o{ answer : "has"
@@ -396,6 +397,7 @@ erDiagram
 | `ELevel` | `course` | `Beginner`, `Intermediate`, `Expert`, `AllLevel` |
 | `ECurriculumType` | `course` | `lecture`, `quiz` |
 | `SearchOperation` | `course` | `EQUALITY`, `NEGATION`, `GREATER_THAN`, `LESS_THAN`, `LIKE`, `STARTS_WITH`, `ENDS_WITH`, `CONTAINS` |
+| `EMediaType` | `media` | `VIDEO`, `IMAGE`, `FILE` |
 | `EOrderStatus` | `order` | `PENDING`, `SUCCESS`, `FAILURE` |
 | `EFailureCode` | `order` | `PAYMENT_FAILED`, `EXPIRED`, `REPLACED`, `CANCELLED_BY_ADMIN`, `UNDER_REVIEW` |
 | `ECartAvailability` | `order` | `AVAILABLE`, `OWNED`, `NOT_ON_SALE` (calculated, not stored) |

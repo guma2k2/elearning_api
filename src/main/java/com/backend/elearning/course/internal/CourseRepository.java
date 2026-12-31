@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -339,4 +340,15 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
             @Param("categoryName") String categoryName);
 
     Optional<Course> findByTitle(String title);
+
+    @Query(value = """
+            select distinct cast(found.id[1] as uuid)
+            from course t
+            cross join lateral regexp_matches(
+                lower(concat_ws(
+                    ' ', t.image_id, t.title, t.headline, t.objectives, t.requirements, t.target_audiences, t.description,
+                    t.reason_refused)),
+                :pattern, 'g') as found(id)
+            """, nativeQuery = true)
+    Set<UUID> findMediaIds(@Param("pattern") String pattern);
 }

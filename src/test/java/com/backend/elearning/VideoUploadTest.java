@@ -8,8 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.CourseStatus;
-import com.backend.elearning.identity.model.ERole;
-import com.backend.elearning.identity.model.User;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
 import java.util.List;
@@ -35,7 +33,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 @ExtendWith(OutputCaptureExtension.class)
 class VideoUploadTest extends VideoApiTest {
 
-    private static final long TWO_GB = 2L * 1024 * 1024 * 1024;
+    private static final long LARGEST_VIDEO = 250L * 1024 * 1024;
 
     @Test
     void onlyStaffGetAnUploadLink() throws Exception {
@@ -63,10 +61,13 @@ class VideoUploadTest extends VideoApiTest {
     }
 
     @Test
-    void aVideoCanHaveUpTo2Gb() throws Exception {
-        requestUpload("video/webm", TWO_GB, asStaff(owner))
+    void aVideoCanHaveUpTo250Mb() throws Exception {
+        requestUpload("video/webm", LARGEST_VIDEO, asStaff(owner))
                 .andExpect(jsonPath("$.status").value("200"));
-        expectError(requestUpload("video/webm", TWO_GB + 1, asStaff(owner)), "400", ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED);
+        expectError(
+                requestUpload("video/webm", LARGEST_VIDEO + 1, asStaff(owner)),
+                "400",
+                ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED);
         expectError(requestUpload("video/webm", 0, asStaff(owner)), "400", ErrorCode.BAD_REQUEST);
     }
 
@@ -191,17 +192,5 @@ class VideoUploadTest extends VideoApiTest {
                 .andExpect(jsonPath("$.status").value("200"))
                 .andExpect(jsonPath("$.data.video_id").isEmpty());
         assertThat(lecture().getVideoId()).isNull();
-    }
-
-    private String savedAdmin() {
-        String email = "admin-" + UUID.randomUUID();
-        transaction.executeWithoutResult(_ -> entityManager.persist(User.builder()
-                .email(email)
-                .firstName("Ad")
-                .lastName("Min")
-                .active(true)
-                .role(ERole.ROLE_ADMIN)
-                .build()));
-        return email;
     }
 }

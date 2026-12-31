@@ -6,6 +6,7 @@ import com.backend.elearning.media.model.PresignedUploadPostVM;
 import com.backend.elearning.media.model.PresignedUploadVM;
 import com.backend.elearning.media.service.MediaService;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -62,7 +63,7 @@ public class MediaController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable("id") String id) {
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable("id") UUID id) {
         mediaService.deleteFile(id);
         return ResponseEntity.ok(ApiResponse.successWithNoContent());
     }

@@ -70,4 +70,13 @@ public interface LectureRepository extends JpaRepository<Lecture, Long> {
             group by s.course.id
             """)
     List<LectureTotals> findTotals(@Param("courseIds") Collection<Long> courseIds);
+
+    @Query(value = """
+            select distinct cast(found.id[1] as uuid)
+            from lecture t
+            cross join lateral regexp_matches(
+                lower(concat_ws(' ', t.title, t.lecture_details)), :pattern, 'g') as found(id)
+            where t.deleted_at is null
+            """, nativeQuery = true)
+    Set<UUID> findMediaIds(@Param("pattern") String pattern);
 }

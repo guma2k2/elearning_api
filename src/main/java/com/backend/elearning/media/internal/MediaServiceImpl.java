@@ -10,6 +10,7 @@ import com.backend.elearning.media.model.EMediaType;
 import com.backend.elearning.media.model.Media;
 import com.backend.elearning.media.model.PresignedUploadPostVM;
 import com.backend.elearning.media.model.PresignedUploadVM;
+import com.backend.elearning.media.model.StoredMedia;
 import com.backend.elearning.media.service.MediaService;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -31,16 +32,22 @@ public class MediaServiceImpl implements MediaService {
     private final MediaStorage mediaStorage;
     private final RestClient restClient;
     private final RateLimiter rateLimiter;
+    private final StorageSpace storageSpace;
+    private final StoredMediaRepository mediaRepository;
     private final DataSize maxFileSize;
 
     public MediaServiceImpl(
             MediaStorage mediaStorage,
             RestClient restClient,
             RateLimiter rateLimiter,
+            StorageSpace storageSpace,
+            StoredMediaRepository mediaRepository,
             @Value("${spring.servlet.multipart.max-file-size}") DataSize maxFileSize) {
         this.mediaStorage = mediaStorage;
         this.restClient = restClient;
         this.rateLimiter = rateLimiter;
+        this.storageSpace = storageSpace;
+        this.mediaRepository = mediaRepository;
         this.maxFileSize = maxFileSize;
     }
 
@@ -49,7 +56,9 @@ public class MediaServiceImpl implements MediaService {
         rateLimiter.consume(RateLimitRule.UPLOAD, SecurityUtils.currentUserEmail());
         EMediaType mediaType = EMediaType.from(type);
         String contentType = checkUpload(mediaType, multipartFile.getContentType(), multipartFile.getSize());
-        return mediaStorage.upload(multipartFile, UUID.randomUUID().toString(), mediaType, contentType);
+        // The row stays when S3 fails, because the file may have arrived anyway. It is then removed as unused.
+        UUID id = reserveSpace(mediaType, contentType, multipartFile.getSize());
+        return mediaStorage.upload(multipartFile, id.toString(), mediaType, contentType);
     }
 
     @Override
@@ -57,8 +66,8 @@ public class MediaServiceImpl implements MediaService {
         rateLimiter.consume(RateLimitRule.UPLOAD, SecurityUtils.currentUserEmail());
         EMediaType mediaType = EMediaType.from(request.type());
         String contentType = checkUpload(mediaType, request.contentType(), request.contentLength());
-        return mediaStorage.presignUpload(
-                UUID.randomUUID().toString(), mediaType, contentType, request.contentLength());
+        UUID id = reserveSpace(mediaType, contentType, request.contentLength());
+        return mediaStorage.presignUpload(id.toString(), mediaType, contentType, request.contentLength());
     }
 
     @Override
@@ -67,8 +76,9 @@ public class MediaServiceImpl implements MediaService {
     }
 
     @Override
-    public void deleteFile(String uuid) {
-        mediaStorage.delete(uuid);
+    public void deleteFile(UUID id) {
+        mediaStorage.delete(id.toString());
+        mediaRepository.deleteRowUnlessVideo(id);
     }
 
     @Override
@@ -80,6 +90,17 @@ public class MediaServiceImpl implements MediaService {
             log.error("Could not download a file", e);
             throw new ApplicationException(ErrorCode.MEDIA_UPLOAD_FAILED);
         }
+    }
+
+    private UUID reserveSpace(EMediaType type, String contentType, long size) {
+        UUID id = UUID.randomUUID();
+        storageSpace.reserve(StoredMedia.builder()
+                .id(id)
+                .type(type)
+                .contentType(contentType)
+                .sizeBytes(size)
+                .build());
+        return id;
     }
 
     /** Returns the content type to store. */
@@ -103,6 +124,8 @@ public class MediaServiceImpl implements MediaService {
         boolean allowed =
                 MediaConstant.CONTENT_TYPE_PATTERN.matcher(contentType).matches()
                         && switch (type) {
+                            // Videos have their own upload.
+                            case VIDEO -> false;
                             case IMAGE ->
                                 contentType.startsWith(MediaConstant.IMAGE_CONTENT_TYPE_PREFIX)
                                         && !contentType.startsWith(MediaConstant.SVG_CONTENT_TYPE_PREFIX);

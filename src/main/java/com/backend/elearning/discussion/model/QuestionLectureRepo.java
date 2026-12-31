@@ -2,6 +2,8 @@ package com.backend.elearning.discussion.model;
 
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -30,4 +32,12 @@ public interface QuestionLectureRepo extends JpaRepository<QuestionLecture, Long
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select q from QuestionLecture q where q.id = :id")
     Optional<QuestionLecture> findByIdForUpdate(@Param("id") Long id);
+
+    @Query(value = """
+            select distinct cast(found.id[1] as uuid)
+            from question_lecture t
+            cross join lateral regexp_matches(
+                lower(concat_ws(' ', t.title, t.description)), :pattern, 'g') as found(id)
+            """, nativeQuery = true)
+    Set<UUID> findMediaIds(@Param("pattern") String pattern);
 }

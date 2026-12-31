@@ -11,7 +11,7 @@ import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.service.EnrollmentLookup;
 import com.backend.elearning.course.service.LectureService;
-import com.backend.elearning.media.model.Video;
+import com.backend.elearning.media.model.StoredMedia;
 import com.backend.elearning.media.model.VideoLinkVM;
 import com.backend.elearning.media.service.VideoService;
 import java.util.List;
@@ -117,7 +117,7 @@ public class LectureServiceImpl implements LectureService {
         });
     }
 
-    private @Nullable Video findNewVideo(LecturePostVM lecture) {
+    private @Nullable StoredMedia findNewVideo(LecturePostVM lecture) {
         return lecture.video() == null ? null : videoService.useInLecture(lecture.video());
     }
 
