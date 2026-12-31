@@ -94,6 +94,9 @@ public class SecurityFilterChainConfig {
                         .hasAnyRole(ROLE_INSTRUCTOR, ROLE_ADMIN)
                         .requestMatchers(HttpMethod.PUT, "/api/v1/admin/reviews/*/status")
                         .hasAnyRole(ROLE_STUDENT, ROLE_ADMIN)
+                        // Instructors upload videos, so they may see the limits, but not change them.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/settings/media-storage")
+                        .hasAnyRole(ROLE_INSTRUCTOR, ROLE_ADMIN)
                         .requestMatchers("/api/v1/admin/**")
                         .hasRole(ROLE_ADMIN)
                         .requestMatchers("/api/v1/payouts/**")

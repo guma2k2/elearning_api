@@ -131,9 +131,10 @@ class MediaStorageTest extends MediaApiTest {
     }
 
     @Test
-    void onlyAdminsCanViewAndChange() throws Exception {
+    void instructorsCanViewButOnlyAdminsCanChange() throws Exception {
+        expectStorage(view(instructor), 50, 250);
+        expectError(view(student), "403", ErrorCode.UNAUTHORIZED);
         for (RequestPostProcessor other : List.of(instructor, student)) {
-            expectError(view(other), "403", ErrorCode.UNAUTHORIZED);
             expectError(change(1, 1, other), "403", ErrorCode.UNAUTHORIZED);
         }
         expectError(view(anonymous()), "401", ErrorCode.UNAUTHENTICATED);

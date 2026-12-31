@@ -265,7 +265,7 @@ Complete catalog of all **28 controllers** (**117 REST endpoints**, including 3 
 | `POST` | `/api/v1/admin/videos` | `ApiResponse<VideoUploadVM>` | Get a link for uploading a lecture video straight to S3 |
 | `POST` | `/api/v1/admin/videos/{id}/complete` | `ApiResponse<VideoVM>` | Report a finished upload, so that a lecture can use the video |
 
-### `MediaStorageSettingsController` — `/api/v1/admin/settings/media-storage` (Admin)
+### `MediaStorageSettingsController` — `/api/v1/admin/settings/media-storage` (`GET`: Instructor / Admin, `PUT`: Admin)
 | Method | Path | Response Type | Description |
 |---|---|---|---|
 | `GET` | `/api/v1/admin/settings/media-storage` | `ApiResponse<MediaStorageVM>` | Get the storage in use, the total limit and the largest video |
