@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.internal.oauth.GoogleOauthClient;
 import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
 import com.backend.elearning.identity.model.AccountLockout;
@@ -214,8 +215,9 @@ class LoginLockoutTest extends LoginSecurityTest {
 
         mockMvc.perform(get("/api/v1/sessions").header("Authorization", "Bearer " + token))
                 .andExpect(jsonPath("$.status").value("200"));
-        expectLoggedIn(
-                mockMvc.perform(post("/api/v1/auth/outbound/authentication").param("code", "code")));
+        expectLoggedIn(mockMvc.perform(post("/api/v1/auth/outbound/authentication")
+                .header(SignInSites.HEADER, STUDENT_SITE)
+                .param("code", "code")));
         expectLocked(login(student, PASSWORD));
     }
 

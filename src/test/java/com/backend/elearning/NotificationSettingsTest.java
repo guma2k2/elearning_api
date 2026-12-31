@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.api.MfaEnabledEvent;
 import com.backend.elearning.identity.api.SocialStudentRegisteredEvent;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.model.OauthProvider;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.service.EmailChangeService;
@@ -127,6 +128,7 @@ class NotificationSettingsTest extends NotificationApiTest {
         String changed = "changed-" + student + "@example.com";
 
         mockMvc.perform(post("/api/v1/auth/register")
+                        .header(SignInSites.HEADER, STUDENT_SITE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email": "%s", "password": "Secret-123", "first_name": "A", "last_name": "B"}""".formatted(registered)))

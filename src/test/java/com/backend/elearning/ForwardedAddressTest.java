@@ -2,6 +2,7 @@ package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.backend.elearning.identity.internal.SignInSites;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -47,6 +48,7 @@ class ForwardedAddressTest extends CourseApiTest {
                 _ -> findStudent(otherStudent).setPassword(passwordEncoder.encode("secret-1")));
         HttpRequest login = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/auth/login"))
                 .header("Content-Type", "application/json")
+                .header(SignInSites.HEADER, STUDENT_SITE)
                 .header("User-Agent", otherStudent)
                 // The browser sent the first address itself. The proxy in front of the website added the second.
                 .header("X-Forwarded-For", FAKED + ", " + BROWSER)

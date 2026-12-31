@@ -26,6 +26,12 @@ services:
 #      - "8082:8082"
 #    environment:
 #      - SPRING_PROFILES_ACTIVE=prod
+#      - SPRING_DATASOURCE_URL=jdbc:postgresql://elearning-db:5432/elearning
+#      - UI_URL=http://localhost
+#      - UI_INSTRUCTOR_URL=http://instructor.localhost
+#      - UI_ADMIN_URL=http://admin.localhost
+#      - PAYMENT_VNPAY_URL=https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+#      - PAYMENT_VNPAY_QUERY_URL=https://sandbox.vnpayment.vn/merchant_webapi/api/transaction
 #    networks:
 #      - postgres
 #    depends_on:

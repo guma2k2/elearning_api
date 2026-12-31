@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.security.JWTUtil;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
@@ -478,6 +479,7 @@ class LoginSessionTest extends CourseApiTest {
 
     private ResultActions sendLogin(String email, String userAgent) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
+                .header(SignInSites.HEADER, siteOf(email))
                 .header("User-Agent", userAgent)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""

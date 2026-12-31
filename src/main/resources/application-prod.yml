@@ -1,51 +1,18 @@
+# The server. The variables have no default, so that a missing one stops the app at startup.
 spring:
   datasource:
-    username: ${SPRING_DATASOURCE_USERNAME}
-    url: jdbc:postgresql://elearning-db:5432/elearning
-    password: ${SPRING_DATASOURCE_PASSWORD}
-  mail:
-    properties:
-      mail:
-        smtp:
-          starttls:
-            enable: 'true'
-          auth: 'true'
-    host: smtp.gmail.com
-    username: ${SPRING_MAIL_USERNAME}
-    password: ${SPRING_MAIL_PASSWORD}
-    port: '587'
+    url: ${SPRING_DATASOURCE_URL}
   jpa:
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
-        format_sql: 'true'
     hibernate:
       ddl-auto: update
-    show-sql: true
-  servlet:
-    multipart:
-      max-request-size: 100MB
-      max-file-size: 100MB
-ui:
-  url: "http://localhost"
-  forgot-password:
-    url: ${ui.url}/password-confirm
-outbound:
-  identity:
-    client-id: ${OUTBOUND_IDENTITY_CLIENT_ID}
-    client-secret: ${OUTBOUND_IDENTITY_CLIENT_SECRET}
-    redirect-uri: "${ui.url}/authenticate"
-
-payment:
-  vnPay:
-    url: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
-    # Must be in the same environment as the url above, sandbox or production.
-    queryUrl: "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction"
-    tmnCode: ${PAYMENT_VNPAY_TMN_CODE}
-    secretKey: ${PAYMENT_VNPAY_SECRET_KEY}
-    returnUrl: "http://localhost:80/vn-pay-callback"
-    version: "2.1.0"
-    command: "pay"
-    orderType: "bill"
 server:
   port: 8082
+ui:
+  url: ${UI_URL}
+  instructor-url: ${UI_INSTRUCTOR_URL}
+  admin-url: ${UI_ADMIN_URL}
+payment:
+  vnPay:
+    url: ${PAYMENT_VNPAY_URL}
+    # Must be in the same environment as the url above, sandbox or production.
+    queryUrl: ${PAYMENT_VNPAY_QUERY_URL}

@@ -27,6 +27,7 @@ public enum ErrorCode {
     SOCIAL_LOGIN_FAILED("social_login_failed", "Login with %s failed. Please try again"),
     OAUTH_EMAIL_NOT_VERIFIED("oauth_email_not_verified", "Your %s account has no verified email"),
     STAFF_PASSWORD_LOGIN_REQUIRED("staff_password_login_required", "Please log in with your email and password"),
+    INVALID_SITE("invalid_site", "This website is not known"),
     AUTH_ERROR("auth_error", "Email or password is incorrect"),
     PASSWORD_POLICY_VIOLATED("password_policy_violated", "Password must %s"),
     ACCOUNT_LOCKED("account_locked", "Too many failed logins. Try again in %s seconds", HttpStatus.TOO_MANY_REQUESTS),

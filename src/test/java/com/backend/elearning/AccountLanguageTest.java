@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
@@ -171,7 +172,11 @@ class AccountLanguageTest extends CourseApiTest {
     void aLoginReturnsTheSavedLanguageAndDoesNotChangeIt() throws Exception {
         saveAsStaff("\"vi\"");
 
-        send(post("/api/v1/auth/login").header(HttpHeaders.ACCEPT_LANGUAGE, "en"), """
+        send(
+                        post("/api/v1/auth/login")
+                                .header(SignInSites.HEADER, siteOf(shared))
+                                .header(HttpHeaders.ACCEPT_LANGUAGE, "en"),
+                        """
                 {"email": "%s", "password": "%s"}""".formatted(shared, PASSWORD))
                 .andExpect(jsonPath("$.data.user.role").value("ROLE_INSTRUCTOR"))
                 .andExpect(jsonPath("$.data.user.language").value("vi"));
@@ -212,7 +217,9 @@ class AccountLanguageTest extends CourseApiTest {
     }
 
     private ResultActions register(String email, String language) throws Exception {
-        return send(post(REGISTER).header(HttpHeaders.ACCEPT_LANGUAGE, language), """
+        return send(
+                post(REGISTER).header(SignInSites.HEADER, STUDENT_SITE).header(HttpHeaders.ACCEPT_LANGUAGE, language),
+                """
                 {"email": "%s", "first_name": "New", "last_name": "Name", "password": "%s"}""".formatted(email, PASSWORD));
     }
 

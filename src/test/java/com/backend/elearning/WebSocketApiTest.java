@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.security.JWTUtil;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.discussion.model.QuestionLecture;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
@@ -159,6 +160,7 @@ abstract class WebSocketApiTest extends CourseApiTest {
 
     protected String logIn(String email) throws Exception {
         String response = mockMvc.perform(post("/api/v1/auth/login")
+                        .header(SignInSites.HEADER, siteOf(email))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email": "%s", "password": "%s"}""".formatted(email, PASSWORD)))

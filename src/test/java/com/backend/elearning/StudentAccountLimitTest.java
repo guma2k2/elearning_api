@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.common.setting.SettingGroup;
 import com.backend.elearning.common.setting.SettingStore;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.model.AccountLockout;
 import java.util.concurrent.Callable;
 import org.junit.jupiter.api.AfterEach;
@@ -69,7 +70,10 @@ class StudentAccountLimitTest extends CourseApiTest {
         settingStore.save(SettingGroup.ACCOUNT_LOCKOUT, new AccountLockout(false, 10, 15, 15), 1L);
         String login = """
                 {"email": "%s", "password": "wrong"}""".formatted(prefix + student);
-        expectLimit(PASSWORD_ATTEMPTS, ErrorCode.AUTH_ERROR, () -> send(post("/api/v1/auth/login"), login));
+        expectLimit(
+                PASSWORD_ATTEMPTS,
+                ErrorCode.AUTH_ERROR,
+                () -> send(post("/api/v1/auth/login").header(SignInSites.HEADER, STUDENT_SITE), login));
 
         expectLimit(
                 PASSWORD_ATTEMPTS,

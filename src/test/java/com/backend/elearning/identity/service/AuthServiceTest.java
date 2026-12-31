@@ -134,7 +134,7 @@ public class AuthServiceTest {
         when(loginSessionService.openWithPassword(user, DEVICE)).thenReturn("mocked-token");
 
         // When
-        AuthenticationVm result = authenticationService.login(request, DEVICE);
+        AuthenticationVm result = authenticationService.login(request, ERole.ROLE_STUDENT, DEVICE);
 
         // Then
         assertNotNull(result);
@@ -163,7 +163,7 @@ public class AuthServiceTest {
         when(loginSessionService.openWithPassword(student, DEVICE)).thenReturn("mocked-token");
 
         // When
-        AuthenticationVm result = authenticationService.login(request, DEVICE);
+        AuthenticationVm result = authenticationService.login(request, ERole.ROLE_STUDENT, DEVICE);
 
         // Then
         assertNotNull(result);
@@ -201,7 +201,7 @@ public class AuthServiceTest {
         when(loginSessionService.openWithPassword(user, DEVICE)).thenReturn("mocked-token");
 
         // When
-        AuthenticationVm result = authenticationService.login(request, DEVICE);
+        AuthenticationVm result = authenticationService.login(request, ERole.ROLE_STUDENT, DEVICE);
 
         // Then
         assertNotNull(result);
@@ -237,7 +237,7 @@ public class AuthServiceTest {
         when(loginSessionService.openWithPassword(student, DEVICE)).thenReturn("mocked-token");
 
         // When
-        AuthenticationVm result = authenticationService.login(request, DEVICE);
+        AuthenticationVm result = authenticationService.login(request, ERole.ROLE_STUDENT, DEVICE);
 
         // Then
         assertNotNull(result);
@@ -255,7 +255,8 @@ public class AuthServiceTest {
 
         ApplicationException ex = assertThrows(
                 ApplicationException.class,
-                () -> authenticationService.login(new AuthenticationPostVm(email, "wrong"), DEVICE));
+                () -> authenticationService.login(
+                        new AuthenticationPostVm(email, "wrong"), ERole.ROLE_STUDENT, DEVICE));
 
         assertEquals(ErrorCode.AUTH_ERROR, ex.getErrorCode());
         verify(loginLockService).attempt(eq(email), any());

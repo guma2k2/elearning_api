@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.internal.oauth.GoogleOauthClient;
 import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
 import com.backend.elearning.identity.model.OauthProvider;
@@ -56,7 +57,9 @@ class MfaRedisDownTest extends CourseApiTest {
         when(googleClient.fetchUser("code")).thenReturn(new OauthUserInfo(otherStudent, true, "A", "B", null));
 
         expectError(
-                mockMvc.perform(post("/api/v1/auth/outbound/authentication").param("code", "code")),
+                mockMvc.perform(post("/api/v1/auth/outbound/authentication")
+                        .header(SignInSites.HEADER, STUDENT_SITE)
+                        .param("code", "code")),
                 "400",
                 ErrorCode.UNCATEGORIZED);
         expectNoSession();
@@ -79,8 +82,11 @@ class MfaRedisDownTest extends CourseApiTest {
     }
 
     private ResultActions login(String email) throws Exception {
-        return send("/api/v1/auth/login", """
-                {"email": "%s", "password": "secret-1"}""".formatted(email));
+        return mockMvc.perform(post("/api/v1/auth/login")
+                .header(SignInSites.HEADER, siteOf(email))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email": "%s", "password": "secret-1"}""".formatted(email)));
     }
 
     private ResultActions send(String path, String body) throws Exception {

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.CourseStatus;
+import com.backend.elearning.identity.internal.SignInSites;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -93,8 +94,9 @@ class ErrorLanguageTest extends CourseApiTest {
     @Test
     void aWeakPassword() throws Exception {
         expectError(
-                () -> json(post("/api/v1/auth/register"), """
-                        {"email": "weak@example.com", "first_name": "An", "last_name": "Le", "password": "%s"}""".formatted("ế".repeat(25))),
+                () -> json(post("/api/v1/auth/register").header(SignInSites.HEADER, STUDENT_SITE), """
+                        {"email": "weak@example.com", "first_name": "An", "last_name": "Le", "password": "%s"}""".formatted(
+                                "ế".repeat(25))),
                 ErrorCode.PASSWORD_POLICY_VIOLATED,
                 "Password must take at most 72 bytes",
                 "Mật khẩu phải chiếm tối đa 72 byte");

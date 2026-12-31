@@ -170,7 +170,15 @@ docker exec -i elearning-db psql -U root -d elearning < elearning_data.sql
 
 ## Configuration & Environment Variables
 
-`springboot4-dotenv` automatically loads `.env` at startup. Credentials come from environment variables; other settings live in [`src/main/resources/application.yml`](./src/main/resources/application.yml).
+`springboot4-dotenv` automatically loads `.env` at startup. Credentials come from environment variables. The other settings are in `src/main/resources`:
+
+| File | Content |
+|---|---|
+| [`application.yml`](./src/main/resources/application.yml) | What is the same everywhere |
+| [`application-dev.yml`](./src/main/resources/application-dev.yml) | Your own machine: local database and website, VNPay sandbox, port `8080`. Used when no profile is set |
+| [`application-prod.yml`](./src/main/resources/application-prod.yml) | The server: addresses from environment variables, port `8082`. Set `SPRING_PROFILES_ACTIVE=prod` |
+
+Tests use [`application-test.yml`](./src/test/resources/application-test.yml).
 
 | Variable | Purpose |
 |---|---|
@@ -184,7 +192,10 @@ docker exec -i elearning-db psql -U root -d elearning < elearning_data.sql
 | `OUTBOUND_IDENTITY_CLIENT_ID`, `OUTBOUND_IDENTITY_CLIENT_SECRET` | Google OAuth2 client |
 | `PAYMENT_VNPAY_TMN_CODE`, `PAYMENT_VNPAY_SECRET_KEY` | VNPay merchant code and signing key |
 | `PAYMENT_SEPAY_API_KEY`, `PAYMENT_SEPAY_BANK`, `PAYMENT_SEPAY_ACCOUNT_NUMBER`, `PAYMENT_SEPAY_ACCOUNT_NAME` | Key that SePay sends with its webhook, and the bank account for transfers |
-| `UI_URL` | Address of the website, used in emails. Default: `http://localhost:3000` |
+| `UI_URL` | Address of the website, used in emails and to return from Google, GitHub and VNPay. **Required with `prod`**. Default with `dev`: `http://localhost:3000` |
+| `UI_INSTRUCTOR_URL`, `UI_ADMIN_URL` | Addresses of the instructor and admin sites. Each site signs in only its own accounts, so these and `UI_URL` must be different and have no path. **Required with `prod`**. Defaults with `dev`: `http://instructor.localhost:3000`, `http://admin.localhost:3000` |
+| `SPRING_DATASOURCE_URL` | **Required with `prod`**. Address of the database, for example `jdbc:postgresql://elearning-db:5432/elearning` |
+| `PAYMENT_VNPAY_URL`, `PAYMENT_VNPAY_QUERY_URL` | **Required with `prod`**. VNPay's payment page and its API for asking about payments. Both must be from the same environment, sandbox or production |
 | `UI_LINK_MY_COURSES`, `UI_LINK_STUDENT_QUESTION`, `UI_LINK_INSTRUCTOR_QUESTION`, `UI_LINK_INSTRUCTOR_COURSE`, `UI_LINK_ADMIN_PAYMENTS` | Optional. Where the button of each notification email leads, see below. Default: `UI_URL` |
 | `LOG_FILE` | Optional. Also writes logs to this file, for example `logs/elearning.log` |
 

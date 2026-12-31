@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.internal.PasswordResetTokenStore;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.model.PasswordPolicy;
 import com.backend.elearning.identity.service.StudentCredentialService;
 import com.jayway.jsonpath.JsonPath;
@@ -94,6 +95,7 @@ class PasswordPolicyTest extends LoginSecurityTest {
         savePolicy(new PasswordPolicy(true, 8, 64, false, false, true, false));
 
         ResultActions result = mockMvc.perform(post("/api/v1/auth/register")
+                .header(SignInSites.HEADER, STUDENT_SITE)
                 .header(HttpHeaders.ACCEPT_LANGUAGE, "vi-VN,vi;q=0.9,en;q=0.8")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -267,8 +269,9 @@ class PasswordPolicyTest extends LoginSecurityTest {
     }
 
     private ResultActions register(String email, String password) throws Exception {
-        return send(post("/api/v1/auth/register"), """
-                {"email": "%s", "first_name": "New", "last_name": "Name", "password": %s}""".formatted(email, json(password)));
+        return send(post("/api/v1/auth/register").header(SignInSites.HEADER, STUDENT_SITE), """
+                {"email": "%s", "first_name": "New", "last_name": "Name", "password": %s}""".formatted(
+                        email, json(password)));
     }
 
     private ResultActions reset(String token, String password) throws Exception {

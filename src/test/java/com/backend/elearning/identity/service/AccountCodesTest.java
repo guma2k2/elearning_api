@@ -18,6 +18,7 @@ import com.backend.elearning.identity.internal.StudentServiceImpl;
 import com.backend.elearning.identity.internal.VerificationCodeIssuer;
 import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.AuthenticationVm;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.VerifyStudentVM;
@@ -93,7 +94,8 @@ class AccountCodesTest {
 
     @BeforeEach
     void register() {
-        authenticationService.register(new RegistrationPostVm("An", "Tran", EMAIL, "secret-1"), Locale.ENGLISH);
+        authenticationService.register(
+                new RegistrationPostVm("An", "Tran", EMAIL, "secret-1"), ERole.ROLE_STUDENT, Locale.ENGLISH);
     }
 
     @AfterEach
@@ -105,8 +107,8 @@ class AccountCodesTest {
     void registrationReturnsNoToken() {
         String email = "other@example.com";
 
-        AuthenticationVm registered =
-                authenticationService.register(new RegistrationPostVm("An", "Tran", email, "secret-1"), Locale.ENGLISH);
+        AuthenticationVm registered = authenticationService.register(
+                new RegistrationPostVm("An", "Tran", email, "secret-1"), ERole.ROLE_STUDENT, Locale.ENGLISH);
 
         assertThat(registered.token()).isNull();
         assertThat(registered.user().email()).isEqualTo(email);
@@ -144,7 +146,7 @@ class AccountCodesTest {
 
         assertFails(
                 () -> authenticationService.register(
-                        new RegistrationPostVm("An", "Tran", EMAIL, "secret-1"), Locale.ENGLISH),
+                        new RegistrationPostVm("An", "Tran", EMAIL, "secret-1"), ERole.ROLE_STUDENT, Locale.ENGLISH),
                 ErrorCode.ACCOUNT_NOT_VERIFIED);
 
         authenticationService.verify(new VerifyStudentVM(EMAIL, code(), REGISTER));
@@ -159,7 +161,7 @@ class AccountCodesTest {
                 .save(any(), anyString());
 
         assertThatThrownBy(() -> authenticationService.register(
-                        new RegistrationPostVm("An", "Tran", email, "secret-1"), Locale.ENGLISH))
+                        new RegistrationPostVm("An", "Tran", email, "secret-1"), ERole.ROLE_STUDENT, Locale.ENGLISH))
                 .isInstanceOf(RedisConnectionFailureException.class);
 
         assertThat(studentRepository.findByEmail(email)).isEmpty();
