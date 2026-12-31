@@ -100,6 +100,9 @@ import org.springframework.transaction.support.TransactionOperations;
         """)
 abstract class CourseApiTest {
 
+    protected static final String STUDENT_SITE = "http://localhost:3000";
+    protected static final String INSTRUCTOR_SITE = "http://instructor.localhost:3000";
+    protected static final String ADMIN_SITE = "http://admin.localhost:3000";
     protected static final long UNKNOWN_ID = 999_999L;
     protected static final List<String> CONTENT_TABLES =
             List.of("course", "section", "lecture", "quiz", "question", "answer");
@@ -127,6 +130,18 @@ abstract class CourseApiTest {
     protected UUID videoId;
 
     protected Long questionId;
+
+    /** The site where this account can log in. An unknown email counts as a student. */
+    protected String siteOf(String email) {
+        List<ERole> staffRoles = entityManager
+                .createQuery("select u.role from User u where u.email = :email", ERole.class)
+                .setParameter("email", email)
+                .getResultList();
+        if (staffRoles.isEmpty()) {
+            return STUDENT_SITE;
+        }
+        return staffRoles.getFirst() == ERole.ROLE_ADMIN ? ADMIN_SITE : INSTRUCTOR_SITE;
+    }
 
     @BeforeEach
     protected void createCourse() {

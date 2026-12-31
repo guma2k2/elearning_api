@@ -421,9 +421,21 @@ For students, `GET /courses/{slug}/learn` also returns `best_score`, the highest
 
 ## 3. Authentication
 
+### Site
+
+Each website signs in only one kind of account. Login, registration and social login need the header `X-Site-Origin` with the address the browser opened: scheme, host and, if it is not the default one, port. Capital letters do not matter.
+
+| Site | Default address in development | Who can log in | Registration and social login |
+|---|---|---|---|
+| Student | `http://localhost:3000` | Students | Yes |
+| Instructor | `http://instructor.localhost:3000` | Instructors | No |
+| Admin | `http://admin.localhost:3000` | Admins | No |
+
+A missing or unknown address returns `invalid_site`. The other endpoints, also `/auth/mfa/verify`, do not need the header.
+
 ### POST `/api/v1/auth/login`
 
-**Access:** Public
+**Access:** Public. Needs the [site](#site)
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
@@ -478,7 +490,7 @@ For students, `GET /courses/{slug}/learn` also returns `best_score`, the highest
 
 So check `mfa_required` before you use `token`, also after a social login.
 
-**Errors:** `auth_error`, `account_locked` (too many failures, even if the password is right now), `account_not_verified` (offer "resend code"), `account_disabled`, `too_many_requests`
+**Errors:** `invalid_site`, `auth_error` (also when the account belongs to another site), `account_locked` (too many failures, even if the password is right now), `account_not_verified` (offer "resend code"), `account_disabled`, `too_many_requests`
 
 ### POST `/api/v1/auth/mfa/verify`
 
@@ -524,7 +536,7 @@ The requirements for new passwords. Load them for every form with a new password
 
 ### POST `/api/v1/auth/register`
 
-Creates a student and emails a 6-digit code that lasts 15 minutes. **Access:** Public
+Creates a student and emails a 6-digit code that lasts 15 minutes. **Access:** Public. Needs the [site](#site)
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
@@ -569,7 +581,7 @@ Creates a student and emails a 6-digit code that lasts 15 minutes. **Access:** P
 }
 ```
 
-**Errors:** `bad_request`, `password_policy_violated`, `user_email_duplicated`, `account_not_verified` (already registered but not verified: a new code was sent), `too_many_requests`
+**Errors:** `bad_request`, `invalid_site`, `unauthorized` (on the instructor or admin site), `password_policy_violated`, `user_email_duplicated`, `account_not_verified` (already registered but not verified: a new code was sent), `too_many_requests`
 
 ### POST `/api/v1/auth/verify`
 
@@ -656,7 +668,7 @@ The reset ends all sessions of the student and removes a login lock. MFA stays o
 
 ### GET `/api/v1/auth/social-login/{registrationId}`
 
-Starts a Google or GitHub login. **Access:** Public. **Path:** `registrationId` = `google` or `github`.
+Starts a Google or GitHub login. **Access:** Public. Needs the [site](#site). **Path:** `registrationId` = `google` or `github`.
 
 **Response:** string, the provider URL to send the user to. Also sets the `oauth2_state` cookie (HttpOnly, Secure, 10 minutes).
 
@@ -668,11 +680,11 @@ Starts a Google or GitHub login. **Access:** Public. **Path:** `registrationId` 
 }
 ```
 
-**Errors:** `invalid_provider`
+**Errors:** `invalid_site`, `staff_password_login_required` (on the instructor or admin site), `invalid_provider`
 
 ### POST `/api/v1/auth/outbound`
 
-Finishes a social login with the values the provider added to the redirect URL. **Access:** Public. The `oauth2_state` cookie must be sent.
+Finishes a social login with the values the provider added to the redirect URL. **Access:** Public. Needs the [site](#site). The `oauth2_state` cookie must be sent.
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
@@ -711,13 +723,13 @@ Finishes a social login with the values the provider added to the redirect URL. 
 }
 ```
 
-**Errors:** `bad_request`, `invalid_oauth_state`, `invalid_provider`, `social_login_failed`, `oauth_email_not_verified`, `staff_password_login_required` (admins and instructors must use a password), `account_not_verified`, `account_disabled`
+**Errors:** `bad_request`, `invalid_site`, `invalid_oauth_state`, `invalid_provider`, `social_login_failed`, `oauth_email_not_verified`, `staff_password_login_required` (admins and instructors must use a password, and their sites have no social login), `account_not_verified`, `account_disabled`
 
 The API does not allow cross-origin requests with credentials, so the cookie only works when the client and API share an origin, for example through a reverse proxy.
 
 ### POST `/api/v1/auth/outbound/authentication`
 
-Older Google-only login without a state check. Prefer `/auth/outbound`. **Access:** Public. **Query:** `code` (required). No body.
+Older Google-only login without a state check. Prefer `/auth/outbound`. **Access:** Public. Needs the [site](#site). **Query:** `code` (required). No body.
 
 **Response:** same as login.
 

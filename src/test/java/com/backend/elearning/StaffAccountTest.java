@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
@@ -296,6 +297,7 @@ class StaffAccountTest extends CourseApiTest {
     void studentsCanStillRegisterWithATakenEmailInAnotherCase() throws Exception {
         for (String taken : List.of(studentEmail, otherStaff.getEmail())) {
             mockMvc.perform(post("/api/v1/auth/register")
+                            .header(SignInSites.HEADER, STUDENT_SITE)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"email": "%s", "first_name": "An", "last_name": "Le", "password": "%s"}
@@ -548,6 +550,7 @@ class StaffAccountTest extends CourseApiTest {
 
     private ResultActions login(String email, String password) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
+                .header(SignInSites.HEADER, siteOf(email))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"email": "%s", "password": "%s"}""".formatted(email, password)));

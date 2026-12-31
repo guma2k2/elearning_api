@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.internal.mfa.TotpCodes;
 import com.backend.elearning.identity.internal.mfa.TotpSecretCipher;
 import com.backend.elearning.identity.internal.oauth.GithubOauthClient;
@@ -154,13 +155,22 @@ abstract class MfaApiTest extends CourseApiTest {
     }
 
     protected ResultActions sendLogin(String email, String password) throws Exception {
-        return sendJson("/api/v1/auth/login", "Login browser", """
-                {"email": "%s", "password": "%s"}""".formatted(email, password));
+        return sendLoginOn(siteOf(email), email, password);
+    }
+
+    protected ResultActions sendLoginOn(String site, String email, String password) throws Exception {
+        return mockMvc.perform(post("/api/v1/auth/login")
+                .header(SignInSites.HEADER, site)
+                .header("User-Agent", "Login browser")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email": "%s", "password": "%s"}""".formatted(email, password)));
     }
 
     protected ResultActions sendSocialLogin(String provider) throws Exception {
         givenSocialUser();
         return mockMvc.perform(post("/api/v1/auth/outbound")
+                .header(SignInSites.HEADER, STUDENT_SITE)
                 .cookie(new Cookie(OauthStateCookie.NAME, STATE))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -169,7 +179,9 @@ abstract class MfaApiTest extends CourseApiTest {
 
     protected ResultActions sendOldGoogleLogin() throws Exception {
         givenSocialUser();
-        return mockMvc.perform(post("/api/v1/auth/outbound/authentication").param("code", "code"));
+        return mockMvc.perform(post("/api/v1/auth/outbound/authentication")
+                .header(SignInSites.HEADER, STUDENT_SITE)
+                .param("code", "code"));
     }
 
     private void givenSocialUser() {

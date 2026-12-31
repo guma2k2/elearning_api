@@ -9,6 +9,7 @@ import com.backend.elearning.identity.internal.oauth.OauthClient;
 import com.backend.elearning.identity.internal.oauth.OauthUserInfo;
 import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.identity.model.ClientDevice;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.OauthProvider;
 import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
@@ -39,16 +40,26 @@ public class SocialLoginService {
     LoginSessionService loginSessionService;
     MfaLoginService mfaLoginService;
 
-    public SocialLoginStart start(String registrationId) {
+    /** @param siteRole the only role that can sign in on the site of the request */
+    public SocialLoginStart start(String registrationId, ERole siteRole) {
+        requireStudentSite(siteRole);
         byte[] randomBytes = new byte[STATE_BYTES];
         secureRandom.nextBytes(randomBytes);
         String state = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
         return new SocialLoginStart(findClient(registrationId).buildAuthorizationUrl(state), state);
     }
 
-    /** @param language of the request, for a new account */
+    /**
+     * @param siteRole the only role that can sign in on the site of the request
+     * @param language of the request, for a new account
+     */
     public AuthenticationVm authenticate(
-            OutboundAuthenticationVM request, @Nullable String savedState, ClientDevice device, Locale language) {
+            OutboundAuthenticationVM request,
+            @Nullable String savedState,
+            ERole siteRole,
+            ClientDevice device,
+            Locale language) {
+        requireStudentSite(siteRole);
         if (!request.state().equals(savedState)) {
             throw new ApplicationException(ErrorCode.INVALID_OAUTH_STATE);
         }
@@ -56,7 +67,8 @@ public class SocialLoginService {
     }
 
     /** Used by the current UI, which sends no state. Remove it once the UI calls {@link #authenticate}. */
-    public AuthenticationVm authenticateWithGoogle(String code, ClientDevice device, Locale language) {
+    public AuthenticationVm authenticateWithGoogle(String code, ERole siteRole, ClientDevice device, Locale language) {
+        requireStudentSite(siteRole);
         return signIn(findClient(OauthProvider.GOOGLE.name()), code, device, language);
     }
 
@@ -77,6 +89,12 @@ public class SocialLoginService {
         }
         String token = loginSessionService.openWithProvider(student, device);
         return new AuthenticationVm(token, UserVm.fromModelStudent(student));
+    }
+
+    private static void requireStudentSite(ERole siteRole) {
+        if (siteRole != ERole.ROLE_STUDENT) {
+            throw new ApplicationException(ErrorCode.STAFF_PASSWORD_LOGIN_REQUIRED);
+        }
     }
 
     private void requireActive(Student student) {

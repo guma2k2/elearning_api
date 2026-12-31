@@ -7,6 +7,8 @@ spring:
       ddl-auto: update
 ui:
   url: ${UI_URL:http://localhost:3000}
+  instructor-url: ${UI_INSTRUCTOR_URL:http://instructor.localhost:3000}
+  admin-url: ${UI_ADMIN_URL:http://admin.localhost:3000}
 payment:
   vnPay:
     url: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"

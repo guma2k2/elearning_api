@@ -9,6 +9,8 @@ server:
   port: 8082
 ui:
   url: ${UI_URL}
+  instructor-url: ${UI_INSTRUCTOR_URL}
+  admin-url: ${UI_ADMIN_URL}
 payment:
   vnPay:
     url: ${PAYMENT_VNPAY_URL}

@@ -1,6 +1,8 @@
 # The database address comes from Testcontainers. The other values are in the test classes.
 ui:
   url: http://localhost:3000
+  instructor-url: http://instructor.localhost:3000
+  admin-url: http://admin.localhost:3000
 payment:
   vnPay:
     url: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"

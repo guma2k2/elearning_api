@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.User;
 import java.time.LocalDate;
@@ -51,6 +52,7 @@ class LoginTest extends CourseApiTest {
 
     private ResultActions login(String email, String password) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
+                .header(SignInSites.HEADER, siteOf(email))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"email": "%s", "password": "%s"}""".formatted(email, password)));

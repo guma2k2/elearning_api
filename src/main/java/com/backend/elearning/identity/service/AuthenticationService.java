@@ -12,6 +12,7 @@ import com.backend.elearning.identity.internal.VerificationCodeStore;
 import com.backend.elearning.identity.model.AuthenticationPostVm;
 import com.backend.elearning.identity.model.AuthenticationVm;
 import com.backend.elearning.identity.model.ClientDevice;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.MfaAccount;
 import com.backend.elearning.identity.model.RegistrationPostVm;
 import com.backend.elearning.identity.model.ResetPasswordVM;
@@ -82,14 +83,20 @@ public class AuthenticationService {
         this.loginLockService = loginLockService;
     }
 
-    public AuthenticationVm login(AuthenticationPostVm request, ClientDevice device) {
-        return loginLockService.attempt(request.email(), () -> checkPasswordAndLogIn(request, device));
+    /** @param siteRole the only role that can sign in on the site of the request */
+    public AuthenticationVm login(AuthenticationPostVm request, ERole siteRole, ClientDevice device) {
+        return loginLockService.attempt(request.email(), () -> checkPasswordAndLogIn(request, siteRole, device));
     }
 
-    private AuthenticationVm checkPasswordAndLogIn(AuthenticationPostVm request, ClientDevice device) {
+    private AuthenticationVm checkPasswordAndLogIn(AuthenticationPostVm request, ERole siteRole, ClientDevice device) {
         Optional<User> user = userRepository.findByEmail(request.email());
         Optional<Student> student = studentRepository.findByEmail(request.email());
         if (!user.isPresent() && !student.isPresent()) {
+            throw new ApplicationException(ErrorCode.AUTH_ERROR);
+        }
+        // Before the password, so the wrong site never tells that an account is deactivated, unverified or has MFA.
+        ERole role = user.map(User::getRole).orElse(ERole.ROLE_STUDENT);
+        if (role != siteRole) {
             throw new ApplicationException(ErrorCode.AUTH_ERROR);
         }
         // The account that the password was checked against. The ones above may have changed since they were loaded.
@@ -111,7 +118,10 @@ public class AuthenticationService {
         return new AuthenticationVm(token, UserVm.fromAccount(account));
     }
 
-    public AuthenticationVm register(RegistrationPostVm request, Locale language) {
+    public AuthenticationVm register(RegistrationPostVm request, ERole siteRole, Locale language) {
+        if (siteRole != ERole.ROLE_STUDENT) {
+            throw new ApplicationException(ErrorCode.UNAUTHORIZED);
+        }
         // Checked first, so a weak password uses up none of the few code requests.
         passwordPolicyService.requireAcceptable(request.password());
         rateLimiter.consume(RateLimitRule.SEND_CODE, request.email());

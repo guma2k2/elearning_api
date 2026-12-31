@@ -23,8 +23,11 @@ import com.backend.elearning.course.service.SectionService;
 import com.backend.elearning.identity.controller.AuthenticationController;
 import com.backend.elearning.identity.controller.StudentController;
 import com.backend.elearning.identity.controller.UserController;
+import com.backend.elearning.identity.internal.SignInSites;
+import com.backend.elearning.identity.internal.SignInSitesConfig;
 import com.backend.elearning.identity.internal.oauth.OauthStateCookie;
 import com.backend.elearning.identity.model.ClientDevice;
+import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.OutboundAuthenticationVM;
 import com.backend.elearning.identity.model.SocialLoginStart;
 import com.backend.elearning.identity.service.AuthenticationService;
@@ -71,7 +74,13 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
             MediaController.class,
             PaymentController.class
         })
-@Import({SecurityFilterChainConfig.class, SessionLogoutHandler.class, AuthEntryPointException.class, CorsConfig.class})
+@Import({
+    SignInSitesConfig.class,
+    SecurityFilterChainConfig.class,
+    SessionLogoutHandler.class,
+    AuthEntryPointException.class,
+    CorsConfig.class
+})
 class SecurityRulesTest {
 
     // What a MockMvc request without a User-Agent header comes from.
@@ -142,7 +151,8 @@ class SecurityRulesTest {
 
     @Test
     void socialLoginIsPublicAndUsesTheStateCookie() throws Exception {
-        when(socialLoginService.start("github")).thenReturn(new SocialLoginStart("https://login", "state-1"));
+        when(socialLoginService.start("github", ERole.ROLE_STUDENT))
+                .thenReturn(new SocialLoginStart("https://login", "state-1"));
         when(oauthStateCookie.create("state-1"))
                 .thenReturn(
                         ResponseCookie.from(OauthStateCookie.NAME, "state-1").build());
@@ -150,12 +160,13 @@ class SecurityRulesTest {
                 .thenReturn(
                         ResponseCookie.from(OauthStateCookie.NAME, "").maxAge(0).build());
 
-        mockMvc.perform(get("/api/v1/auth/social-login/github"))
+        mockMvc.perform(get("/api/v1/auth/social-login/github").header(SignInSites.HEADER, "http://localhost:3000"))
                 .andExpect(jsonPath("$.status").value("200"))
                 .andExpect(jsonPath("$.data").value("https://login"))
                 .andExpect(cookie().value(OauthStateCookie.NAME, "state-1"));
 
         mockMvc.perform(post("/api/v1/auth/outbound")
+                        .header(SignInSites.HEADER, "http://localhost:3000")
                         .cookie(new Cookie(OauthStateCookie.NAME, "state-1"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -165,7 +176,11 @@ class SecurityRulesTest {
                 .andExpect(cookie().maxAge(OauthStateCookie.NAME, 0));
         verify(socialLoginService)
                 .authenticate(
-                        new OutboundAuthenticationVM("code-1", "state-1", "github"), "state-1", DEVICE, Locale.ENGLISH);
+                        new OutboundAuthenticationVM("code-1", "state-1", "github"),
+                        "state-1",
+                        ERole.ROLE_STUDENT,
+                        DEVICE,
+                        Locale.ENGLISH);
     }
 
     @ParameterizedTest

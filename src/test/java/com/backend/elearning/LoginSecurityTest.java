@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.setting.SettingGroup;
 import com.backend.elearning.common.setting.SettingStore;
+import com.backend.elearning.identity.internal.SignInSites;
 import com.backend.elearning.identity.model.AccountLockout;
 import com.backend.elearning.identity.model.EGender;
 import com.backend.elearning.identity.model.ERole;
@@ -114,7 +115,11 @@ abstract class LoginSecurityTest extends CourseApiTest {
     }
 
     protected ResultActions login(String email, String password) throws Exception {
-        return send(post("/api/v1/auth/login"), """
+        return loginOn(siteOf(email), email, password);
+    }
+
+    protected ResultActions loginOn(String site, String email, String password) throws Exception {
+        return send(post("/api/v1/auth/login").header(SignInSites.HEADER, site), """
                 {"email": "%s", "password": "%s"}""".formatted(email, password));
     }
 

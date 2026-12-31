@@ -2,12 +2,17 @@ package com.backend.elearning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.identity.internal.EmailChangeStore;
 import com.backend.elearning.identity.internal.PasswordResetTokenStore;
+import com.backend.elearning.identity.internal.SignInSites;
+import com.backend.elearning.identity.internal.mfa.MfaChallengeStore;
 import com.backend.elearning.identity.model.PendingEmailChange;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -20,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** An account with MFA on gets no token before it sends a code (spec 007). */
@@ -27,6 +33,9 @@ import org.springframework.test.web.servlet.ResultActions;
 class MfaLoginTest extends MfaApiTest {
 
     private static final int CODE_ATTEMPTS = 5;
+
+    @MockitoSpyBean
+    private MfaChallengeStore challengeStore;
 
     @Autowired
     private EmailChangeStore emailChangeStore;
@@ -89,6 +98,17 @@ class MfaLoginTest extends MfaApiTest {
         }
     }
 
+    /** Otherwise the challenge would tell that the password is correct (spec 020, rule 8). */
+    @Test
+    void onTheWrongSiteThereIsNoChallenge() throws Exception {
+        clearInvocations(challengeStore);
+
+        expectError(sendLoginOn(INSTRUCTOR_SITE, student, PASSWORD), "400", ErrorCode.AUTH_ERROR);
+        expectError(sendLoginOn(STUDENT_SITE, staff, PASSWORD), "400", ErrorCode.AUTH_ERROR);
+
+        verifyNoInteractions(challengeStore);
+    }
+
     @Test
     void aSetupThatIsNotConfirmedDoesNotAskForACode() throws Exception {
         jdbcTemplate.update("update student set totp_confirmed_at = null where email = ?", student);
@@ -98,8 +118,11 @@ class MfaLoginTest extends MfaApiTest {
 
     @Test
     void otherResponsesOfTheSameFormatHaveNoChallenge() throws Exception {
-        expectNoChallenge(sendJson("/api/v1/auth/register", PHONE, """
-                        {"email": "new-%s@example.com", "password": "secret-1", "first_name": "A", "last_name": "B"}""".formatted(student)))
+        expectNoChallenge(mockMvc.perform(post("/api/v1/auth/register")
+                        .header(SignInSites.HEADER, STUDENT_SITE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "new-%s@example.com", "password": "secret-1", "first_name": "A", "last_name": "B"}""".formatted(student))))
                 .andExpect(jsonPath("$.data.token").value(nullValue()));
 
         String token = token(verify(newChallenge(student), currentCode()));

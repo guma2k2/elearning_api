@@ -238,7 +238,11 @@ class LoginSessionServiceTest {
 
         String token = socialLoginService
                 .authenticate(
-                        new OutboundAuthenticationVM("code", "state", provider.name()), "state", DEVICE, Locale.ENGLISH)
+                        new OutboundAuthenticationVM("code", "state", provider.name()),
+                        "state",
+                        ERole.ROLE_STUDENT,
+                        DEVICE,
+                        Locale.ENGLISH)
                 .token();
 
         assertThat(loginSessionRepository.count()).isEqualTo(1);
