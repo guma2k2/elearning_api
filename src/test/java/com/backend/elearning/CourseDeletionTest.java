@@ -19,7 +19,7 @@ import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.learning.model.LearningLecture;
 import com.backend.elearning.learning.model.LearningQuiz;
 import com.backend.elearning.learning.model.Note;
-import com.backend.elearning.media.model.Video;
+import com.backend.elearning.media.model.StoredMedia;
 import com.backend.elearning.order.model.Cart;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
@@ -440,7 +440,7 @@ class CourseDeletionTest extends CourseApiTest {
         return save(Lecture.builder()
                         .title("Added lecture")
                         .number(5)
-                        .video(video == null ? null : entityManager.getReference(Video.class, video))
+                        .video(video == null ? null : entityManager.getReference(StoredMedia.class, video))
                         .duration(60)
                         .section(entityManager.getReference(Section.class, sectionId))
                         .build())

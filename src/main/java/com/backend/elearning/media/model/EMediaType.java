@@ -5,6 +5,7 @@ import com.backend.elearning.common.exception.ErrorCode;
 import java.util.Arrays;
 
 public enum EMediaType {
+    VIDEO,
     IMAGE,
     FILE;
 

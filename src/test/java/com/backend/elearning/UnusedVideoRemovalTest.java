@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.CourseStatus;
-import com.backend.elearning.media.internal.UnusedVideoRemoval;
+import com.backend.elearning.media.internal.UnusedMediaRemoval;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -33,7 +33,7 @@ class UnusedVideoRemovalTest extends VideoApiTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2027, 1, 10, 12, 0);
 
     @Autowired
-    private UnusedVideoRemoval removal;
+    private UnusedMediaRemoval removal;
 
     private RequestPostProcessor instructor;
 
@@ -125,7 +125,7 @@ class UnusedVideoRemovalTest extends VideoApiTest {
         sendWhileLocked(
                 () -> {
                     entityManager
-                            .createNativeQuery("select id from video where id = :id for update")
+                            .createNativeQuery("select id from media where id = :id for update")
                             .setParameter("id", video)
                             .getSingleResult();
                     entityManager
@@ -150,7 +150,7 @@ class UnusedVideoRemovalTest extends VideoApiTest {
         expectError(
                 sendWhileLocked(
                         () -> entityManager
-                                .createNativeQuery("update video set deleted_at = now() where id = :id")
+                                .createNativeQuery("update media set deleted_at = now() where id = :id")
                                 .setParameter("id", video)
                                 .executeUpdate(),
                         () -> changeLecture(lectureId, "Changed", quoted(video), instructor)),

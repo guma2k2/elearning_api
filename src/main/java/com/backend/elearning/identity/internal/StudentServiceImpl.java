@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -130,5 +132,11 @@ public class StudentServiceImpl implements StudentService {
     @Override
     public long findTotalStudents() {
         return studentRepository.findTotalStudents();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> findMediaIds(String pattern) {
+        return studentRepository.findMediaIds(pattern);
     }
 }

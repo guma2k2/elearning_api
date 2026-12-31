@@ -5,5 +5,6 @@ public enum SettingGroup {
     PASSWORD_POLICY,
     ACCOUNT_LOCKOUT,
     REVENUE_SHARE,
-    NOTIFICATION
+    NOTIFICATION,
+    MEDIA_STORAGE
 }

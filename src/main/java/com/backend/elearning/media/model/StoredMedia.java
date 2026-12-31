@@ -4,6 +4,8 @@ import com.backend.elearning.common.entity.AbstractAuditEntity;
 import com.backend.elearning.identity.model.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -19,37 +21,41 @@ import lombok.Setter;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-/** A lecture video. The id is also the name of its file in the storage. */
+/** An uploaded video, image or file. The id is also the name of its file in the storage. */
 @Entity
-@Table(name = "video")
+@Table(name = "media")
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
 @Setter
 @Builder
-public class Video extends AbstractAuditEntity {
+public class StoredMedia extends AbstractAuditEntity {
 
     @Id
     private UUID id;
 
-    /** Null after the account was deleted. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private EMediaType type;
+
+    /** Only for videos. Null after the account was deleted. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "uploaded_by")
     @OnDelete(action = OnDeleteAction.SET_NULL)
     private User uploadedBy;
 
-    @Column(nullable = false)
+    /** Only for videos. */
     private String fileName;
 
-    @Column(nullable = false, length = 50)
+    @Column(nullable = false)
     private String contentType;
 
     private long sizeBytes;
 
-    /** Null until the upload was confirmed. Only then can a lecture use the video. */
+    /** Only for videos. Null until the upload was confirmed. Only then can a lecture use the video. */
     private Instant uploadedAt;
 
-    /** When the system first saw that no visible lecture uses the video. Null means in use. */
+    /** When the system first saw that nothing uses the media. Null means in use. */
     private Instant unusedSince;
 
     /** Set when the deletion starts. The row stays until the file is gone. */

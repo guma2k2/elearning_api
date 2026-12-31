@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -257,5 +259,11 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public List<User> findActiveAdmins() {
         return userRepository.findByRoleAndActiveTrue(ERole.ROLE_ADMIN);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> findMediaIds(String pattern) {
+        return userRepository.findMediaIds(pattern);
     }
 }

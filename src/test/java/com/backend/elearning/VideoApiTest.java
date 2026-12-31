@@ -8,7 +8,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.course.model.Lecture;
-import com.backend.elearning.media.model.Video;
+import com.backend.elearning.identity.model.ERole;
+import com.backend.elearning.identity.model.User;
+import com.backend.elearning.media.model.StoredMedia;
 import com.jayway.jsonpath.JsonPath;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -84,6 +86,18 @@ abstract class VideoApiTest extends CourseApiTest {
                 .thenThrow(NoSuchKeyException.builder().statusCode(404).build());
     }
 
+    protected String savedAdmin() {
+        String email = "admin-" + UUID.randomUUID();
+        transaction.executeWithoutResult(_ -> entityManager.persist(User.builder()
+                .email(email)
+                .firstName("Ad")
+                .lastName("Min")
+                .active(true)
+                .role(ERole.ROLE_ADMIN)
+                .build()));
+        return email;
+    }
+
     protected void setTime(LocalDateTime time) {
         doReturn(utc(time)).when(clock).now();
     }
@@ -139,7 +153,7 @@ abstract class VideoApiTest extends CourseApiTest {
         return entityManager.find(Lecture.class, lectureId);
     }
 
-    protected Video video(UUID id) {
-        return entityManager.find(Video.class, id);
+    protected StoredMedia video(UUID id) {
+        return entityManager.find(StoredMedia.class, id);
     }
 }

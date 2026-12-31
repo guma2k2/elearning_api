@@ -5,6 +5,8 @@ import com.backend.elearning.identity.model.User;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -70,4 +72,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
         where s.id = :id
     """)
     int updateStatusUser(@Param("status") boolean status, @Param("id") Long userId);
+
+    @Query(value = """
+            select distinct cast(found.id[1] as uuid)
+            from "user" t
+            cross join lateral regexp_matches(
+                lower(concat_ws(' ', t.photo, t.headline)), :pattern, 'g') as found(id)
+            """, nativeQuery = true)
+    Set<UUID> findMediaIds(@Param("pattern") String pattern);
 }

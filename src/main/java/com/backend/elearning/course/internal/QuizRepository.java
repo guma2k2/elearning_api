@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -58,4 +59,16 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
             where q.id = :id
             """)
     Optional<Quiz> findByIdReturnQuestions(@Param("id") Long id);
+
+    /** Also looks into the questions and their answers. */
+    @Query(value = """
+            select distinct cast(found.id[1] as uuid)
+            from quiz t
+            left join question q on q.quiz_id = t.id
+            left join answer a on a.question_id = q.id
+            cross join lateral regexp_matches(
+                lower(concat_ws(' ', t.title, t.description, q.title, a.answer_text, a.reason)), :pattern, 'g') as found(id)
+            where t.deleted_at is null
+            """, nativeQuery = true)
+    Set<UUID> findMediaIds(@Param("pattern") String pattern);
 }

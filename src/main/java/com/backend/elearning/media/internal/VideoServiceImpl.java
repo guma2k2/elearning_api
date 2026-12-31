@@ -8,11 +8,13 @@ import com.backend.elearning.common.security.SecurityUtils;
 import com.backend.elearning.common.util.UtcClock;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
-import com.backend.elearning.media.model.Video;
+import com.backend.elearning.media.model.EMediaType;
+import com.backend.elearning.media.model.StoredMedia;
 import com.backend.elearning.media.model.VideoLinkVM;
 import com.backend.elearning.media.model.VideoPostVM;
 import com.backend.elearning.media.model.VideoUploadVM;
 import com.backend.elearning.media.model.VideoVM;
+import com.backend.elearning.media.service.MediaStorageService;
 import com.backend.elearning.media.service.VideoService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -30,9 +32,11 @@ import org.springframework.transaction.annotation.Transactional;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class VideoServiceImpl implements VideoService {
 
-    VideoRepository videoRepository;
+    StoredMediaRepository mediaRepository;
     MediaStorage mediaStorage;
     RateLimiter rateLimiter;
+    MediaStorageService mediaStorageService;
+    StorageSpace storageSpace;
     VideoProperties properties;
     UtcClock clock;
 
@@ -42,13 +46,15 @@ public class VideoServiceImpl implements VideoService {
         if (!MediaConstant.Video.CONTENT_TYPES.contains(request.contentType())) {
             throw new ApplicationException(ErrorCode.MEDIA_TYPE_NOT_ALLOWED, request.contentType());
         }
-        if (request.contentLength() > properties.maxSize().toBytes()) {
+        if (request.contentLength()
+                > mediaStorageService.getSettings().maxVideoSize().toBytes()) {
             throw new ApplicationException(ErrorCode.MAX_UPLOAD_SIZE_EXCEEDED);
         }
         UUID id = UUID.randomUUID();
         VideoUploadVM upload = mediaStorage.presignVideoUpload(id, request.contentType(), request.contentLength());
-        videoRepository.save(Video.builder()
+        storageSpace.reserve(StoredMedia.builder()
                 .id(id)
+                .type(EMediaType.VIDEO)
                 .uploadedBy(currentStaff())
                 .fileName(request.fileName())
                 .contentType(request.contentType())
@@ -59,15 +65,15 @@ public class VideoServiceImpl implements VideoService {
 
     @Override
     public VideoVM complete(UUID id) {
-        Video video = videoRepository
-                .findByIdAndDeletedAtIsNull(id)
+        StoredMedia video = mediaRepository
+                .findByIdAndTypeAndDeletedAtIsNull(id, EMediaType.VIDEO)
                 .filter(VideoServiceImpl::belongsToCaller)
                 .orElseThrow(() -> new ApplicationException(ErrorCode.VIDEO_NOT_FOUND, id));
         if (video.getUploadedAt() == null) {
             if (!mediaStorage.videoExists(id)) {
                 throw new ApplicationException(ErrorCode.VIDEO_NOT_UPLOADED, id);
             }
-            if (videoRepository.markUploaded(id, clock.now()) == 0) {
+            if (mediaRepository.markUploaded(id, clock.now()) == 0) {
                 throw new ApplicationException(ErrorCode.VIDEO_NOT_FOUND, id);
             }
         }
@@ -76,10 +82,11 @@ public class VideoServiceImpl implements VideoService {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Video useInLecture(UUID id) {
-        Video video = videoRepository
+    public StoredMedia useInLecture(UUID id) {
+        StoredMedia video = mediaRepository
                 .findByIdForUpdate(id)
-                .filter(found -> found.getDeletedAt() == null && belongsToCaller(found))
+                .filter(found ->
+                        found.getType() == EMediaType.VIDEO && found.getDeletedAt() == null && belongsToCaller(found))
                 .orElseThrow(() -> new ApplicationException(ErrorCode.VIDEO_NOT_FOUND, id));
         if (video.getUploadedAt() == null) {
             throw new ApplicationException(ErrorCode.VIDEO_NOT_UPLOADED, id);
@@ -96,7 +103,7 @@ public class VideoServiceImpl implements VideoService {
     }
 
     /** Compared by id, because a student and a staff account can share an email. */
-    private static boolean belongsToCaller(Video video) {
+    private static boolean belongsToCaller(StoredMedia video) {
         return SecurityUtils.currentUserHasAuthority(ERole.ROLE_ADMIN.name())
                 || video.getUploadedBy() != null
                         && video.getUploadedBy().getId().equals(currentStaff().getId());

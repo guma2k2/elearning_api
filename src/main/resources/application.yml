@@ -82,7 +82,6 @@ media:
     key-pair-id: ${MEDIA_CLOUDFRONT_KEY_PAIR_ID}
     private-key: ${MEDIA_CLOUDFRONT_PRIVATE_KEY}
   video:
-    max-size: ${MEDIA_VIDEO_MAX_SIZE:2GB}
     link-ttl: ${MEDIA_VIDEO_LINK_TTL:4h}
 rate-limit:
   rules:
@@ -194,8 +193,8 @@ order-expiry:
 payment-reconciliation:
   interval: 1m
 
-# Deletes videos that no lecture has used for 1 day. The first run is soon after startup, so restarts cannot skip it.
-unused-video-removal:
+# Deletes videos, images and files that nothing has used for 1 day. The first run is soon after startup, so restarts cannot skip it.
+unused-media-removal:
   initial-delay: 1m
   interval: 1h
 

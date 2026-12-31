@@ -17,7 +17,7 @@ import com.backend.elearning.course.model.CourseStatus;
 import com.backend.elearning.course.model.Lecture;
 import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.User;
-import com.backend.elearning.media.model.Video;
+import com.backend.elearning.media.model.StoredMedia;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
 import java.util.List;
@@ -432,7 +432,7 @@ class CourseReviewTest extends CourseApiTest {
     private void setVideo(UUID video) {
         transaction.executeWithoutResult(_ -> entityManager
                 .find(Lecture.class, lectureId)
-                .setVideo(video == null ? null : entityManager.getReference(Video.class, video)));
+                .setVideo(video == null ? null : entityManager.getReference(StoredMedia.class, video)));
     }
 
     private Course course() {

@@ -1,6 +1,6 @@
 # API Reference
 
-Complete catalog of all **27 controllers** (**115 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
+Complete catalog of all **28 controllers** (**117 REST endpoints**, including 3 raw binary endpoints, plus STOMP WebSocket destinations) organized by Spring Modulith module.
 
 - All JSON responses follow the `ApiResponse<T>` envelope and global `snake_case` naming described in [README.md](../README.md).
 - Interactive OpenAPI UI is served at `/swagger-ui.html` (spec at `/v3/api-docs`).
@@ -256,7 +256,7 @@ Complete catalog of all **27 controllers** (**115 REST endpoints**, including 3 
 | `POST` | `/api/v1/medias` | `ApiResponse<Media>` | Upload an image or a file (students: images only) |
 | `POST` | `/api/v1/medias/presigned-upload` | `ApiResponse<PresignedUploadVM>` | Get a link for uploading an image or a file straight to S3 |
 | `GET` | `/api/v1/medias/{id}` | `ApiResponse<String>` | Get the public URL |
-| `DELETE` | `/api/v1/medias/{id}` | `ApiResponse<Void>` | Delete media asset |
+| `DELETE` | `/api/v1/medias/{id}` | `ApiResponse<Void>` | Delete an image or a file |
 | `GET` | `/api/v1/medias/download` | `byte[]` (`octet-stream`) | Stream binary download by `fileUrl` & `fileName` (images and files only) |
 
 ### `VideoController` — `/api/v1/admin/videos` (Instructor / Admin)
@@ -264,6 +264,12 @@ Complete catalog of all **27 controllers** (**115 REST endpoints**, including 3 
 |---|---|---|---|
 | `POST` | `/api/v1/admin/videos` | `ApiResponse<VideoUploadVM>` | Get a link for uploading a lecture video straight to S3 |
 | `POST` | `/api/v1/admin/videos/{id}/complete` | `ApiResponse<VideoVM>` | Report a finished upload, so that a lecture can use the video |
+
+### `MediaStorageSettingsController` — `/api/v1/admin/settings/media-storage` (Admin)
+| Method | Path | Response Type | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/admin/settings/media-storage` | `ApiResponse<MediaStorageVM>` | Get the storage in use, the total limit and the largest video |
+| `PUT` | `/api/v1/admin/settings/media-storage` | `ApiResponse<MediaStorageVM>` | Change both limits |
 
 ---
 

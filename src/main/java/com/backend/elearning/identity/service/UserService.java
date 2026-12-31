@@ -11,6 +11,8 @@ import com.backend.elearning.identity.model.UserPutVm;
 import com.backend.elearning.identity.model.UserVm;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 public interface UserService {
     PageResponse<UserListGetVM> getUsers(int pageNum, int pageSize, String keyword);
@@ -39,4 +41,7 @@ public interface UserService {
     Optional<User> findEntityById(Long id);
 
     List<User> findActiveAdmins();
+
+    /** Returns the ids that match the pattern in the photos and headlines. */
+    Set<UUID> findMediaIds(String pattern);
 }

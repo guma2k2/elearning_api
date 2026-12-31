@@ -11,12 +11,13 @@ import org.springframework.util.unit.DataSize;
 public final class MediaConstant {
 
     public static final String HTTPS_SCHEME = "https";
-    public static final Pattern CONTENT_TYPE_PATTERN = Pattern.compile("[a-z0-9.+-]+/[a-z0-9.+-]+");
+    public static final Pattern CONTENT_TYPE_PATTERN = Pattern.compile("[a-z0-9.+-]{1,127}/[a-z0-9.+-]{1,127}");
     public static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
     public static final String IMAGE_CONTENT_TYPE_PREFIX = "image/";
     public static final String SVG_CONTENT_TYPE_PREFIX = "image/svg";
     public static final String VIDEO_CONTENT_TYPE_PREFIX = "video/";
     public static final DataSize MAX_IMAGE_SIZE = DataSize.ofMegabytes(5);
+    public static final Duration KEPT_UNUSED = Duration.ofDays(1);
 
     /** Files from before S3 was the only storage. */
     @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -27,7 +28,6 @@ public final class MediaConstant {
     @NoArgsConstructor(access = AccessLevel.PRIVATE)
     public static final class Video {
         public static final Set<String> CONTENT_TYPES = Set.of("video/mp4", "video/webm");
-        public static final Duration KEPT_UNUSED = Duration.ofDays(1);
     }
 
     @NoArgsConstructor(access = AccessLevel.PRIVATE)

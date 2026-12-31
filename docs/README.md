@@ -11,7 +11,7 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | [Architecture](./system-design/architecture.md) | Spring Modulith 2.2 module map, dependency rules, package layout, outbox events, and verification |
 | [ERD & Database Schema](./system-design/erd.md) | Mermaid Entity-Relationship Diagrams for all 24 JPA entities, join tables, outbox table, and enums |
 | [Main Business Flows](./main-flows.md) | End-to-end sequence & workflow diagrams for auth, course publishing, VNPay checkout, learning, WebSocket Q&A, analytics, and media |
-| [API Reference](./system-design/api-reference.md) | Complete catalog of all 27 controllers (115 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
+| [API Reference](./system-design/api-reference.md) | Complete catalog of all 28 controllers (117 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
 
 ---
 
@@ -40,7 +40,7 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | `common` (`OPEN`) | L0 | Auditing base entity, `ApiResponse` / `PageResponse`, `GlobalExceptionHandler`, `AuthEntryPointException`, JWT security filter/config, OpenAPI, CORS, WebSocket config |
 | `payment` | L1 | VNPay web/mobile checkout URL generation, callback handling, payment persistence and expiry, payments of 0 without VNPay, `PaymentCompletedEvent` |
 | `identity` | L1 | Login, register, email OTP verification & resend, Google OAuth2 (web/mobile), forgot/update password, user & student management |
-| `media` | L2 | Public images and files on S3, private lecture videos with upload and watch links, removal of unused videos, binary download |
+| `media` | L2 | Public images and files on S3, private lecture videos with upload and watch links, a storage limit for all of them, removal of unused ones, binary download |
 | `course` | L3 | Categories, courses, sections, lectures, quizzes, questions, answers, submission and admin review, search & suggestions, user profile with courses (`GET /api/v1/users/{id}`) |
 | `order` | L4 | Shopping cart (`buy_later`), coupons with use limits, time-bounded promotions, orders with discounted prices, expiry of unpaid orders, best-sellers, `OrderCompletedEvent` |
 | `review` | L5 | Course ratings & reviews, student CRUD, admin moderation (`PUBLISHED` / `UNPUBLISHED` / `UNDER_REVIEW`), star breakdown |

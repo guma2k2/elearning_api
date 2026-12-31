@@ -56,16 +56,19 @@ flowchart TD
     review --> identity
     review --> course
     review --> order
+    review --> media
 
     learning --> identity
     learning --> course
     learning --> order
     learning --> review
+    learning --> media
 
     discussion --> identity
     discussion --> course
     discussion --> order
     discussion --> learning
+    discussion --> media
 
     analytics --> identity
     analytics --> course
@@ -177,7 +180,7 @@ docker exec -i elearning-db psql -U root -d elearning < elearning_data.sql
 | `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | SMTP login (Gmail TLS, port `587`) for account emails and notifications |
 | `MEDIA_S3_REGION`, `MEDIA_S3_BUCKET`, `MEDIA_PUBLIC_BASE_URL` | S3 bucket for images, files and videos, and the address of its CloudFront distribution |
 | `MEDIA_CLOUDFRONT_KEY_PAIR_ID`, `MEDIA_CLOUDFRONT_PRIVATE_KEY` | Sign the links for watching videos. The private key (RSA, PKCS#8) is Base64 on one line |
-| `MEDIA_VIDEO_MAX_SIZE`, `MEDIA_VIDEO_LINK_TTL` | Optional. Largest video, default `2GB`, and how long a watch link works, default `4h` |
+| `MEDIA_VIDEO_LINK_TTL` | Optional. How long a watch link works, default `4h` |
 | `OUTBOUND_IDENTITY_CLIENT_ID`, `OUTBOUND_IDENTITY_CLIENT_SECRET` | Google OAuth2 client |
 | `PAYMENT_VNPAY_TMN_CODE`, `PAYMENT_VNPAY_SECRET_KEY` | VNPay merchant code and signing key |
 | `PAYMENT_SEPAY_API_KEY`, `PAYMENT_SEPAY_BANK`, `PAYMENT_SEPAY_ACCOUNT_NUMBER`, `PAYMENT_SEPAY_ACCOUNT_NAME` | Key that SePay sends with its webhook, and the bank account for transfers |

@@ -1,7 +1,7 @@
 package com.backend.elearning.course.model;
 
 import com.backend.elearning.common.entity.AbstractAuditEntity;
-import com.backend.elearning.media.model.Video;
+import com.backend.elearning.media.model.StoredMedia;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -53,7 +53,7 @@ public class Lecture extends AbstractAuditEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "video_id", foreignKey = @ForeignKey(name = "fk_lecture_video"))
     @OnDelete(action = OnDeleteAction.SET_NULL)
-    private Video video;
+    private StoredMedia video;
 
     @Column(columnDefinition = "TEXT")
     private String lectureDetails;

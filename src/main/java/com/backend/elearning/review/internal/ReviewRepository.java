@@ -4,6 +4,8 @@ import com.backend.elearning.review.model.Review;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -84,4 +86,11 @@ public interface ReviewRepository extends JpaRepository<Review, Long>, JpaSpecif
     //    """)
     //    void updateStatusReview(@Param("status") boolean status, @Param("id") Long reviewId);
 
+    @Query(value = """
+            select distinct cast(found.id[1] as uuid)
+            from review t
+            cross join lateral regexp_matches(
+                lower(concat_ws(' ', t.content, t.reason_refused)), :pattern, 'g') as found(id)
+            """, nativeQuery = true)
+    Set<UUID> findMediaIds(@Param("pattern") String pattern);
 }

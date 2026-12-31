@@ -17,7 +17,7 @@ import com.backend.elearning.course.model.LecturePostVM;
 import com.backend.elearning.course.model.LectureVm;
 import com.backend.elearning.course.model.Section;
 import com.backend.elearning.course.service.LectureService;
-import com.backend.elearning.media.model.Video;
+import com.backend.elearning.media.model.StoredMedia;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,7 +108,7 @@ public class LectureControllerTest {
     private static Lecture lecture(LecturePostVM request, Section section) {
         return Lecture.builder()
                 .title(request.title())
-                .video(Video.builder().id(request.video()).build())
+                .video(StoredMedia.builder().id(request.video()).build())
                 .section(section)
                 .build();
     }

@@ -21,7 +21,8 @@ import com.backend.elearning.identity.model.ERole;
 import com.backend.elearning.identity.model.Student;
 import com.backend.elearning.identity.model.User;
 import com.backend.elearning.learning.model.LearningCourse;
-import com.backend.elearning.media.model.Video;
+import com.backend.elearning.media.model.EMediaType;
+import com.backend.elearning.media.model.StoredMedia;
 import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
 import com.backend.elearning.order.model.OrderDetail;
@@ -95,7 +96,7 @@ import org.springframework.transaction.support.TransactionOperations;
         purchase-retry.interval=1h
         order-expiry.interval=1h
         payment-reconciliation.interval=1h
-        unused-video-removal.initial-delay=1h
+        unused-media-removal.initial-delay=1h
         """)
 abstract class CourseApiTest {
 
@@ -160,7 +161,7 @@ abstract class CourseApiTest {
                     .course(course)
                     .build();
             entityManager.persist(section);
-            Video video = video(instructor);
+            StoredMedia video = video(instructor);
             entityManager.persist(video);
             Lecture lecture = Lecture.builder()
                     .title("First lecture")
@@ -326,7 +327,7 @@ abstract class CourseApiTest {
     /** Saves an uploaded video that is in no lecture yet. */
     protected UUID saveVideo(String uploader) {
         return transaction.execute(_ -> {
-            Video video = video(findStaff(uploader));
+            StoredMedia video = video(findStaff(uploader));
             entityManager.persist(video);
             return video.getId();
         });
@@ -375,9 +376,10 @@ abstract class CourseApiTest {
                 .build();
     }
 
-    private static Video video(User uploader) {
-        return Video.builder()
+    private static StoredMedia video(User uploader) {
+        return StoredMedia.builder()
                 .id(UUID.randomUUID())
+                .type(EMediaType.VIDEO)
                 .uploadedBy(uploader)
                 .fileName("lecture.mp4")
                 .contentType("video/mp4")

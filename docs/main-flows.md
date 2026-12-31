@@ -390,6 +390,7 @@ All files are in one private S3 bucket behind CloudFront:
 ### Images and files
 
 - **Upload** (`POST /api/v1/medias`, or `POST /api/v1/medias/presigned-upload` to send the file straight to S3): both refuse videos and have the same limits. Students can upload images up to 5 MB, staff also files up to 100 MB.
+- **Every upload gets a row in `media`** with its size. Images and files from before spec 019 have none, so they are not counted and never removed.
 - **Get URL** (`GET /api/v1/medias/{id}`) and **delete** (`DELETE /api/v1/medias/{id}`, admins only).
 - **Binary download** (`GET /api/v1/medias/download?fileUrl=...&fileName=...`): only accepts links to `media/{uuid}` and old Cloudinary links. It fetches file bytes via Spring `RestClient` and streams `application/octet-stream` directly as `ResponseEntity<byte[]>`.
 
@@ -418,6 +419,16 @@ sequenceDiagram
 
 - **Only the uploader and admins** can use a video. A lecture checks this when its `video` changes, not when it stays the same.
 - **Access is checked for every watch link:** enrolled students, the course owner and admins, whatever the status of the course. Other APIs only return the id.
-- **Unused videos are deleted.** `UnusedVideoRemoval` runs every hour and deletes videos that no visible lecture has used for 1 day, including unfinished uploads. Putting the video into a lecture starts the count again.
-- **Locks:** the job and saving a lecture both lock the `video` row before they check it. So a video is never deleted while a lecture takes it. S3 is only called when no transaction is open. If S3 fails, the row keeps `deleted_at`, and the next run tries again.
-- `media` cannot call `course`, so it asks through `VideoUsage`, which `course` implements.
+- **Locks:** the job and saving a lecture both lock the `media` row before they check it. So a video is never deleted while a lecture takes it. S3 is only called when no transaction is open. If S3 fails, the row keeps `deleted_at`, and the next run tries again.
+
+### Storage limit
+
+- **One limit for everything:** 50 GB for all videos, images and files, and 250 MB for a video. Admins change both and see the storage in use (`/api/v1/admin/settings/media-storage`).
+- **Space is taken before the upload** and is free again once the file is deleted. `StorageSpace` holds a lock while it adds up the sizes and saves the row, so uploads at the same time cannot exceed the limit.
+
+### Removing unused media
+
+- `UnusedMediaRemoval` runs every hour and deletes what nothing has used for 1 day, including unfinished uploads. Using it again starts the count again.
+- **A video** is used by a lecture that is not deleted. **An image or file** is used when its id is in a photo, a course image or any text that people write. Hidden content counts, deleted sections, lectures and quizzes do not.
+- `media` cannot call the modules above it, so it asks through `VideoUsage` and `MediaUsage`, which they implement. A new text field must be added there. `UnusedMediaRemovalTest` fails when it is forgotten.
+- If one module cannot answer, nothing is deleted in that run.

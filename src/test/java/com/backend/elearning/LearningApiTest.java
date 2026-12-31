@@ -12,7 +12,7 @@ import com.backend.elearning.course.model.Question;
 import com.backend.elearning.course.model.QuestionType;
 import com.backend.elearning.course.model.Quiz;
 import com.backend.elearning.course.model.Section;
-import com.backend.elearning.media.model.Video;
+import com.backend.elearning.media.model.StoredMedia;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -139,7 +139,7 @@ abstract class LearningApiTest extends CourseApiTest {
         Lecture lecture = Lecture.builder()
                 .title("Lecture " + number)
                 .number(number)
-                .video(video == null ? null : entityManager.getReference(Video.class, video))
+                .video(video == null ? null : entityManager.getReference(StoredMedia.class, video))
                 .duration(duration)
                 .section(entityManager.getReference(Section.class, sectionId))
                 .build();

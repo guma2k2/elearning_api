@@ -51,6 +51,12 @@ class MediaServiceTest {
     @Mock
     private RateLimiter rateLimiter;
 
+    @Mock
+    private StorageSpace storageSpace;
+
+    @Mock
+    private StoredMediaRepository mediaRepository;
+
     private MockRestServiceServer server;
     private MediaServiceImpl mediaService;
 
@@ -58,7 +64,8 @@ class MediaServiceTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        mediaService = new MediaServiceImpl(mediaStorage, builder.build(), rateLimiter, DataSize.ofMegabytes(100));
+        mediaService = new MediaServiceImpl(
+                mediaStorage, builder.build(), rateLimiter, storageSpace, mediaRepository, DataSize.ofMegabytes(100));
         lenient().when(mediaStorage.getDeliveryHost()).thenReturn("cdn.example.com");
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(EMAIL, null));
     }
@@ -97,7 +104,7 @@ class MediaServiceTest {
                 assertFails(upload, ErrorCode.MEDIA_TYPE_NOT_ALLOWED);
             }
         }
-        verifyNoInteractions(mediaStorage);
+        verifyNoInteractions(mediaStorage, storageSpace);
     }
 
     @ParameterizedTest
@@ -147,7 +154,7 @@ class MediaServiceTest {
         assertFails(
                 () -> mediaService.createPresignedUpload(new PresignedUploadPostVM("image", "image/png", 10)),
                 ErrorCode.TOO_MANY_REQUESTS);
-        verifyNoInteractions(mediaStorage);
+        verifyNoInteractions(mediaStorage, storageSpace);
     }
 
     @ParameterizedTest
