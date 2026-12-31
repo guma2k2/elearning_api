@@ -132,7 +132,7 @@ rate-limit:
 ui:
   forgot-password:
     url: ${ui.url}/password-confirm
-  # Buttons of the notification emails. The placeholders are listed in README.md.
+  # Buttons of the notification emails. The placeholders are listed in docs/configuration.md.
   links:
     my-courses: ${UI_LINK_MY_COURSES:${ui.url}}
     student-question: ${UI_LINK_STUDENT_QUESTION:${ui.url}}

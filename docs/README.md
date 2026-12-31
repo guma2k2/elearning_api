@@ -9,9 +9,10 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | Document | Description |
 |---|---|
 | [Architecture](./system-design/architecture.md) | Spring Modulith 2.2 module map, dependency rules, package layout, outbox events, and verification |
-| [ERD & Database Schema](./system-design/erd.md) | Mermaid Entity-Relationship Diagrams for all 24 JPA entities, join tables, outbox table, and enums |
+| [ERD & Database Schema](./system-design/erd.md) | Mermaid Entity-Relationship Diagrams for the JPA entities, join tables, outbox table, and enums |
 | [Main Business Flows](./main-flows.md) | End-to-end sequence & workflow diagrams for auth, course publishing, VNPay checkout, learning, WebSocket Q&A, analytics, and media |
-| [API Reference](./system-design/api-reference.md) | Complete catalog of all 28 controllers (117 REST endpoints, 3 binary endpoints, WebSocket STOMP destinations) and `snake_case` JSON examples |
+| [Configuration](./configuration.md) | Environment variables, links in emails, and media storage on AWS |
+| [API Reference](./system-design/api-reference.md) | REST endpoints, binary endpoints and WebSocket STOMP destinations, and `snake_case` JSON examples |
 
 ---
 
@@ -23,7 +24,7 @@ Comprehensive feature, architecture, database schema, business flow, and API doc
 | Framework | **Spring Boot 4.2.1** (`spring-boot-starter-webmvc`, Spring Security 7.2, Spring Data JPA 4.2 / Hibernate 7.4) |
 | Modular Architecture | **Spring Modulith 2.2.0** (`spring-modulith-starter-core`, `spring-modulith-starter-jpa` transactional outbox) |
 | Database | **PostgreSQL** (tests use a Testcontainers PostgreSQL) |
-| Authentication | Stateless JWT (`jjwt 0.12.6`, HS256, `jjwt-orgjson`) + Google OAuth2 (via `RestClient`) |
+| Authentication | JWT (`jjwt 0.12.6`, HS256) tied to a login session in PostgreSQL, authenticator app codes (TOTP), Google and GitHub login |
 | Payments | **VNPay** v2.1.0 (HMAC-SHA512 signed checkout URL & callback) |
 | Media Storage | **Amazon S3** behind **CloudFront** (AWS SDK 2.61.6), with signed links for videos |
 | Email | **Spring Mail** (SMTP Gmail TLS) for OTP verification & password reset |
