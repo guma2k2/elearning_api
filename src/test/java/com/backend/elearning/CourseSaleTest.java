@@ -14,9 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.backend.elearning.common.exception.ErrorCode;
 import com.backend.elearning.course.model.Course;
 import com.backend.elearning.course.model.CourseStatus;
-import com.backend.elearning.order.model.EOrderStatus;
 import com.backend.elearning.order.model.Order;
-import com.backend.elearning.order.model.OrderDetail;
 import com.backend.elearning.payment.api.PaymentCompletedEvent;
 import com.backend.elearning.payment.model.EPaymentStatus;
 import com.backend.elearning.payment.model.Payment;
@@ -119,7 +117,8 @@ class CourseSaleTest extends CourseApiTest {
     @EnumSource(CourseStatus.class)
     void onlyCoursesOnSaleAreFound(CourseStatus status) throws Exception {
         boolean onSale = status == CourseStatus.PUBLISHED;
-        saveOrder();
+        // Enough for the list of best sellers, which also has courses of other tests.
+        sell(courseId, 50);
         updateCourse(course -> {
             course.setStatus(status);
             course.setReasonRefused("Old reason");
@@ -283,21 +282,6 @@ class CourseSaleTest extends CourseApiTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"order_details\": [%s]}".formatted(details))
                 .with(caller));
-    }
-
-    private void saveOrder() {
-        transaction.executeWithoutResult(_ -> {
-            Order order = Order.builder()
-                    .student(findStudent(otherStudent))
-                    .status(EOrderStatus.SUCCESS)
-                    .build();
-            entityManager.persist(order);
-            entityManager.persist(OrderDetail.builder()
-                    .order(order)
-                    .course(entityManager.getReference(Course.class, courseId))
-                    .price(200_000L)
-                    .build());
-        });
     }
 
     private Course course() {

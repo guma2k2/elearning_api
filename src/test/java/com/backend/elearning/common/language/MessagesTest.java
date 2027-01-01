@@ -36,7 +36,7 @@ class MessagesTest {
     private static final Pattern CONSTRAINT_WITHOUT_TEXT =
             Pattern.compile("@(NotBlank|NotNull|NotEmpty|Size|Min|Max|Email|Pattern|Positive|Digits)\\s");
     // Only the log shows the constraints of settings.
-    private static final String SETTINGS_FILE = "Properties.java";
+    private static final List<String> SETTINGS_FILES = List.of("Properties.java", "SignInSites.java");
     private static final Pattern ARGUMENT = Pattern.compile("%(?:\\d+\\$)?s|\\$?\\{[^}]+}");
 
     private final Properties english = load("messages.properties");
@@ -158,7 +158,7 @@ class MessagesTest {
     private static List<MatchResult> find(Path folder, String extension, Pattern pattern) throws IOException {
         try (Stream<Path> files = Files.walk(folder)) {
             return files.filter(file -> file.toString().endsWith(extension))
-                    .filter(file -> !file.toString().endsWith(SETTINGS_FILE))
+                    .filter(file -> SETTINGS_FILES.stream().noneMatch(file.toString()::endsWith))
                     .flatMap(file -> pattern.matcher(read(file)).results())
                     .toList();
         }
