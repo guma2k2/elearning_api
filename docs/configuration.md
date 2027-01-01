@@ -31,6 +31,17 @@ Tests use [`application-test.yml`](../src/test/resources/application-test.yml).
 | `UI_LINK_MY_COURSES`, `UI_LINK_STUDENT_QUESTION`, `UI_LINK_INSTRUCTOR_QUESTION`, `UI_LINK_INSTRUCTOR_COURSE`, `UI_LINK_ADMIN_PAYMENTS` | Optional. Where the button of each notification email leads, see below. Default: `UI_URL` |
 | `LOG_FILE` | Optional. Also writes logs to this file, for example `logs/elearning.log` |
 
+## Docker image
+
+Every merge into `dev` runs all tests and then pushes the image `<DOCKER_USERNAME>/elearning-be` to Docker Hub, for `linux/amd64` and `linux/arm64`. The workflow is [`cicd.yml`](../.github/workflows/cicd.yml).
+
+| Tag | Meaning |
+|---|---|
+| `latest` | The newest commit of `dev` that passed the tests |
+| `sha-<commit>` | One version, with the first 7 characters of its commit, for example `sha-fe8c63e` |
+
+The workflow logs in with two secrets from the GitHub repository settings: `DOCKER_USERNAME`, and `DOCKER_ACCESS_TOKEN`, a Docker Hub access token that can read and write.
+
 ## Links in emails
 
 The links in emails can contain placeholders, for example `UI_LINK_STUDENT_QUESTION=https://example.com/learn/{course_slug}?question={question_id}`:
