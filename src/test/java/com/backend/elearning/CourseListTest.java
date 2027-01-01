@@ -169,7 +169,8 @@ class CourseListTest extends CourseApiTest {
         saveReview(courseId, 1, ReviewStatus.UNDER_REVIEW);
         saveReview(courseId, 1, ReviewStatus.UNPUBLISHED);
         addToCart(courseId);
-        sell(courseId, 1);
+        // Enough for the list of best sellers, which also has courses of other tests.
+        sell(courseId, 50);
         RequestPostProcessor student = as(enrolledStudent, "STUDENT");
 
         expectRating(search(), "$.data.content[0]", 4.5, 2);
