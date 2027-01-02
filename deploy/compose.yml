@@ -1,0 +1,133 @@
+# The server. Copy this folder to /opt/elearning. For your own machine, use compose.yml in the folder above.
+name: elearning
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  nginx:
+    <<: *service
+    image: nginx:1.30-alpine
+    ports:
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?}
+      # Keeps nginx's own variables, such as $host, as they are.
+      NGINX_ENVSUBST_FILTER: ^DOMAIN$$
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/cloudflare-ips.conf:/etc/nginx/cloudflare-ips.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    networks:
+      - web
+    depends_on:
+      - ui
+      - api
+    mem_limit: 64m
+
+  ui:
+    <<: *service
+    image: thuanvn2002/elearning-fe:${UI_TAG:?}
+    environment:
+      BACKEND_URL: http://api:8082/api/v1
+      CLIENT_IP_HEADER: X-Forwarded-For
+      UI_URL: &ui-url https://${DOMAIN:?}
+      UI_INSTRUCTOR_URL: &ui-instructor-url https://instructor.${DOMAIN:?}
+      UI_ADMIN_URL: &ui-admin-url https://admin.${DOMAIN:?}
+    networks:
+      - web
+    mem_limit: 384m
+
+  api:
+    <<: *service
+    image: thuanvn2002/elearning-be:${API_TAG:?}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/elearning
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
+      REDIS_HOST: redis
+      UI_URL: *ui-url
+      UI_INSTRUCTOR_URL: *ui-instructor-url
+      UI_ADMIN_URL: *ui-admin-url
+      # Without a value here, a variable comes from .env. One that is missing there is not set at all.
+      JWT_SECRET:
+      MFA_ENCRYPTION_KEY:
+      SPRING_MAIL_USERNAME:
+      SPRING_MAIL_PASSWORD:
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      MEDIA_S3_REGION:
+      MEDIA_S3_BUCKET:
+      MEDIA_PUBLIC_BASE_URL:
+      MEDIA_CLOUDFRONT_KEY_PAIR_ID:
+      MEDIA_CLOUDFRONT_PRIVATE_KEY:
+      MEDIA_VIDEO_LINK_TTL:
+      OUTBOUND_IDENTITY_CLIENT_ID:
+      OUTBOUND_IDENTITY_CLIENT_SECRET:
+      OAUTH2_GITHUB_CLIENT_ID:
+      OAUTH2_GITHUB_CLIENT_SECRET:
+      PAYMENT_VNPAY_URL:
+      PAYMENT_VNPAY_QUERY_URL:
+      PAYMENT_VNPAY_TMN_CODE:
+      PAYMENT_VNPAY_SECRET_KEY:
+      PAYMENT_SEPAY_API_KEY:
+      PAYMENT_SEPAY_BANK:
+      PAYMENT_SEPAY_ACCOUNT_NUMBER:
+      PAYMENT_SEPAY_ACCOUNT_NAME:
+      UI_LINK_MY_COURSES:
+      UI_LINK_STUDENT_QUESTION:
+      UI_LINK_INSTRUCTOR_QUESTION:
+      UI_LINK_INSTRUCTOR_COURSE:
+      UI_LINK_ADMIN_PAYMENTS:
+    networks:
+      - web
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    mem_limit: 900m
+
+  postgres:
+    <<: *service
+    image: postgres:15
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: elearning
+    # Only the server itself can connect, for example through an SSH tunnel.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      # Over TCP, because the first start also runs a temporary server that only has a socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d elearning"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 384m
+
+  redis:
+    <<: *service
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    networks:
+      - data
+    mem_limit: 192m
+
+networks:
+  web:
+  data:
+
+volumes:
+  db_data:
